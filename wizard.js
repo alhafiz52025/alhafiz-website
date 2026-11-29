@@ -632,7 +632,6 @@
         .join('');
       const sp = window.formData.socialProfile || {};
 
-      const sp = window.formData.socialProfile || {};
       html += `
         <h4 style="color:var(--primary-dark); margin-top:0;">🎯 الخطوة الأولى: تحديد نوع التدخل وبيانات البحث الميداني</h4>
         <div class="grid-2" style="margin-bottom:14px;">
