@@ -230,6 +230,11 @@
   };
 
   async function applyDynamicSiteSettings() {
+        const savedLoginId = localStorage.getItem('hf_remembered_login_id');
+    const loginInp = document.getElementById('login-email');
+    if (savedLoginId && loginInp && !loginInp.value) loginInp.value = savedLoginId;
+    window.ACTIVE_AID_TYPES = (Array.isArray(cfg.active_aid_types) && cfg.active_aid_types.length > 0)
+      ? cfg.active_aid_types : (window.AID_TYPES || []);
     const cfg = await window.getFoundationSettings();
     window.SITE_CONFIG_CACHE = cfg;
 
@@ -375,19 +380,48 @@
     window.open(waBase + '?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
   };
 
-  window.showSection = function(sectionName) {
+    const SECTION_TITLES_AR = {
+    home: 'مؤسسة الحافظ للتنمية والخدمات | إهناسيا - بني سويف',
+    about: 'عن المؤسسة ومجلس الأمناء | مؤسسة الحافظ للتنمية والخدمات',
+    programs: 'مجالات العمل التنموية | مؤسسة الحافظ للتنمية والخدمات',
+    announcements: 'المنح والمبادرات المفتوحة | مؤسسة الحافظ للتنمية والخدمات',
+    achievements: 'معرض الإنجازات الميدانية | مؤسسة الحافظ للتنمية والخدمات',
+    donate: 'بوابة التبرع الرسمية والزكاة | مؤسسة الحافظ للتنمية والخدمات',
+    volunteer: 'انضم كمتطوع | مؤسسة الحافظ للتنمية والخدمات',
+    partners: 'شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات',
+    apply: 'تقديم طلب مساعدة | مؤسسة الحافظ للتنمية والخدمات',
+    track: 'الاستعلام الفوري عن طلب أو تبرع | مؤسسة الحافظ للتنمية والخدمات',
+    contact: 'اتصل بنا والمقر الرئيسي | مؤسسة الحافظ للتنمية والخدمات',
+    grievances: 'التظلمات السرية وبلاغات الخير | مؤسسة الحافظ للتنمية والخدمات',
+    login: 'بوابة الإدارة والأعضاء | مؤسسة الحافظ للتنمية والخدمات'
+  };
+
+  window.showSection = function(sectionName, skipHashUpdate = false) {
     document.querySelectorAll('.container > section').forEach(sec => sec.classList.add('hidden'));
     const target = document.getElementById('section-' + sectionName);
     if (target) {
       target.classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    window.closeMobileDrawer();
+    document.title = SECTION_TITLES_AR[sectionName] || SECTION_TITLES_AR.home;
+    if (!skipHashUpdate && sectionName !== 'login' && window.history && window.history.pushState) {
+      const nextHash = sectionName === 'home' ? window.location.pathname : ('#' + sectionName);
+      if (window.location.hash !== ('#' + sectionName)) {
+        window.history.pushState({ sectionName }, '', nextHash);
+      }
+    }
+    if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
     if (sectionName === 'apply' && typeof window.renderWizardStep === 'function') window.renderWizardStep();
     else if (sectionName === 'announcements') window.renderPublicAnnouncements();
     else if (sectionName === 'achievements') window.renderPublicAchievements();
     else if (sectionName === 'login' && window.currentUser && typeof window.routeLoggedInUser === 'function') window.routeLoggedInUser(window.currentUser);
   };
+
+  window.addEventListener('popstate', () => {
+    const h = (window.location.hash || '').replace('#', '').trim();
+    if (h && document.getElementById('section-' + h)) window.showSection(h, true);
+    else window.showSection('home', true);
+  });
 
   window.openDonateForCampaign = function() {
     window.showSection('donate');
@@ -689,9 +723,14 @@
     }
 
     pending2FAUser = data.user;
+        if (document.getElementById('login-remember-email')?.checked) {
+      localStorage.setItem('hf_remembered_login_id', email);
+    } else {
+      localStorage.removeItem('hf_remembered_login_id');
+    }
     pending2FACode = data.otp;
     pending2FAExpires = Date.now() + 5 * 60 * 1000;
-
+    
     const otpBox = document.getElementById('login-2fa-box');
     const otpHint = document.getElementById('login-2fa-hint');
     if (otpBox) {
@@ -885,4 +924,8 @@
       modal.classList.remove('hidden');
     }
   };
+    const initialHash = (window.location.hash || '').replace('#', '').trim();
+  if (initialHash && initialHash !== 'login' && document.getElementById('section-' + initialHash)) {
+    setTimeout(() => window.showSection(initialHash, true), 50);
+  }
 })();
