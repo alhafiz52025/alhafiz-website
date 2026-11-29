@@ -230,8 +230,7 @@
   };
 
   async function applyDynamicSiteSettings() {
-      async function applyDynamicSiteSettings() {
-    const savedLoginId = localStorage.getItem('hf_remembered_login_id');
+      const savedLoginId = localStorage.getItem('hf_remembered_login_id');
     const loginInp = document.getElementById('login-email');
     if (savedLoginId && loginInp && !loginInp.value) loginInp.value = savedLoginId;
 
