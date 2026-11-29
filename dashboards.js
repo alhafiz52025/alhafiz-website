@@ -2456,20 +2456,11 @@
           <tbody>
                         ${users.map(u => `
               <tr>
-                <td>
-                  <strong>${window.escapeHtml(u.full_name || 'بدون اسم')}</strong><br>
-                  <small style="color:#047857;">الحالات المسندة: <strong>${(window.ALL_ADMIN_CASES || []).filter(c => String(c.assigned_to_email || '').toLowerCase() === String(u.email || '').toLowerCase()).length}</strong></small>
-                </td>
-                <td>${window.escapeHtml(u.email || '')}<br><small>${window.escapeHtml(u.phone || '')}</small></td>
-                 <td>${window.escapeHtml(roleNames[u.role] || u.role || 'باحث')}</td>
-                <td>${u.account_status === 'active' ? '✅ نشط' : '⛔ موقوف'}</td>
-                <td style="display:flex; gap:4px; flex-wrap:wrap;">
-                  <button type="button" onclick="adminViewMemberAssignedCases('${escapeAttr(u.email)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#0284c7; color:#fff; padding:3px 7px; font-size:11px;">📁 حالاته</button>
-                  <button type="button" onclick="adminEditUserAccount('${escapeAttr(u.id)}')" class="nav-btn" style="background:#4f46e5; color:#fff; padding:3px 7px; font-size:11px;">✏️ تعديل</button>
-                  <button type="button" onclick="adminToggleUserStatus('${escapeAttr(u.id)}', '${u.account_status === 'active' ? 'suspended' : 'active'}')" class="nav-btn" style="background:#0f766e; color:#fff; padding:3px 7px; font-size:11px;">${u.account_status === 'active' ? 'إيقاف' : 'تفعيل'}</button>
-                  <button type="button" onclick="adminIssueMemberTempCode('${escapeAttr(u.id)}', '${escapeAttr(u.email || '')}', '${escapeAttr(u.full_name || '')}', '${escapeAttr(u.phone || '')}')" class="nav-btn btn-gold" style="padding:3px 7px; font-size:11px;">🔑 رمز</button>
-                  <button type="button" onclick="adminDeleteUserAccount('${escapeAttr(u.id)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#dc2626; color:#fff; padding:3px 7px; font-size:11px;">🗑️</button>
-                </td>
+                 <td>
+               <strong>${window.escapeHtml(u.full_name || 'بدون اسم')}</strong>
+               ${u.member_code ? `<span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:4px;">${window.escapeHtml(u.member_code)}</span>` : ''}<br>
+               <small style="color:#047857;">الحالات المسندة: <strong>${(window.ALL_ADMIN_CASES || []).filter(c => String(c.assigned_to_email || '').toLowerCase() === String(u.email || '').toLowerCase()).length}</strong></small>
+             </td>
               </tr>`).join('')}
           </tbody>
         </table>
@@ -3903,6 +3894,22 @@
         </div>
         <div style="margin-top:8px;"><label style="font-size:12px;">عنوان المقر الرئيسي:</label><input id="cfg-hq-addr" value="${escapeAttr(cfg.hq_address || '')}" style="margin:0;"></div>
         <button type="button" onclick="adminSaveGeneralFoundationSettings()" class="action-btn" style="margin-top:10px;">💾 حفظ الإعدادات العامة للمؤسسة</button>
+           <div style="background:#ecfdf5; border:1px solid #10b981; padding:14px; border-radius:10px; margin-top:14px; color:#064e3b;">
+     <h4 style="margin:0 0 8px;">🎛️ التحكم في أنواع المساعدات المتاحة للتقديم حالياً</h4>
+     <p style="font-size:12px; margin:0 0 10px;">حدّد البرامج المتاحة حالياً لاستقبال طلبات المواطنين (البرامج غير المحددة تُغلق مؤقتاً في استمارة التقديم):</p>
+     <div class="grid-2" style="gap:8px;">
+       ${(window.AID_TYPES || []).map(aid => {
+         const activeList = (Array.isArray(cfg.active_aid_types) && cfg.active_aid_types.length > 0) ? cfg.active_aid_types : (window.AID_TYPES || []);
+         const isChecked = activeList.includes(aid);
+         return `
+           <label style="display:flex; align-items:center; gap:8px; background:#fff; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:13px; cursor:pointer; margin:0;">
+             <input type="checkbox" class="chk-active-aid" value="${escapeAttr(aid)}" ${isChecked ? 'checked' : ''} style="width:auto; margin:0;">
+             <span>${window.escapeHtml(aid)}</span>
+           </label>`;
+       }).join('')}
+     </div>
+     <button type="button" onclick="adminSaveActiveAidTypes()" class="action-btn" style="margin-top:10px; background:#047857;">💾 حفظ البرامج المتاحة حالياً</button>
+   </div>
       </div>`;
   };
 
@@ -3992,7 +3999,14 @@
     if (error) return alert('❌ تعذر حفظ الإعدادات: ' + error.message);
     alert('✅ تم حفظ الإعدادات العامة للمؤسسة بنجاح.');
   };
-
+  window.adminSaveActiveAidTypes = async function() {
+const selected = Array.from(document.querySelectorAll('.chk-active-aid:checked')).map(el => el.value);
+if (selected.length === 0) return alert('⚠️ يجب تفعيل برنامج مساعدة واحد على الأقل.');
+const { error } = await window.supabaseClient.from('site_settings').upsert([{ id: 1, active_aid_types: selected }], { onConflict: 'id' });
+if (error) return alert('❌ تعذر حفظ البرامج المتاحة: ' + error.message);
+window.ACTIVE_AID_TYPES = selected;
+alert('✅ تم تحديث أنواع المساعدات المتاحة للتقديم بنجاح!');
+   };
   window.renderAdminPartnersAndVolunteersTab = async function() {
     const box = document.getElementById('admin-tab-partners-vol');
     if (!box) return;
