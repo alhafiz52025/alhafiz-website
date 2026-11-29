@@ -622,9 +622,16 @@
       <div id="step-validation-alert" class="hidden" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:8px; margin-bottom:14px; font-size:13px; font-weight:700;"></div>
     `;
 
-    // --- الخطوة 1: تحديد نوع التدخل الأساسي ---
+            // --- الخطوة 1: تحديد نوع التدخل الأساسي ---
     if (window.currentStep === 1) {
-     ((window.ACTIVE_AID_TYPES && window.ACTIVE_AID_TYPES.length > 0) ? window.ACTIVE_AID_TYPES : (window.AID_TYPES || []))
+      const availableAids = (window.ACTIVE_AID_TYPES && window.ACTIVE_AID_TYPES.length > 0)
+        ? window.ACTIVE_AID_TYPES
+        : (window.AID_TYPES || []);
+      const aidOptions = availableAids
+        .map(t => `<option value="${window.escapeHtml(t)}" ${window.formData.interventionType === t ? 'selected' : ''}>${window.escapeHtml(t)}</option>`)
+        .join('');
+      const sp = window.formData.socialProfile || {};
+
       const sp = window.formData.socialProfile || {};
       html += `
         <h4 style="color:var(--primary-dark); margin-top:0;">🎯 الخطوة الأولى: تحديد نوع التدخل وبيانات البحث الميداني</h4>
