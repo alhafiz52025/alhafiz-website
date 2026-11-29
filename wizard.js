@@ -624,7 +624,7 @@
 
     // --- الخطوة 1: تحديد نوع التدخل الأساسي ---
     if (window.currentStep === 1) {
-      const aidOptions = (window.AID_TYPES || []).map(a => `<option value="${a}" ${window.formData.interventionType===a?'selected':''}>${a}</option>`).join('');
+     ((window.ACTIVE_AID_TYPES && window.ACTIVE_AID_TYPES.length > 0) ? window.ACTIVE_AID_TYPES : (window.AID_TYPES || []))
       const sp = window.formData.socialProfile || {};
       html += `
         <h4 style="color:var(--primary-dark); margin-top:0;">🎯 الخطوة الأولى: تحديد نوع التدخل وبيانات البحث الميداني</h4>
