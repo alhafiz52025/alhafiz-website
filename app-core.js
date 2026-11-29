@@ -230,13 +230,15 @@
   };
 
   async function applyDynamicSiteSettings() {
-        const savedLoginId = localStorage.getItem('hf_remembered_login_id');
+      async function applyDynamicSiteSettings() {
+    const savedLoginId = localStorage.getItem('hf_remembered_login_id');
     const loginInp = document.getElementById('login-email');
     if (savedLoginId && loginInp && !loginInp.value) loginInp.value = savedLoginId;
-    window.ACTIVE_AID_TYPES = (Array.isArray(cfg.active_aid_types) && cfg.active_aid_types.length > 0)
-      ? cfg.active_aid_types : (window.AID_TYPES || []);
+
     const cfg = await window.getFoundationSettings();
     window.SITE_CONFIG_CACHE = cfg;
+    window.ACTIVE_AID_TYPES = (Array.isArray(cfg.active_aid_types) && cfg.active_aid_types.length > 0)
+      ? cfg.active_aid_types : (window.AID_TYPES || []);
 
     const map = {
       'stat-food': cfg.stat_food_bags,
