@@ -4023,11 +4023,16 @@ alert('✅ تم تحديث أنواع المساعدات المتاحة للتق
 
     box.innerHTML = `
       <div style="background:var(--bg-color); border:1px solid var(--border); padding:12px; border-radius:10px; margin-bottom:14px;">
-        <h4 style="margin:0 0 8px; color:var(--primary-dark);">🤝 إضافة جمعية قاعدية أو مؤسسة شريكة (ببيانات التوثيق الكاملة)</h4>
+        <h4 id="org-form-heading" style="margin:0 0 8px; color:var(--primary-dark);">🤝 إضافة أو تعديل جمعية قاعدية أو مؤسسة شريكة</h4>
+        <input type="hidden" id="edit-org-id" value="">
         <div class="grid-3">
           <input id="adm-org-name" placeholder="اسم الجمعية / المؤسسة *" style="margin:0;">
           <input id="adm-org-reg" placeholder="رقم الإشهار" style="margin:0;">
-          <select id="adm-org-type" style="margin:0;"><option value="جمعية أهلية قاعدية">جمعية أهلية قاعدية</option><option value="مؤسسة مانحة">مؤسسة مانحة</option><option value="شركة راعية">شركة راعية</option></select>
+          <select id="adm-org-type" style="margin:0;">
+            <option value="جمعية أهلية قاعدية">جمعية أهلية قاعدية</option>
+            <option value="مؤسسة مانحة">مؤسسة مانحة</option>
+            <option value="شركة راعية">شركة راعية</option>
+          </select>
         </div>
         <div class="grid-3" style="margin-top:8px;">
           <input id="adm-org-rep" placeholder="اسم ممثل الجمعية / رئيس المجلس *" style="margin:0;">
@@ -4035,22 +4040,32 @@ alert('✅ تم تحديث أنواع المساعدات المتاحة للتق
           <input id="adm-org-scope" placeholder="القرية / نطاق العمل" style="margin:0;">
         </div>
         <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <input type="file" id="adm-org-logo" accept="image/*" style="margin:0; max-width:260px;">
-          <button type="button" onclick="adminAddPartnerOrg()" class="action-btn" style="margin:0;">+ حفظ واعتماد الشريك</button>
+          <label style="font-size:12px; font-weight:700; margin:0;">📷 شعار الجمعية/المؤسسة:</label>
+          <input type="file" id="adm-org-logo" accept="image/*" onchange="previewAndCompressImage(this, 'prev-org-logo')" style="margin:0; max-width:240px;">
+          <img id="prev-org-logo" class="hidden" style="width:44px; height:44px; object-fit:contain; border-radius:6px; border:1px solid #cbd5e1; background:#fff;">
+          <button type="button" id="btn-save-org" onclick="adminSaveOrAddPartnerOrg()" class="action-btn" style="margin:0;">💾 حفظ واعتماد الشريك</button>
+          <button type="button" onclick="resetPartnerOrgForm()" class="nav-btn" style="margin:0;">➕ جديد</button>
         </div>
         <div style="overflow-x:auto; margin-top:10px;">
           <table>
-            <thead><tr><th>الجمعية / المؤسسة</th><th>رقم الإشهار</th><th>ممثل الجمعية والهاتف</th><th>النطاق</th><th>الظهور بالرئيسية</th><th>حذف</th></tr></thead>
+            <thead><tr><th>الشعار</th><th>الجمعية / المؤسسة</th><th>رقم الإشهار</th><th>ممثل الجمعية والهاتف</th><th>النطاق</th><th>الظهور بالرئيسية</th><th>إجراءات</th></tr></thead>
             <tbody>
-              ${orgs.map(o => `
+              ${orgs.map(o => {
+                const logoSrc = o.logo_url ? (window.normalizeDriveImageUrl ? window.normalizeDriveImageUrl(o.logo_url) : o.logo_url) : '';
+                return `
                 <tr>
+                  <td>${logoSrc ? `<img src="${escapeAttr(logoSrc)}" style="width:42px; height:42px; object-fit:contain; border-radius:6px; border:1px solid #cbd5e1; background:#fff;" onerror="this.style.display='none'">` : '—'}</td>
                   <td><strong>${window.escapeHtml(o.org_name || o.name || '')}</strong><br><small>${window.escapeHtml(o.org_type || '')}</small></td>
                   <td>${window.escapeHtml(o.registration_number || '-')}</td>
                   <td>${window.escapeHtml(o.representative_name || '-')}<br><small>${window.escapeHtml(o.phone || '')}</small></td>
                   <td>${window.escapeHtml(o.village_scope || '-')}</td>
                   <td><button type="button" onclick="adminToggleOrgHome('${escapeAttr(o.id)}', ${!o.show_on_home})" class="nav-btn" style="font-size:11px; padding:3px 8px;">${o.show_on_home ? '✅ ظاهر' : '🚫 مخفي'}</button></td>
-                  <td><button type="button" onclick="adminDeletePartnerOrg('${escapeAttr(o.id)}')" class="nav-btn" style="background:#dc2626; color:#fff; font-size:11px; padding:3px 7px;">🗑️</button></td>
-                </tr>`).join('')}
+                  <td style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <button type="button" onclick="adminEditPartnerOrg('${escapeAttr(o.id)}')" class="nav-btn btn-gold" style="font-size:11px; padding:3px 7px;">✏️ تعديل</button>
+                    <button type="button" onclick="adminDeletePartnerOrg('${escapeAttr(o.id)}')" class="nav-btn" style="background:#dc2626; color:#fff; font-size:11px; padding:3px 7px;">🗑️</button>
+                  </td>
+                </tr>`;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -4070,8 +4085,10 @@ alert('✅ تم تحديث أنواع المساعدات المتاحة للتق
                   <td>${window.escapeHtml(v.skills || '')}<br><small>${window.escapeHtml(v.availability || '')}</small></td>
                   <td>${v.status === 'approved' ? '✅ معتمد' : '⏳ جديد'}</td>
                   <td style="display:flex; gap:4px; flex-wrap:wrap;">
-                    <button type="button" onclick="adminPromoteVolunteerToResearcher('${escapeAttr(v.id)}')" class="action-btn" style="font-size:11px; padding:4px 8px;">⬆️ تفعيل كباحث/متطوع</button>
-                    <button type="button" onclick="window.triggerInstantWhatsApp('${escapeAttr(v.phone)}', 'مرحباً أ/ ${escapeAttr(v.full_name)}، ندعوك للمشاركة في قافلة مؤسسة الحافظ القادمة.')" class="nav-btn btn-gold" style="font-size:11px; padding:4px 8px;">💬 استدعاء</button>
+                    <button type="button" onclick="adminPromoteVolunteerToResearcher('${escapeAttr(v.id)}')" class="action-btn" style="font-size:11px; padding:4px 7px;">⬆️ تفعيل</button>
+                    <button type="button" onclick="adminEditVolunteer('${escapeAttr(v.id)}')" class="nav-btn" style="background:#4f46e5; color:#fff; font-size:11px; padding:4px 7px;">✏️ تعديل</button>
+                    <button type="button" onclick="window.triggerInstantWhatsApp('${escapeAttr(v.phone)}', 'مرحباً أ/ ${escapeAttr(v.full_name)}، ندعوك للمشاركة في قافلة مؤسسة الحافظ القادمة.')" class="nav-btn btn-gold" style="font-size:11px; padding:4px 7px;">💬</button>
+                    <button type="button" onclick="adminDeleteVolunteer('${escapeAttr(v.id)}')" class="nav-btn" style="background:#dc2626; color:#fff; font-size:11px; padding:4px 7px;">🗑️</button>
                   </td>
                 </tr>`).join('')}
             </tbody>
@@ -4080,7 +4097,34 @@ alert('✅ تم تحديث أنواع المساعدات المتاحة للتق
       </div>`;
   };
 
-  window.adminAddPartnerOrg = async function() {
+  window.resetPartnerOrgForm = function() {
+    document.getElementById('edit-org-id').value = '';
+    document.getElementById('adm-org-name').value = '';
+    document.getElementById('adm-org-reg').value = '';
+    document.getElementById('adm-org-rep').value = '';
+    document.getElementById('adm-org-phone').value = '';
+    document.getElementById('adm-org-scope').value = '';
+    const prev = document.getElementById('prev-org-logo');
+    if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+  };
+
+  window.adminEditPartnerOrg = function(id) {
+    const o = (window.ALL_ADMIN_ORGANIZATIONS || []).find(x => String(x.id) === String(id));
+    if (!o) return;
+    document.getElementById('edit-org-id').value = o.id;
+    document.getElementById('adm-org-name').value = o.org_name || o.name || '';
+    document.getElementById('adm-org-reg').value = o.registration_number || '';
+    document.getElementById('adm-org-type').value = o.org_type || 'جمعية أهلية قاعدية';
+    document.getElementById('adm-org-rep').value = o.representative_name || '';
+    document.getElementById('adm-org-phone').value = o.phone || '';
+    document.getElementById('adm-org-scope').value = o.village_scope || '';
+    const prev = document.getElementById('prev-org-logo');
+    if (prev && o.logo_url) { prev.src = window.normalizeDriveImageUrl(o.logo_url); prev.classList.remove('hidden'); }
+    document.getElementById('adm-org-name').focus();
+  };
+
+  window.adminSaveOrAddPartnerOrg = async function() {
+    const editId = (document.getElementById('edit-org-id')?.value || '').trim();
     const org_name = (document.getElementById('adm-org-name')?.value || '').trim();
     const registration_number = (document.getElementById('adm-org-reg')?.value || '').trim();
     const org_type = document.getElementById('adm-org-type')?.value || 'جمعية أهلية قاعدية';
@@ -4089,36 +4133,44 @@ alert('✅ تم تحديث أنواع المساعدات المتاحة للتق
     const village_scope = (document.getElementById('adm-org-scope')?.value || '').trim();
     const logoFile = document.getElementById('adm-org-logo')?.files?.item(0);
 
-    if (!org_name || !representative_name) return alert('⚠️ أدخل اسم الجمعية/المؤسسة واسم ممثلها.');
-    let logo_url = '';
-    if (logoFile && typeof window.uploadFileToDriveOrStorage === 'function') {
-      const up = await window.uploadFileToDriveOrStorage(logoFile, {
-        year: new Date().getFullYear().toString(), village: 'شركاء_النجاح',
-        submissionType: 'شعارات_الشركاء', trackingCode: 'ORG-' + Date.now(), prefix: 'PartnerLogo'
-      });
-      if (up && up.uploaded) logo_url = up.directUrl || up.url || '';
-    }
+    if (!org_name) return alert('⚠️ أدخل اسم الجمعية أو المؤسسة.');
+    const btn = document.getElementById('btn-save-org');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ حفظ الشعار والبيانات...'; }
 
-    const { error } = await window.supabaseClient.from('organizations').insert([{
-      org_name, name: org_name, registration_number, org_type,
-      representative_name, phone, whatsapp: phone, village_scope,
-      logo_url, show_on_home: true, status: 'approved'
-    }]);
-    if (error) return alert('❌ تعذر حفظ الشريك: ' + error.message);
-    alert('✅ تم حفظ واعتماد الشريك وإظهاره في شريط شركاء النجاح.');
-    window.renderAdminPartnersAndVolunteersTab();
-  };
+    try {
+      let logo_url = '';
+      if (logoFile && typeof window.uploadPublicDisplayImage === 'function') {
+        logo_url = await window.uploadPublicDisplayImage(logoFile, 'partners');
+      }
 
-  window.adminToggleOrgHome = async function(id, nextShow) {
-    await window.supabaseClient.from('organizations').update({ show_on_home: nextShow }).eq('id', id);
-    window.renderAdminPartnersAndVolunteersTab();
-  };
+      const payload = {
+        org_name, name: org_name, registration_number, org_type,
+        representative_name, phone, whatsapp: phone, village_scope,
+        show_on_home: true, status: 'approved'
+      };
+      if (logo_url) payload.logo_url = logo_url;
 
-  window.adminDeletePartnerOrg = async function(id) {
-    if (!confirm('حذف هذه الجهة الشريكة؟')) return;
-    await window.supabaseClient.from('organizations').delete().eq('id', id);
-    window.renderAdminPartnersAndVolunteersTab();
-  };
+      const { error } = editId
+        ? await window.supabaseClient.from('organizations').update(payload).eq('id', editId)
+        : await window.supabaseClient.from('organizations').insert([payload]);
+      if (error) throw error;
+      alert(editId ? '✅ تم تعديل بيانات الشريك وشعاره بنجاح.' : '✅ تم حفظ واعتماد الشريك وإظهاره في شريط شركاء النجاح.');
+window.renderAdminPartnersAndVolunteersTab();
+if (typeof window.renderPublicPartnersMarquee === 'function') window.renderPublicPartnersMarquee();
+} catch (err) {
+alert('❌ تعذر الحفظ: ' + (err.message || err));
+if (btn) { btn.disabled = false; btn.textContent = '💾 حفظ واعتماد الشريك'; }
+}
+};
+window.adminToggleOrgHome = async function(id, nextShow) {
+await window.supabaseClient.from('organizations').update({ show_on_home: nextShow }).eq('id', id);
+window.renderAdminPartnersAndVolunteersTab();
+};
+window.adminDeletePartnerOrg = async function(id) {
+if (!confirm('حذف هذه الجهة الشريكة؟')) return;
+await window.supabaseClient.from('organizations').delete().eq('id', id);
+window.renderAdminPartnersAndVolunteersTab();
+};
 
   window.adminPromoteVolunteerToResearcher = async function(volId) {
     const v = (window.ALL_ADMIN_VOLUNTEERS || []).find(x => String(x.id) === String(volId));
