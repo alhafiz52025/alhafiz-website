@@ -2454,20 +2454,30 @@
             <tr><th>الاسم</th><th>البريد والهاتف</th><th>الصفة</th><th>الحالة</th><th>إجراءات</th></tr>
           </thead>
           <tbody>
-                        ${users.map(u => `
+             ${users.map(u => `
               <tr>
-                 <td>
-               <strong>${window.escapeHtml(u.full_name || 'بدون اسم')}</strong>
-               ${u.member_code ? `<span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:4px;">${window.escapeHtml(u.member_code)}</span>` : ''}<br>
-               <small style="color:#047857;">الحالات المسندة: <strong>${(window.ALL_ADMIN_CASES || []).filter(c => String(c.assigned_to_email || '').toLowerCase() === String(u.email || '').toLowerCase()).length}</strong></small>
-             </td>
+                <td>
+                  <strong>${window.escapeHtml(u.full_name || 'بدون اسم')}</strong>
+                  ${u.member_code ? `<span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:4px;">${window.escapeHtml(u.member_code)}</span>` : ''}<br>
+                  <small style="color:#047857;">الحالات المسندة: <strong>${(window.ALL_ADMIN_CASES || []).filter(c => String(c.assigned_to_email || '').toLowerCase() === String(u.email || '').toLowerCase()).length}</strong></small>
+                </td>
+                <td>${window.escapeHtml(u.email || '')}<br><small>${window.escapeHtml(u.phone || '')}</small></td>
+                <td>${window.escapeHtml(roleNames[u.role] || u.role || 'باحث')}</td>
+                <td>${u.account_status === 'active' ? '✅ نشط' : '⛔ موقوف'}</td>
+                <td style="display:flex; gap:4px; flex-wrap:wrap;">
+                  <button type="button" onclick="adminViewMemberAssignedCases('${escapeAttr(u.email)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#0284c7; color:#fff; padding:3px 7px; font-size:11px;">📁 حالاته</button>
+                  <button type="button" onclick="adminEditUserAccount('${escapeAttr(u.id)}')" class="nav-btn" style="background:#4f46e5; color:#fff; padding:3px 7px; font-size:11px;">✏️ تعديل</button>
+                  <button type="button" onclick="adminToggleUserStatus('${escapeAttr(u.id)}', '${u.account_status === 'active' ? 'suspended' : 'active'}')" class="nav-btn" style="background:#0f766e; color:#fff; padding:3px 7px; font-size:11px;">${u.account_status === 'active' ? 'إيقاف' : 'تفعيل'}</button>
+                  <button type="button" onclick="adminIssueMemberTempCode('${escapeAttr(u.id)}', '${escapeAttr(u.email || '')}', '${escapeAttr(u.full_name || '')}', '${escapeAttr(u.phone || '')}')" class="nav-btn btn-gold" style="padding:3px 7px; font-size:11px;">🔑 رمز</button>
+                  <button type="button" onclick="adminDeleteUserAccount('${escapeAttr(u.id)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#dc2626; color:#fff; padding:3px 7px; font-size:11px;">🗑️</button>
+                </td>
               </tr>`).join('')}
           </tbody>
         </table>
       </div>`;
   };
-  
-  window.adminCreateUserAccount = async function() {
+
+    window.adminCreateUserAccount = async function() {
     const full_name = (document.getElementById('new-u-name')?.value || '').trim();
     const email = (document.getElementById('new-u-email')?.value || '').trim().toLowerCase();
     const phone = (document.getElementById('new-u-phone')?.value || '').trim();
