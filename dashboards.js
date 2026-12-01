@@ -2902,6 +2902,22 @@
     if (error) return alert('❌ تعذر حذف الإنجاز: ' + error.message);
     window.renderAdminAchievementsSection();
   };
+    window.adminSaveSiteStats = async function() {
+    const patch = {
+      id: 1,
+      stat_food_bags: (document.getElementById('st-food')?.value || '+450').trim(),
+      stat_cash_aid: (document.getElementById('st-cash')?.value || '+112').trim(),
+      stat_blankets: (document.getElementById('st-blankets')?.value || '+100').trim(),
+      stat_villages: (document.getElementById('st-villages')?.value || '14').trim()
+    };
+    const { error } = await window.supabaseClient.from('site_settings').upsert([patch], { onConflict: 'id' });
+    if (error) return alert('❌ تعذر حفظ أرقام الأثر الميداني: ' + error.message);
+    if (window.SITE_CONFIG_CACHE) Object.assign(window.SITE_CONFIG_CACHE, patch);
+    if (typeof window.logAdminAudit === 'function') {
+      await window.logAdminAudit('تعديل أرقام الأثر الميداني', `${patch.stat_food_bags} / ${patch.stat_cash_aid} / ${patch.stat_blankets} / ${patch.stat_villages}`);
+    }
+    alert('✅ تم حفظ وتحديث أرقام الأثر الميداني في الصفحة الرئيسية بنجاح.');
+  };
 
   window.renderAdminGrievancesSection = async function() {
     const box = document.getElementById('admin-tab-grievances');
