@@ -4632,55 +4632,6 @@ window.renderAdminPartnersAndVolunteersTab();
     }
   };
 
-  // حقن التبويبات الـ 4 الجديدة تلقائياً داخل لوحة الأدمن دون المساس بالتبويبات السابقة
-  const origRenderAdmin = window.renderAdminFullDashboard;
-  window.renderAdminFullDashboard = async function(user) {
-    await origRenderAdmin(user);
-    const officialBtn = document.getElementById('tab-btn-official');
-    const officialTab = document.getElementById('admin-tab-official');
-    if (officialBtn && officialBtn.parentElement && !document.getElementById('tab-btn-donations')) {
-      officialBtn.parentElement.insertAdjacentHTML('beforeend', `
-        <button type="button" onclick="switchAdminTab('donations')" class="nav-btn" id="tab-btn-donations">💰 التبرعات</button>
-        <button type="button" onclick="switchAdminTab('campaign')" class="nav-btn" id="tab-btn-campaign">🎯 الحملة والإعدادات</button>
-        <button type="button" onclick="switchAdminTab('partners-vol')" class="nav-btn" id="tab-btn-partners-vol">🤝 الشركاء والمتطوعون</button>
-        <button type="button" onclick="switchAdminTab('backup')" class="nav-btn btn-gold" id="tab-btn-backup">☁️ النسخ الاحتياطي</button>
-      `);
-      officialTab.insertAdjacentHTML('afterend', `
-        <div id="admin-tab-donations" class="hidden" style="margin-top:12px;"></div>
-        <div id="admin-tab-campaign" class="hidden" style="margin-top:12px;"></div>
-        <div id="admin-tab-partners-vol" class="hidden" style="margin-top:12px;"></div>
-        <div id="admin-tab-backup" class="hidden" style="margin-top:12px;"></div>
-      `);
-    }
-  };
-
-  const origSwitchTab = window.switchAdminTab;
-  window.switchAdminTab = function(tab) {
-    const allTabs = ['cases', 'members', 'announcements', 'achievements', 'grievances', 'official', 'donations', 'campaign', 'partners-vol', 'backup'];
-    allTabs.forEach(t => {
-      document.getElementById('admin-tab-' + t)?.classList.toggle('hidden', t !== tab);
-      document.getElementById('tab-btn-' + t)?.classList.toggle('btn-primary', t === tab);
-    });
-    if (['cases', 'members', 'announcements', 'achievements', 'grievances', 'official'].includes(tab)) {
-      origSwitchTab(tab);
-    } else if (tab === 'donations') window.renderAdminDonationsTab();
-    else if (tab === 'campaign') window.renderAdminCampaignAndSettingsTab();
-    else if (tab === 'partners-vol') window.renderAdminPartnersAndVolunteersTab();
-    else if (tab === 'backup') window.renderAdminBackupRestoreTab();
-  };
-    window.adminStartNewCampaign = function() {
-    const t = document.getElementById('cfg-camp-title');
-    const d = document.getElementById('cfg-camp-desc');
-    const tg = document.getElementById('cfg-camp-target');
-    const cur = document.getElementById('cfg-camp-current');
-    const act = document.getElementById('cfg-camp-active');
-    if (t) t.value = '';
-    if (d) d.value = '';
-    if (tg) tg.value = '500';
-    if (cur) cur.value = '0';
-    if (act) act.value = 'true';
-    alert('🆕 تم تجهيز نموذج الحملة الجديدة! اكتب اسم الحملة الجديدة والهدف وارفع صورتها ثم اضغط (💾 حفظ وتحديث الحملة الحالية).');
-  };
   // === 📒 دفتر الحسابات المالية المبسط للمؤسسة ===
   window.ALL_FINANCE_ENTRIES = window.ALL_FINANCE_ENTRIES || [];
 
