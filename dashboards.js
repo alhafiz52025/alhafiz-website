@@ -12,7 +12,11 @@
   window.MEMBER_PORTAL_CASES = window.MEMBER_PORTAL_CASES || [];
   window.MEMBER_SELECTED_CASE_IDS = window.MEMBER_SELECTED_CASE_IDS || new Set();
 
-    function getCurrentSessionUser(userObj) {
+  function escapeAttr(val) {
+    return window.escapeHtml(String(val ?? '')).replace(/"/g, '&quot;');
+  }
+
+  function getCurrentSessionUser(userObj) {
     return userObj || window.currentUser || (() => {
       try { return JSON.parse(sessionStorage.getItem('hf_current_user') || 'null'); } catch (_) { return null; }
     })();
