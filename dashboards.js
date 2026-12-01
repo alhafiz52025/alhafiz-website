@@ -3963,7 +3963,7 @@
         </div>
         <button type="button" onclick="printOfficialDocSheetOnly('stocktake', 'stk-doc-num', 'stk-doc-date', 'stk-loc')" class="action-btn no-print">💾 حفظ وطباعة محضر الجرد</button>`;
       window.addDocDynamicLine('stk-lines', '....................................................................', true);
-    }
+
   };
 
   window.openPartnerRegister = function() {
