@@ -12,18 +12,48 @@
   window.MEMBER_PORTAL_CASES = window.MEMBER_PORTAL_CASES || [];
   window.MEMBER_SELECTED_CASE_IDS = window.MEMBER_SELECTED_CASE_IDS || new Set();
 
-  function isCurrentUserAdmin(userObj) {
-    const u = userObj || window.currentUser || (() => {
+    function getCurrentSessionUser(userObj) {
+    return userObj || window.currentUser || (() => {
       try { return JSON.parse(sessionStorage.getItem('hf_current_user') || 'null'); } catch (_) { return null; }
     })();
+  }
+
+  function isSuperAdmin(userObj) {
+    const u = getCurrentSessionUser(userObj);
     if (!u) return false;
     const role = String(u.role || '').trim().toLowerCase();
     return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role);
   }
 
-  function escapeAttr(val) {
-    return window.escapeHtml(String(val ?? '')).replace(/"/g, '&quot;');
+  function isCurrentUserAdmin(userObj) {
+    const u = getCurrentSessionUser(userObj);
+    if (!u) return false;
+    if (isSuperAdmin(u)) return true;
+    const role = String(u.role || '').trim().toLowerCase();
+    const perms = Array.isArray(u.permissions) ? u.permissions : [];
+    return role === 'board_staff' || perms.length > 0;
   }
+
+  window.hasStaffPermission = function(permKey, userObj) {
+    const u = getCurrentSessionUser(userObj);
+    if (!u) return false;
+    if (isSuperAdmin(u)) return true;
+    const perms = Array.isArray(u.permissions) ? u.permissions : [];
+    return perms.includes(permKey);
+  };
+
+  window.logAdminAudit = async function(actionTitle, details = '') {
+    try {
+      const u = getCurrentSessionUser();
+      if (!u || !window.supabaseClient) return;
+      await window.supabaseClient.from('audit_logs').insert([{
+        actor_name: u.name || u.full_name || u.email || 'مسؤول',
+        actor_role: u.job_title || u.role || 'admin',
+        action_title: actionTitle,
+        details: String(details || '').slice(0, 400)
+      }]);
+    } catch (_) {}
+  };
 
   window.triggerInstantWhatsApp = function(rawPhone, messageText) {
     const cleanPhone = String(rawPhone || '').replace(/\D/g, '');
@@ -2405,119 +2435,208 @@
     openPrintWindowWithHtml(buildPrintableSheetHtml(cfg, bodyHtml, 'إقرار استلام مساعدة - مؤسسة الحافظ'));
   };
 
+    const STAFF_PERMISSIONS_CATALOG = [
+    { key: 'cases', label: '📁 الحالات والبحث' },
+    { key: 'donations', label: '💰 مراجعة التبرعات' },
+    { key: 'finance', label: '📒 الحسابات المالية' },
+    { key: 'official', label: '📜 المحاضر والمستندات' },
+    { key: 'archive', label: '🏛️ أوراق المؤسسة' },
+    { key: 'announcements', label: '📢 المنح والإعلانات' },
+    { key: 'achievements', label: '🏆 الإنجازات' },
+    { key: 'campaign', label: '🎯 الحملات والإعدادات' },
+    { key: 'partners_vol', label: '🤝 الشركاء والمتطوعون' },
+    { key: 'grievances', label: '⚖️ التظلمات' },
+    { key: 'backup', label: '☁️ النسخ الاحتياطي' }
+  ];
+
   window.renderAdminMembersSection = async function() {
     const box = document.getElementById('admin-tab-members');
     if (!box) return;
-    const { data } = await window.supabaseClient
-      .from('users_profiles')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const { data } = await window.supabaseClient.from('users_profiles').select('*').order('created_at', { ascending: false });
     const users = data || [];
     window.ALL_ADMIN_USERS = users;
     window.refreshAdminSummaryCards();
 
-    const roleNames = {
-      admin: 'أدمن',
-      researcher: 'باحث ميداني',
-      volunteer: 'متطوع',
-      partner: 'جهة شريكة',
-      donor: 'جهة مانحة'
-    };
+    const roleNames = { admin: 'أدمن كامل', board_staff: 'مجلس/إداري', researcher: 'باحث ميداني', volunteer: 'متطوع', partner: 'جهة شريكة', donor: 'جهة مانحة' };
 
     box.innerHTML = `
-      <div style="background:var(--bg-color); padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
-        <h4 style="margin:0 0 8px; color:var(--primary-dark);">➕ إضافة عضو / باحث / جهة جديدة</h4>
+      <div style="background:var(--bg-color); padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+        <h4 id="member-form-title" style="margin:0 0 8px; color:var(--primary-dark);">➕ إضافة أو تعديل عضو / عامل إداري / باحث</h4>
+        <input type="hidden" id="edit-u-id" value="">
         <div class="grid-4">
           <input id="new-u-name" placeholder="الاسم الكامل *" style="margin:0;">
           <input id="new-u-email" placeholder="البريد الإلكتروني *" style="margin:0;">
-          <input id="new-u-phone" placeholder="رقم الهاتف / واتساب" style="margin:0;">
+          <input id="new-u-phone" placeholder="الهاتف / واتساب" style="margin:0;">
           <select id="new-u-role" style="margin:0;">
+            <option value="board_staff">عضو مجلس / إداري</option>
             <option value="researcher">باحث ميداني</option>
             <option value="volunteer">متطوع</option>
             <option value="partner">جهة شريكة</option>
             <option value="donor">جهة مانحة</option>
-            <option value="admin">أدمن</option>
+            <option value="admin">أدمن كامل</option>
           </select>
         </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <input id="new-u-job" placeholder="المسمى الوظيفي (أمين صندوق / سكرتير...)" style="margin:0;">
+          <input id="new-u-pass" placeholder="كلمة السر (افتراضي 123456)" style="margin:0;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <input type="file" id="new-u-photo" accept="image/*" onchange="previewAndCompressImage(this, 'prev-u-photo')" style="margin:0; flex:1;">
+            <img id="prev-u-photo" class="hidden" style="width:38px; height:38px; object-fit:cover; border-radius:50%;">
+          </div>
+        </div>
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-top:8px;">
+          <strong style="font-size:12px; color:#064e3b;">🔐 صلاحيات لوحة الإدارة (للإداريين فقط):</strong>
+          <div class="grid-3" style="gap:4px; margin-top:6px;">
+            ${STAFF_PERMISSIONS_CATALOG.map(p => `<label style="display:flex; align-items:center; gap:4px; font-size:11px; margin:0;"><input type="checkbox" class="chk-u-perm" value="${p.key}" style="width:auto; margin:0;"> ${p.label}</label>`).join('')}
+          </div>
+        </div>
         <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <input id="new-u-pass" placeholder="كلمة السر (افتراضي 123456)" style="margin:0; max-width:240px;">
-          <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; margin:0;">
-            <input type="checkbox" id="new-u-notify" checked style="width:auto; margin:0;"> إرسال إشعار الانضمام (واتساب + بريد)
-          </label>
-          <button type="button" onclick="adminCreateUserAccount()" class="action-btn" style="margin:0;">+ إنشاء الحساب</button>
+          <label style="font-size:12px; margin:0;"><input type="checkbox" id="new-u-notify" checked style="width:auto; margin:0;"> إشعار بالكود (واتساب + بريد)</label>
+          <button type="button" id="btn-save-user" onclick="adminSaveOrCreateUserAccount()" class="action-btn" style="margin:0;">💾 حفظ البيانات</button>
+          <button type="button" onclick="resetAdminUserForm()" class="nav-btn" style="margin:0;">➕ جديد</button>
         </div>
       </div>
-
       <div style="overflow-x:auto;">
         <table>
-          <thead>
-            <tr><th>الاسم</th><th>البريد والهاتف</th><th>الصفة</th><th>الحالة</th><th>إجراءات</th></tr>
-          </thead>
+          <thead><tr><th>الصورة</th><th>الاسم والكود</th><th>البريد والهاتف</th><th>الصفة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
           <tbody>
-             ${users.map(u => `
-              <tr>
-                <td>
-                  <strong>${window.escapeHtml(u.full_name || 'بدون اسم')}</strong>
-                  ${u.member_code ? `<span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-size:11px; font-weight:800; margin-right:4px;">${window.escapeHtml(u.member_code)}</span>` : ''}<br>
-                  <small style="color:#047857;">الحالات المسندة: <strong>${(window.ALL_ADMIN_CASES || []).filter(c => String(c.assigned_to_email || '').toLowerCase() === String(u.email || '').toLowerCase()).length}</strong></small>
-                </td>
+            ${users.map(u => {
+              const photo = u.photo_url ? (window.normalizeDriveImageUrl ? window.normalizeDriveImageUrl(u.photo_url) : u.photo_url) : '';
+              return `<tr>
+                <td>${photo ? `<img src="${escapeAttr(photo)}" style="width:36px; height:36px; object-fit:cover; border-radius:50%;">` : '👤'}</td>
+                <td><strong>${window.escapeHtml(u.full_name || '')}</strong> ${u.member_code ? `<span style="background:#e0f2fe; color:#0369a1; padding:1px 5px; border-radius:4px; font-size:11px; font-weight:800;">${window.escapeHtml(u.member_code)}</span>` : ''}</td>
                 <td>${window.escapeHtml(u.email || '')}<br><small>${window.escapeHtml(u.phone || '')}</small></td>
-                <td>${window.escapeHtml(roleNames[u.role] || u.role || 'باحث')}</td>
+                <td>${window.escapeHtml(roleNames[u.role] || u.role)}<br><small>${window.escapeHtml(u.job_title || '')}</small></td>
                 <td>${u.account_status === 'active' ? '✅ نشط' : '⛔ موقوف'}</td>
                 <td style="display:flex; gap:4px; flex-wrap:wrap;">
-                  <button type="button" onclick="adminViewMemberAssignedCases('${escapeAttr(u.email)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#0284c7; color:#fff; padding:3px 7px; font-size:11px;">📁 حالاته</button>
-                  <button type="button" onclick="adminEditUserAccount('${escapeAttr(u.id)}')" class="nav-btn" style="background:#4f46e5; color:#fff; padding:3px 7px; font-size:11px;">✏️ تعديل</button>
-                  <button type="button" onclick="adminToggleUserStatus('${escapeAttr(u.id)}', '${u.account_status === 'active' ? 'suspended' : 'active'}')" class="nav-btn" style="background:#0f766e; color:#fff; padding:3px 7px; font-size:11px;">${u.account_status === 'active' ? 'إيقاف' : 'تفعيل'}</button>
-                  <button type="button" onclick="adminIssueMemberTempCode('${escapeAttr(u.id)}', '${escapeAttr(u.email || '')}', '${escapeAttr(u.full_name || '')}', '${escapeAttr(u.phone || '')}')" class="nav-btn btn-gold" style="padding:3px 7px; font-size:11px;">🔑 رمز</button>
-                  <button type="button" onclick="adminDeleteUserAccount('${escapeAttr(u.id)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#dc2626; color:#fff; padding:3px 7px; font-size:11px;">🗑️</button>
+                  <button type="button" onclick="printStaffIdCard('${escapeAttr(u.id)}')" class="nav-btn" style="background:#0f766e; color:#fff; padding:3px 6px; font-size:11px;">🪪 كارنيه</button>
+                  <button type="button" onclick="adminViewMemberAssignedCases('${escapeAttr(u.email)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#0284c7; color:#fff; padding:3px 6px; font-size:11px;">📁 حالاته</button>
+                  <button type="button" onclick="adminEditUserAccount('${escapeAttr(u.id)}')" class="nav-btn" style="background:#4f46e5; color:#fff; padding:3px 6px; font-size:11px;">✏️</button>
+                  <button type="button" onclick="adminToggleUserStatus('${escapeAttr(u.id)}', '${u.account_status === 'active' ? 'suspended' : 'active'}')" class="nav-btn" style="background:#64748b; color:#fff; padding:3px 6px; font-size:11px;">${u.account_status === 'active' ? 'إيقاف' : 'تفعيل'}</button>
+                  <button type="button" onclick="adminIssueMemberTempCode('${escapeAttr(u.id)}', '${escapeAttr(u.email || '')}', '${escapeAttr(u.full_name || '')}', '${escapeAttr(u.phone || '')}')" class="nav-btn btn-gold" style="padding:3px 6px; font-size:11px;">🔑</button>
+                  <button type="button" onclick="adminDeleteUserAccount('${escapeAttr(u.id)}', '${escapeAttr(u.full_name || '')}')" class="nav-btn" style="background:#dc2626; color:#fff; padding:3px 6px; font-size:11px;">🗑️</button>
                 </td>
-              </tr>`).join('')}
+              </tr>`;
+            }).join('')}
           </tbody>
         </table>
       </div>`;
   };
 
-    window.adminCreateUserAccount = async function() {
+     window.resetAdminUserForm = function() {
+    document.getElementById('edit-u-id').value = '';
+    document.getElementById('new-u-name').value = '';
+    document.getElementById('new-u-email').value = '';
+    document.getElementById('new-u-phone').value = '';
+    document.getElementById('new-u-job').value = '';
+    document.getElementById('new-u-pass').value = '';
+    document.querySelectorAll('.chk-u-perm').forEach(el => { el.checked = false; });
+    const prev = document.getElementById('prev-u-photo');
+    if (prev) { prev.src = ''; prev.classList.add('hidden'); }
+  };
+
+  window.adminEditUserAccount = function(userId) {
+    const u = (window.ALL_ADMIN_USERS || []).find(x => String(x.id) === String(userId));
+    if (!u) return;
+    document.getElementById('edit-u-id').value = u.id;
+    document.getElementById('new-u-name').value = u.full_name || '';
+    document.getElementById('new-u-email').value = u.email || '';
+    document.getElementById('new-u-phone').value = u.phone || '';
+    document.getElementById('new-u-role').value = u.role || 'researcher';
+    document.getElementById('new-u-job').value = u.job_title || '';
+    document.getElementById('new-u-pass').value = '';
+    const perms = Array.isArray(u.permissions) ? u.permissions : [];
+    document.querySelectorAll('.chk-u-perm').forEach(el => { el.checked = perms.includes(el.value); });
+    const prev = document.getElementById('prev-u-photo');
+    if (prev && u.photo_url) { prev.src = window.normalizeDriveImageUrl(u.photo_url); prev.classList.remove('hidden'); }
+    document.getElementById('new-u-name').focus();
+  };
+
+  window.adminSaveOrCreateUserAccount = async function() {
+    const editId = (document.getElementById('edit-u-id')?.value || '').trim();
     const full_name = (document.getElementById('new-u-name')?.value || '').trim();
     const email = (document.getElementById('new-u-email')?.value || '').trim().toLowerCase();
     const phone = (document.getElementById('new-u-phone')?.value || '').trim();
     const role = document.getElementById('new-u-role')?.value || 'researcher';
-    const password_hash = (document.getElementById('new-u-pass')?.value || '123456').trim();
+    const job_title = (document.getElementById('new-u-job')?.value || '').trim();
+    const rawPass = (document.getElementById('new-u-pass')?.value || '').trim();
+    const permissions = Array.from(document.querySelectorAll('.chk-u-perm:checked')).map(el => el.value);
+    const photoFile = document.getElementById('new-u-photo')?.files?.item(0);
     const notify = Boolean(document.getElementById('new-u-notify')?.checked);
 
     if (!full_name || !email) return alert('⚠️ أدخل الاسم الكامل والبريد الإلكتروني.');
-    if (!window.supabaseClient) return;
+    const btn = document.getElementById('btn-save-user');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ الحفظ...'; }
 
-    const { error } = await window.supabaseClient.from('users_profiles').insert([{
-      full_name,
-      email,
-      phone,
-      role,
-      password_hash,
-      account_status: 'active'
-    }]);
-    if (error) return alert('❌ تعذر إنشاء الحساب: ' + error.message);
+    try {
+      let photo_url = '';
+      if (photoFile && typeof window.uploadPublicDisplayImage === 'function') {
+        photo_url = await window.uploadPublicDisplayImage(photoFile, 'staff_photos');
+      }
+      const prefixMap = { admin: 'ADM', board_staff: 'STF', volunteer: 'VOL', partner: 'PRT', donor: 'DNR', researcher: 'RES' };
+      const generatedCode = (prefixMap[role] || 'RES') + '-' + Math.floor(100 + Math.random() * 899);
 
-    await window.renderAdminMembersSection();
-    alert('✅ تم إنشاء الحساب بنجاح.');
+      const payload = { full_name, email, phone, role, job_title, permissions };
+      if (photo_url) payload.photo_url = photo_url;
+      if (!editId) {
+        payload.member_code = generatedCode;
+        payload.password_hash = rawPass || '123456';
+        payload.account_status = 'active';
+      } else if (rawPass) {
+        payload.password_hash = rawPass;
+      }
 
-    if (notify) {
-      const msg =
-        `مؤسسة الحافظ للتنمية والخدمات\n` +
-        `مرحباً أ/ ${full_name}\n` +
-        `تم تفعيل حسابك في منظومة مؤسسة الحافظ.\n` +
-        `البريد الإلكتروني: ${email}\n` +
-        `كلمة المرور الأولية: ${password_hash}`;
-      showQuickMessageSendModal({
-        title: `إرسال بيانات الانضمام للعضو (${full_name})`,
-        phone,
-        email,
-        subject: 'تفعيل حسابك في مؤسسة الحافظ للتنمية والخدمات',
-        defaultMessage: msg
-      });
+      const { error } = editId
+        ? await window.supabaseClient.from('users_profiles').update(payload).eq('id', editId)
+        : await window.supabaseClient.from('users_profiles').insert([payload]);
+      if (error) throw error;
+
+      await window.logAdminAudit(editId ? 'تعديل عضو/عامل' : 'إضافة عضو/عامل', `${full_name} (${role})`);
+      await window.renderAdminMembersSection();
+      alert(editId ? '✅ تم تحديث بيانات العضو وصورته.' : `✅ تم إنشاء الحساب بالكود: ${generatedCode}`);
+
+      if (!editId && notify) {
+        const msg = `مؤسسة الحافظ للتنمية والخدمات\nمرحباً أ/ ${full_name}\nالكود الوظيفي: ${generatedCode}\nالبريد: ${email}\nكلمة المرور: ${payload.password_hash}`;
+        showQuickMessageSendModal({ title: `إرسال بيانات الدخول (${full_name})`, phone, email, subject: 'بيانات الدخول - مؤسسة الحافظ', defaultMessage: msg });
+      }
+    } catch (err) {
+      alert('❌ تعذر الحفظ: ' + (err.message || err));
+      if (btn) { btn.disabled = false; btn.textContent = '💾 حفظ البيانات'; }
     }
   };
 
+  window.printStaffIdCard = async function(userId) {
+    const u = (window.ALL_ADMIN_USERS || []).find(x => String(x.id) === String(userId));
+    if (!u) return;
+    const cfg = await window.getFoundationSettings();
+    const photo = u.photo_url ? (window.normalizeDriveImageUrl ? window.normalizeDriveImageUrl(u.photo_url) : u.photo_url) : 'logo.jpg';
+    const titleLabel = u.job_title || (u.role === 'admin' ? 'رئيس مجلس الأمناء' : 'باحث / عضو معتمد');
+
+    const cardHtml = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كارنيه - ${window.escapeHtml(u.full_name)}</title>
+      <style>
+        body { font-family: Tahoma, Arial, sans-serif; background: #f1f5f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .id-card { width: 330px; background: #fff; border: 2px solid #064e3b; border-radius: 16px; overflow: hidden; text-align: center; }
+        .id-hdr { background: #064e3b; color: #fff; padding: 14px 10px 50px; }
+        .id-photo { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 4px solid #d97706; margin-top: -45px; background: #fff; }
+      </style></head><body>
+      <div class="id-card">
+        <div class="id-hdr">
+          <div style="font-size:15px; font-weight:800;">${window.escapeHtml(cfg.org_name || 'مؤسسة الحافظ للتنمية والخدمات')}</div>
+          <div style="font-size:11px;">إشهار 2202 لسنة 2025 — إهناسيا، بني سويف</div>
+        </div>
+        <img class="id-photo" src="${escapeAttr(photo)}" onerror="this.src='logo.jpg'">
+        <div style="padding:10px 14px 14px;">
+          <div style="font-size:18px; font-weight:800;">${window.escapeHtml(u.full_name || '')}</div>
+          <div style="font-size:13px; font-weight:700; color:#047857; margin:4px 0;">${window.escapeHtml(titleLabel)}</div>
+          <div style="background:#e0f2fe; color:#0369a1; padding:3px 10px; border-radius:16px; font-size:12px; font-weight:800; display:inline-block;">الكود: ${window.escapeHtml(u.member_code || 'HF-STAFF')}</div>
+          <div style="font-size:11px; color:#475569; margin-top:6px;">هاتف: ${window.escapeHtml(u.phone || '')}</div>
+        </div>
+        <div style="background:#fef3c7; color:#78350f; padding:7px; font-size:11px; font-weight:800;">بطاقة تعريف رسمية للعمل الميداني</div>
+      </div><script>window.onload=function(){window.print();};<\/script></body></html>`;
+    openPrintWindowWithHtml(cardHtml);
+  };
+
+  
   window.adminToggleUserStatus = async function(userId, nextStatus) {
     if (!window.supabaseClient) return;
     const { error } = await window.supabaseClient.from('users_profiles').update({ account_status: nextStatus }).eq('id', userId);
@@ -2525,27 +2644,7 @@
     await window.renderAdminMembersSection();
   };
 
-   window.adminEditUserAccount = async function(userId) {
-    const u = (window.ALL_ADMIN_USERS || []).find(x => String(x.id) === String(userId));
-    if (!u) return;
-    const newName = prompt('تعديل الاسم الكامل للعضو:', u.full_name || '');
-    if (newName === null) return;
-    const newPhone = prompt('تعديل رقم الهاتف / واتساب:', u.phone || '');
-    if (newPhone === null) return;
-    const newRole = prompt('تعديل الصفة (researcher = باحث / volunteer = متطوع / partner = شريك / donor = مانح / admin = أدمن):', u.role || 'researcher');
-    if (newRole === null) return;
-
-    const { error } = await window.supabaseClient.from('users_profiles').update({
-      full_name: newName.trim() || u.full_name,
-      phone: newPhone.trim(),
-      role: newRole.trim() || u.role
-    }).eq('id', userId);
-    if (error) return alert('❌ تعذر تعديل العضو: ' + error.message);
-    alert('✅ تم تحديث بيانات العضو بنجاح.');
-    window.renderAdminMembersSection();
-  };
-
-  window.adminDeleteUserAccount = async function(userId, fullName) {
+     window.adminDeleteUserAccount = async function(userId, fullName) {
     if (!confirm(`⚠️ هل أنت متأكد من حذف حساب (${fullName}) نهائياً؟`)) return;
     const { error } = await window.supabaseClient.from('users_profiles').delete().eq('id', userId);
     if (error) return alert('❌ تعذر حذف الحساب: ' + error.message);
@@ -3000,7 +3099,15 @@
       cash_receipt: 'CSH',
       field_inspection: 'INSP',
       custody_handover: 'CST',
-      stocktake: 'STK'
+      stocktake: 'STK',
+       stocktake: 'STK',
+      purchase: 'PUR',
+      valuation: 'VAL',
+      exec_committee: 'EXC',
+      disposal: 'DSP',
+      payment_voucher: 'PAY',
+      tender: 'TND'
+
     };
     const prefix = prefixMap[docType] || 'DOC';
     const year = new Date().getFullYear();
@@ -3082,7 +3189,15 @@
       cash_receipt: '🧾 إيصال استلام نقدي / تبرع مالي',
       field_inspection: '📝 محضر معاينة / بحث اجتماعي ميداني',
       custody_handover: '📑 محضر تسليم واستلام عهدة / مساعدات',
-      stocktake: '📊 محضر جرد مخزني / تسوية عهدة'
+      stocktake: '📊 محضر جرد مخزني / تسوية عهدة',
+      stocktake: '📊 محضر جرد مخزني / تسوية عهدة',
+      purchase: '🛒 محضر شراء رسمي (لجنة المشتريات)',
+      valuation: '⚖️ محضر تثمين وتقييم عيني',
+      exec_committee: '🏛️ محضر اجتماع اللجنة التنفيذية',
+      disposal: '🗑️ محضر إعدام / تكهين أصناف تالفة',
+      payment_voucher: '💸 إذن / سند صرف نقدي',
+      tender: '📑 محضر فتح مظاريف وترسية'
+
     };
     return labels[type] || type;
   }
@@ -3350,6 +3465,87 @@
     });
     await window.reprintSavedOfficialDoc(docNumber);
   };
+    window.addFinancialItemRow = function(tbodyId) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    const idx = tbody.querySelectorAll('tr').length + 1;
+    const tr = document.createElement('tr');
+    tr.className = 'fin-item-row';
+    tr.innerHTML = `
+      <td class="fin-row-idx" style="text-align:center; font-weight:700;">${idx}</td>
+      <td><input type="text" class="fin-name" placeholder="اسم الصنف ومواصفاته..." style="margin:0; padding:4px 6px;"></td>
+      <td><input type="text" class="fin-unit" value="وحدة" style="margin:0; padding:4px 6px; width:75px;"></td>
+      <td><input type="number" min="0" step="any" class="fin-qty" oninput="recalcFinancialTable('${tbodyId}')" placeholder="0" style="margin:0; padding:4px 6px; width:80px;"></td>
+      <td><input type="number" min="0" step="any" class="fin-price" oninput="recalcFinancialTable('${tbodyId}')" placeholder="0" style="margin:0; padding:4px 6px; width:95px;"></td>
+      <td class="fin-row-total" style="font-weight:800; text-align:center;">0</td>
+      <td class="no-print"><button type="button" onclick="this.closest('tr').remove(); recalcFinancialTable('${tbodyId}');" style="background:#fee2e2; color:#991b1b; border:none; border-radius:4px; padding:4px 7px; cursor:pointer;">✕</button></td>`;
+    tbody.appendChild(tr);
+  };
+
+  window.recalcFinancialTable = function(tbodyId) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    let grandTotal = 0;
+    tbody.querySelectorAll('.fin-item-row').forEach((tr, i) => {
+      const idxCell = tr.querySelector('.fin-row-idx');
+      if (idxCell) idxCell.textContent = i + 1;
+      const q = Number(tr.querySelector('.fin-qty')?.value || 0);
+      const p = Number(tr.querySelector('.fin-price')?.value || 0);
+      const sub = q * p;
+      grandTotal += sub;
+      const totCell = tr.querySelector('.fin-row-total');
+      if (totCell) totCell.textContent = sub.toLocaleString('ar-EG');
+    });
+    const grandEl = document.getElementById('fin-grand-total');
+    if (grandEl) grandEl.textContent = grandTotal.toLocaleString('ar-EG');
+  };
+
+  window.saveAndPrintFinancialDoc = async function(kind) {
+    const isPurchase = kind === 'purchase';
+    const docNumber = (document.getElementById('fin-doc-num')?.value || '').trim() || window.generateNextOfficialDocNumber(kind);
+    const docDate = (document.getElementById('fin-doc-date')?.value || '').trim() || new Date().toISOString().slice(0, 10);
+    const party = (document.getElementById('fin-party')?.value || '').trim();
+    const committee = (document.getElementById('fin-committee')?.value || '').trim();
+    const notes = (document.getElementById('fin-notes')?.value || '').trim();
+
+    const items = [];
+    let grandTotal = 0;
+    document.querySelectorAll('#fin-items-tbody .fin-item-row').forEach(tr => {
+      const name = (tr.querySelector('.fin-name')?.value || '').trim();
+      const unit = (tr.querySelector('.fin-unit')?.value || 'وحدة').trim();
+      const qty = Number(tr.querySelector('.fin-qty')?.value || 0);
+      const price = Number(tr.querySelector('.fin-price')?.value || 0);
+      const total = qty * price;
+      if (name || qty > 0) { grandTotal += total; items.push({ name, unit, qty, price, total }); }
+    });
+
+    if (!party || items.length === 0) return alert('⚠️ أدخل اسم المورد/المتبرع وصنفاً واحداً على الأقل.');
+    const cfg = await window.getFoundationSettings();
+    const rowsHtml = items.map((it, i) => `<tr><td>${i + 1}</td><td>${window.escapeHtml(it.name)}</td><td>${window.escapeHtml(it.unit)}</td><td>${it.qty}</td><td>${it.price.toLocaleString('ar-EG')}</td><td><strong>${it.total.toLocaleString('ar-EG')}</strong></td></tr>`).join('');
+    const printableHtml = `
+      <h3 style="text-align:center; text-decoration:underline; margin:8px 0 14px;">${isPurchase ? 'محضر شراء رسمي (لجنة المشتريات)' : 'محضر تثمين وتقييم عيني'}</h3>
+      <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:10px;">
+        <div><strong>رقم المحضر:</strong> ${window.escapeHtml(docNumber)}</div>
+        <div><strong>التاريخ:</strong> ${window.escapeHtml(docDate)}</div>
+      </div>
+      <p style="font-size:13px; line-height:2;">
+        <strong>${isPurchase ? 'المورد / الجهة البائعة:' : 'المتبرع / مصدر الأصناف:'}</strong> ${window.escapeHtml(party)}<br>
+        <strong>أعضاء اللجنة:</strong> ${window.escapeHtml(committee || 'لجنة المشتريات والتثمين بالمؤسسة')}<br>
+        ${notes ? `<strong>ملاحظات / عروض الأسعار:</strong> ${window.escapeHtml(notes)}` : ''}
+      </p>
+      <table>
+        <thead><tr><th>م</th><th>الصنف ومواصفاته</th><th>الوحدة</th><th>الكمية</th><th>${isPurchase ? 'سعر الوحدة' : 'القيمة التقديرية'}</th><th>الإجمالي (ج.م)</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot><tr><th colspan="5" style="text-align:left;">الإجمالي الكلي:</th><th>${grandTotal.toLocaleString('ar-EG')} ج.م</th></tr></tfoot>
+      </table>
+      <div style="display:flex; justify-content:space-between; margin-top:32px; font-weight:700; font-size:13px;">
+        <span>أعضاء اللجنة: ....................</span><span>أمين الصندوق / المخزن: ....................</span><span>رئيس مجلس الأمناء: ....................</span>
+      </div>`;
+
+    await window.saveOfficialDocumentRecord(kind, docNumber, docDate, `${party} (${grandTotal.toLocaleString('ar-EG')} ج.م)`, { printableHtml });
+    if (typeof window.logAdminAudit === 'function') await window.logAdminAudit(isPurchase ? 'تحرير محضر شراء' : 'تحرير محضر تثمين', `${docNumber} — ${grandTotal} ج.م`);
+    openPrintWindowWithHtml(buildPrintableSheetHtml(cfg, printableHtml, `${getDocTypeLabel(kind)} - ${docNumber}`));
+  };
 
   window.renderAdminOfficialSection = async function() {
     const box = document.getElementById('admin-tab-official');
@@ -3369,6 +3565,12 @@
         <button type="button" onclick="renderOfficialDocTemplate('field_inspection')" class="nav-btn" style="background:#0369a1; color:#fff; padding:7px 11px; font-size:12px;">📝 محضر معاينة ميدانية</button>
         <button type="button" onclick="renderOfficialDocTemplate('custody_handover')" class="nav-btn" style="background:#7c2d12; color:#fff; padding:7px 11px; font-size:12px;">📑 محضر تسليم عهدة</button>
         <button type="button" onclick="renderOfficialDocTemplate('stocktake')" class="nav-btn" style="background:#374151; color:#fff; padding:7px 11px; font-size:12px;">📊 محضر جرد مخزني</button>
+        <button type="button" onclick="renderOfficialDocTemplate('purchase')" class="nav-btn" style="background:#065f46; color:#fff; padding:7px 10px; font-size:12px;">🛒 محضر شراء</button>
+        <button type="button" onclick="renderOfficialDocTemplate('valuation')" class="nav-btn" style="background:#5b21b6; color:#fff; padding:7px 10px; font-size:12px;">⚖️ محضر تثمين</button>
+        <button type="button" onclick="renderOfficialDocTemplate('payment_voucher')" class="nav-btn" style="background:#be123c; color:#fff; padding:7px 10px; font-size:12px;">💸 سند صرف نقدي</button>
+        <button type="button" onclick="renderOfficialDocTemplate('exec_committee')" class="nav-btn" style="background:#1e3a8a; color:#fff; padding:7px 10px; font-size:12px;">🏛️ اللجنة التنفيذية</button>
+        <button type="button" onclick="renderOfficialDocTemplate('disposal')" class="nav-btn" style="background:#78350f; color:#fff; padding:7px 10px; font-size:12px;">🗑️ إعدام/تكهين</button>
+        <button type="button" onclick="renderOfficialDocTemplate('tender')" class="nav-btn" style="background:#0f766e; color:#fff; padding:7px 10px; font-size:12px;">📑 فتح مظاريف</button>
       </div>
 
       <div id="official-doc-editor-box"></div>
@@ -3390,6 +3592,12 @@
               <option value="field_inspection">محاضر المعاينة الميدانية</option>
               <option value="custody_handover">محاضر تسليم العهد</option>
               <option value="stocktake">محاضر الجرد المخزني</option>
+              <option value="purchase">محاضر الشراء</option>
+              <option value="valuation">محاضر التثمين</option>
+              <option value="payment_voucher">سندات الصرف النقدي</option>
+              <option value="exec_committee">محاضر اللجنة التنفيذية</option>
+              <option value="disposal">محاضر الإعدام والتكهين</option>
+              <option value="tender">محاضر فتح المظاريف</option>
             </select>
             <input id="doc-archive-search" oninput="renderOfficialDocsArchiveTable()" placeholder="بحث بالرقم أو الجهة أو الموضوع..." style="margin:0; padding:4px 8px; font-size:12px;">
           </div>
@@ -3661,6 +3869,78 @@
         <button type="button" onclick="printOfficialDocSheetOnly('custody_handover', 'cst-doc-num', 'cst-doc-date', 'cst-receiver')" class="action-btn no-print">💾 حفظ وطباعة محضر العهدة</button>`;
       window.addDocDynamicLine('cst-lines', '....................................................................', true);
     } else if (type === 'stocktake') {
+          } else if (type === 'purchase' || type === 'valuation') {
+      const isPurchase = type === 'purchase';
+      const nextFinNum = window.generateNextOfficialDocNumber(type);
+      editor.innerHTML = `
+        <div class="card" style="background:#fff; color:#0f172a;">
+          <h4 style="margin:0 0 10px; color:${isPurchase ? '#065f46' : '#5b21b6'};">${isPurchase ? '🛒 محضر شراء رسمي (لجنة المشتريات)' : '⚖️ محضر تثمين وتقييم عيني'}</h4>
+          <div class="grid-3">
+            <div><label style="font-size:11px;">رقم المحضر:</label><input id="fin-doc-num" value="${window.escapeHtml(nextFinNum)}" style="margin:0; font-weight:700;"></div>
+            <div><label style="font-size:11px;">التاريخ:</label><input id="fin-doc-date" type="date" value="${today}" style="margin:0;"></div>
+            <div><label style="font-size:11px;">${isPurchase ? 'اسم المورد *:' : 'اسم المتبرع / المصدر *:'}</label><input id="fin-party" placeholder="الاسم..." style="margin:0;"></div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div><label style="font-size:11px;">أعضاء اللجنة:</label><input id="fin-committee" placeholder="أ/ فلان، أ/ فلان..." style="margin:0;"></div>
+            <div><label style="font-size:11px;">ملاحظات / عروض الأسعار:</label><input id="fin-notes" placeholder="تفاصيل..." style="margin:0;"></div>
+          </div>
+          <div style="overflow-x:auto; margin-top:10px;">
+            <table>
+              <thead><tr><th style="width:40px;">م</th><th>الصنف</th><th style="width:80px;">الوحدة</th><th style="width:85px;">الكمية</th><th style="width:100px;">${isPurchase ? 'سعر الوحدة' : 'القيمة التقديرية'}</th><th style="width:100px;">الإجمالي</th><th style="width:45px;">حذف</th></tr></thead>
+              <tbody id="fin-items-tbody"></tbody>
+              <tfoot><tr><th colspan="5" style="text-align:left;">الإجمالي الكلي (ج.م):</th><th id="fin-grand-total" style="text-align:center;">0</th><th></th></tr></tfoot>
+            </table>
+          </div>
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:10px;">
+            <button type="button" onclick="addFinancialItemRow('fin-items-tbody')" class="nav-btn btn-gold" style="font-size:12px;">+ إضافة صنف</button>
+            <button type="button" onclick="saveAndPrintFinancialDoc('${type}')" class="action-btn" style="background:${isPurchase ? '#065f46' : '#5b21b6'};">💾 حفظ وطباعة المحضر</button>
+          </div>
+        </div>`;
+      window.addFinancialItemRow('fin-items-tbody');
+    } else if (type === 'payment_voucher') {
+      const nextPayNum = window.generateNextOfficialDocNumber('payment_voucher');
+      editor.innerHTML = `
+        <div id="printable-official-sheet" class="card" style="background:#fff; color:#0f172a;">
+          <div>
+            ${header}
+            <h4 style="text-align:center; text-decoration:underline; margin:6px 0 14px;">إذن / سند صرف نقدي رقم ( <input id="pay-doc-num" value="${window.escapeHtml(nextPayNum)}" style="width:145px; display:inline; padding:3px; margin:0; text-align:center; font-weight:700;"> )</h4>
+            <p style="font-size:13px; line-height:2.1;">
+              التاريخ: <input id="pay-doc-date" type="date" value="${today}" style="width:140px; display:inline; padding:3px; margin:0;"><br>
+              يُصرف للسيد / الجهة: <input id="pay-to" placeholder="................................................" style="width:65%; display:inline; padding:4px; margin:0;"><br>
+              مبلغ وقدره: <input placeholder="..................." style="width:150px; display:inline; padding:4px; margin:0;"> جنيه مصري (فقط: <input placeholder="........................................" style="width:45%; display:inline; padding:4px; margin:0;">)<br>
+              وذلك قيمة / مقابل: <input placeholder="مساعدة مالية / مشتريات / مصروفات تشغيل..." style="width:68%; display:inline; padding:4px; margin:0;"><br>
+              البند المحاسبي: <select style="width:190px; display:inline; padding:3px; margin:0;"><option>زكاة مال</option><option>صدقة / مساعدات</option><option>مشروعات وقوافل</option><option>مصاريف إدارية</option></select>
+            </p>
+            <div style="display:flex; justify-content:space-between; margin-top:32px; font-weight:700; font-size:13px;">
+              <span>توقيع المستلم: ....................</span><span>أمين الصندوق: ....................</span><span>اعتماد رئيس مجلس الأمناء: ....................</span>
+            </div>
+          </div>
+          ${footer}
+        </div>
+        <button type="button" onclick="printOfficialDocSheetOnly('payment_voucher', 'pay-doc-num', 'pay-doc-date', 'pay-to')" class="action-btn no-print">💾 حفظ وطباعة سند الصرف</button>`;
+    } else if (type === 'exec_committee' || type === 'disposal' || type === 'tender') {
+      const titlesMap = { exec_committee: 'محضر اجتماع اللجنة التنفيذية', disposal: 'محضر إعدام / تكهين أصناف تالفة', tender: 'محضر فتح مظاريف وترسية عروض أسعار' };
+      const nextMiscNum = window.generateNextOfficialDocNumber(type);
+      editor.innerHTML = `
+        <div id="printable-official-sheet" class="card" style="background:#fff; color:#0f172a;">
+          <div>
+            ${header}
+            <h4 style="text-align:center; text-decoration:underline; margin:6px 0 14px;">${titlesMap[type]} رقم ( <input id="misc-doc-num" value="${window.escapeHtml(nextMiscNum)}" style="width:145px; display:inline; padding:3px; margin:0; text-align:center; font-weight:700;"> )</h4>
+            <p style="font-size:13px; line-height:2.1;">
+              التاريخ: <input id="misc-doc-date" type="date" value="${today}" style="width:140px; display:inline; padding:3px; margin:0;">
+              — الموضوع / البيان: <input id="misc-title" placeholder="................................................" style="width:55%; display:inline; padding:4px; margin:0;">
+            </p>
+            <div id="misc-lines"></div>
+            <button type="button" onclick="addDocDynamicLine('misc-lines', '....................................................................', true)" class="nav-btn no-print" style="margin-top:6px; font-size:11px;">+ إضافة بند / سطر</button>
+            <div style="display:flex; justify-content:space-between; margin-top:32px; font-weight:700; font-size:13px;">
+              <span>أعضاء اللجنة: ....................</span><span>أمين الصندوق / المخزن: ....................</span><span>اعتماد رئيس مجلس الأمناء: ....................</span>
+            </div>
+          </div>
+          ${footer}
+        </div>
+        <button type="button" onclick="printOfficialDocSheetOnly('${type}', 'misc-doc-num', 'misc-doc-date', 'misc-title')" class="action-btn no-print">💾 حفظ وطباعة المحضر</button>`;
+      window.addDocDynamicLine('misc-lines', '....................................................................', true);
+    }
       const nextStkNum = window.generateNextOfficialDocNumber('stocktake');
       editor.innerHTML = `
         <div id="printable-official-sheet" class="card" style="background:#fff; color:#0f172a;">
@@ -4401,4 +4681,331 @@ window.renderAdminPartnersAndVolunteersTab();
     if (act) act.value = 'true';
     alert('🆕 تم تجهيز نموذج الحملة الجديدة! اكتب اسم الحملة الجديدة والهدف وارفع صورتها ثم اضغط (💾 حفظ وتحديث الحملة الحالية).');
   };
+  // === 📒 دفتر الحسابات المالية المبسط للمؤسسة ===
+  window.ALL_FINANCE_ENTRIES = window.ALL_FINANCE_ENTRIES || [];
+
+  window.renderAdminFinanceTab = async function() {
+    const box = document.getElementById('admin-tab-finance');
+    if (!box) return;
+    box.innerHTML = '<p style="font-size:13px;">⏳ جارٍ تحميل السجل المالي والأرصدة...</p>';
+
+    const [finRes, donRes] = await Promise.all([
+      window.supabaseClient.from('financial_ledger').select('*').order('entry_date', { ascending: false }),
+      window.supabaseClient.from('donations').select('*').eq('status', 'approved')
+    ]);
+    const entries = finRes.data || [];
+    const approvedDons = donRes.data || [];
+    window.ALL_FINANCE_ENTRIES = entries;
+
+    const donIncome = approvedDons.filter(d => d.donation_kind === 'bank_transfer').reduce((s, d) => s + (Number(d.amount) || 0), 0);
+    const manualIncome = entries.filter(e => e.entry_type === 'income').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const totalExpense = entries.filter(e => e.entry_type === 'expense').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+    const totalIncome = donIncome + manualIncome;
+    const netBalance = totalIncome - totalExpense;
+    const canDelete = isSuperAdmin();
+
+    box.innerHTML = `
+      <div class="grid-3" style="margin-bottom:12px; text-align:center;">
+        <div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:10px; border-radius:10px; color:#065f46;">
+          <strong>📥 إجمالي الإيرادات (تبرعات معتمدة + أخرى)</strong>
+          <div style="font-size:20px; font-weight:800;">${totalIncome.toLocaleString('ar-EG')} ج.م</div>
+          <small>منها تبرعات بنكية معتمدة: ${donIncome.toLocaleString('ar-EG')} ج.م</small>
+        </div>
+        <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px; border-radius:10px; color:#991b1b;">
+          <strong>📤 إجمالي المصروفات والمشتريات</strong>
+          <div style="font-size:20px; font-weight:800;">${totalExpense.toLocaleString('ar-EG')} ج.م</div>
+        </div>
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px; border-radius:10px; color:#1e3a8a;">
+          <strong>💰 صافي الرصيد الفعلي</strong>
+          <div style="font-size:20px; font-weight:800;">${netBalance.toLocaleString('ar-EG')} ج.م</div>
+        </div>
+      </div>
+
+      <div style="background:var(--bg-color); border:1px solid var(--border); padding:12px; border-radius:10px; margin-bottom:12px;">
+        <h4 style="margin:0 0 8px; color:var(--primary-dark);">➕ تسجيل قيد مالي (إيراد أو مصروف)</h4>
+        <div class="grid-4">
+          <select id="fin-e-type" style="margin:0;"><option value="expense">📤 مصروف / صرف مساعدة / شراء</option><option value="income">📥 إيراد / إيداع إضافي</option></select>
+          <input id="fin-e-amount" type="number" min="0" step="any" placeholder="المبلغ (ج.م) *" style="margin:0;">
+          <input id="fin-e-date" type="date" value="${new Date().toISOString().slice(0, 10)}" style="margin:0;">
+          <select id="fin-e-fund" style="margin:0;">
+            <option value="زكاة مال">زكاة مال</option>
+            <option value="صدقة عامة">صدقة عامة</option>
+            <option value="كفالة أيتام">كفالة أيتام</option>
+            <option value="مشروعات وقوافل">مشروعات وقوافل</option>
+            <option value="مصاريف إدارية">مصاريف إدارية</option>
+          </select>
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <input id="fin-e-party" placeholder="الجهة / المستفيد / المورد" style="margin:0;">
+          <input id="fin-e-desc" placeholder="البيان التفصيلي للعملية *" style="margin:0;">
+          <input id="fin-e-doc" placeholder="رقم المستند المربوط (اختياري)" style="margin:0;">
+        </div>
+        <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" onclick="adminAddFinanceEntry()" class="action-btn">💾 حفظ القيد المالي</button>
+          <button type="button" onclick="printFinanceLedgerSheet()" class="nav-btn btn-gold">🖨️ طباعة كشف الحسابات</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>الكود</th><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>البند الشرعي</th><th>البيان والجهة</th><th>المستند</th>${canDelete ? '<th>حذف</th>' : ''}</tr></thead>
+          <tbody>
+            ${entries.length === 0 ? '<tr><td colspan="8" style="text-align:center;">لا توجد قيود مالية يدوية مسجلة بعد.</td></tr>' : entries.map(e => `
+              <tr>
+                <td><strong>${window.escapeHtml(e.entry_code)}</strong></td>
+                <td>${window.escapeHtml(e.entry_date || '')}</td>
+                <td>${e.entry_type === 'income' ? '<span style="color:#047857; font-weight:700;">📥 إيراد</span>' : '<span style="color:#b91c1c; font-weight:700;">📤 مصروف</span>'}</td>
+                <td><strong>${Number(e.amount || 0).toLocaleString('ar-EG')} ج.م</strong></td>
+                <td>${window.escapeHtml(e.sharia_fund || '')}</td>
+                <td>${window.escapeHtml(e.description || '')} ${e.party_name ? `(${window.escapeHtml(e.party_name)})` : ''}</td>
+                <td>${window.escapeHtml(e.linked_doc_number || '—')}</td>
+                ${canDelete ? `<td><button type="button" onclick="adminDeleteFinanceEntry('${escapeAttr(e.id)}')" class="nav-btn" style="background:#dc2626; color:#fff; padding:3px 7px; font-size:11px;">🗑️</button></td>` : ''}
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  };
+
+  window.adminAddFinanceEntry = async function() {
+    const entry_type = document.getElementById('fin-e-type')?.value || 'expense';
+    const amount = Number(document.getElementById('fin-e-amount')?.value || 0);
+    const entry_date = document.getElementById('fin-e-date')?.value || new Date().toISOString().slice(0, 10);
+    const sharia_fund = document.getElementById('fin-e-fund')?.value || 'صدقة عامة';
+    const party_name = (document.getElementById('fin-e-party')?.value || '').trim();
+    const description = (document.getElementById('fin-e-desc')?.value || '').trim();
+    const linked_doc_number = (document.getElementById('fin-e-doc')?.value || '').trim();
+
+    if (amount <= 0 || !description) return alert('⚠️ أدخل مبلغاً صحيحاً وبيان العملية.');
+    const entry_code = (entry_type === 'income' ? 'INC-' : 'EXP-') + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
+    const actor = window.currentUser?.name || 'الإدارة';
+
+    const { error } = await window.supabaseClient.from('financial_ledger').insert([{
+      entry_code, entry_type, entry_date, amount, sharia_fund, party_name, description, linked_doc_number, created_by: actor
+    }]);
+    if (error) return alert('❌ تعذر حفظ القيد المالي: ' + error.message);
+    await window.logAdminAudit('إضافة قيد مالي', `${entry_code}: ${amount} ج.م (${description})`);
+    window.renderAdminFinanceTab();
+  };
+
+  window.adminDeleteFinanceEntry = async function(id) {
+    if (!isSuperAdmin()) return alert('⛔ حذف القيود المالية متاح لرئيس مجلس الأمناء فقط.');
+    if (!confirm('هل أنت متأكد من حذف هذا القيد المالي؟')) return;
+    await window.supabaseClient.from('financial_ledger').delete().eq('id', id);
+    await window.logAdminAudit('حذف قيد مالي', id);
+    window.renderAdminFinanceTab();
+  };
+
+  window.printFinanceLedgerSheet = async function() {
+    const cfg = await window.getFoundationSettings();
+    const rows = (window.ALL_FINANCE_ENTRIES || []).map((e, i) => `
+      <tr><td>${i + 1}</td><td>${window.escapeHtml(e.entry_code)}</td><td>${window.escapeHtml(e.entry_date || '')}</td><td>${e.entry_type === 'income' ? 'إيراد' : 'مصروف'}</td><td>${Number(e.amount || 0).toLocaleString('ar-EG')} ج.م</td><td>${window.escapeHtml(e.sharia_fund || '')}</td><td>${window.escapeHtml(e.description || '')}</td></tr>`).join('');
+    const bodyHtml = `<h3 style="text-align:center; text-decoration:underline; margin:8px 0;">كشف حركة الحسابات المالية</h3>
+      <table><thead><tr><th>م</th><th>الكود</th><th>التاريخ</th><th>النوع</th><th>المبلغ</th><th>البند</th><th>البيان</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="display:flex; justify-content:space-between; margin-top:28px; font-weight:700;"><span>أمين الصندوق / المحاسب</span><span>اعتماد رئيس مجلس الأمناء</span></div>`;
+    openPrintWindowWithHtml(buildPrintableSheetHtml(cfg, bodyHtml, 'كشف الحسابات المالية - مؤسسة الحافظ'));
+  };
+  // === 🏛️ خزينة الأوراق التأسيسية للمؤسسة (Google Drive) + سجل الرقابة ===
+  window.ALL_FOUNDATION_ARCHIVE = window.ALL_FOUNDATION_ARCHIVE || [];
+
+  window.renderAdminArchiveTab = async function() {
+    const box = document.getElementById('admin-tab-archive');
+    if (!box) return;
+    box.innerHTML = '<p style="font-size:13px;">⏳ جارٍ تحميل خزينة الأوراق الرسمية وسجل الرقابة...</p>';
+
+    const [archRes, logRes] = await Promise.all([
+      window.supabaseClient.from('foundation_archive').select('*').order('created_at', { ascending: false }),
+      window.supabaseClient.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(25)
+    ]);
+    const docs = archRes.data || [];
+    const logs = logRes.data || [];
+    window.ALL_FOUNDATION_ARCHIVE = docs;
+    const canDelete = isSuperAdmin();
+
+    box.innerHTML = `
+      <div style="background:var(--bg-color); border:1px solid var(--border); padding:12px; border-radius:10px; margin-bottom:14px;">
+        <h4 style="margin:0 0 8px; color:var(--primary-dark);">🏛️ رفع وحفظ أوراق المؤسسة التأسيسية والرسمية (على Google Drive)</h4>
+        <input type="hidden" id="edit-arch-id" value="">
+        <div class="grid-3">
+          <select id="arch-cat" style="margin:0;">
+            <option value="قرار وشهادة الإشهار">قرار وشهادة الإشهار (2202 لسنة 2025)</option>
+            <option value="لائحة النظام الأساسي">لائحة النظام الأساسي المعتمدة</option>
+            <option value="تشكيل مجلس الأمناء">محضر الجمعية التأسيسية وتشكيل المجلس</option>
+            <option value="البطاقة الضريبية والحساب البنكي">البطاقة الضريبية وملف الحساب البنكي</option>
+            <option value="عقود المقر والتراخيص">عقود مقر المؤسسة والتراخيص</option>
+            <option value="بروتوكولات التعاون">بروتوكولات التعاون والاتفاقيات</option>
+          </select>
+          <input id="arch-title" placeholder="اسم المستند التفصيلي *" style="margin:0;">
+          <input id="arch-num" placeholder="رقم المستند / القرار (اختياري)" style="margin:0;">
+        </div>
+        <div class="grid-3" style="margin-top:8px;">
+          <input id="arch-date" type="date" value="${new Date().toISOString().slice(0, 10)}" style="margin:0;">
+          <input id="arch-notes" placeholder="ملاحظات إضافية..." style="margin:0;">
+          <input type="file" id="arch-file" accept="image/*,.pdf,application/pdf" style="margin:0;">
+        </div>
+        <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btn-save-arch" onclick="adminSaveFoundationArchiveDoc()" class="action-btn">☁️ رفع وحفظ المستند في Google Drive</button>
+          <button type="button" onclick="document.getElementById('edit-arch-id').value=''; document.getElementById('arch-title').value='';" class="nav-btn">➕ جديد</button>
+        </div>
+
+        <div style="overflow-x:auto; margin-top:12px;">
+          <table>
+            <thead><tr><th>التصنيف</th><th>اسم المستند</th><th>الرقم والتاريخ</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
+            <tbody>
+              ${docs.length === 0 ? '<tr><td colspan="5" style="text-align:center;">لم يتم رفع مستندات تأسيسية بعد.</td></tr>' : docs.map(d => {
+                const url = window.normalizeDriveImageUrl ? window.normalizeDriveImageUrl(d.file_url) : d.file_url;
+                return `<tr>
+                  <td><strong>${window.escapeHtml(d.doc_category)}</strong></td>
+                  <td>${window.escapeHtml(d.doc_title)}</td>
+                  <td>${window.escapeHtml(d.doc_number || '-')}<br><small>${window.escapeHtml(d.issue_date || '')}</small></td>
+                  <td>${window.escapeHtml(d.notes || '')}</td>
+                  <td style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" class="nav-btn" style="background:#0284c7; color:#fff; padding:3px 7px; font-size:11px;">👁️ فتح / تنزيل</a>
+                    <button type="button" onclick="adminEditFoundationArchiveDoc('${escapeAttr(d.id)}')" class="nav-btn btn-gold" style="padding:3px 7px; font-size:11px;">✏️ تعديل</button>
+                    ${canDelete ? `<button type="button" onclick="adminDeleteFoundationArchiveDoc('${escapeAttr(d.id)}')" class="nav-btn" style="background:#dc2626; color:#fff; padding:3px 7px; font-size:11px;">🗑️</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      ${canDelete ? `
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:10px;">
+        <h4 style="margin:0 0 8px; color:#334155;">🛡️ سجل الرقابة الإدارية (آخر 25 حركة للفريق)</h4>
+        <div style="max-height:220px; overflow-y:auto; font-size:12px;">
+          ${logs.length === 0 ? '<p>لا توجد حركات مسجلة بعد.</p>' : logs.map(l => `<div style="padding:5px 0; border-bottom:1px solid #e2e8f0;"><strong>${window.escapeHtml(l.actor_name)}</strong> (${window.escapeHtml(l.actor_role || '')}): ${window.escapeHtml(l.action_title)} — <small>${window.escapeHtml(l.details || '')}</small> <span style="color:#64748b;">[${new Date(l.created_at).toLocaleString('ar-EG')}]</span></div>`).join('')}
+        </div>
+      </div>` : ''}`;
+  };
+
+  window.adminEditFoundationArchiveDoc = function(id) {
+    const d = (window.ALL_FOUNDATION_ARCHIVE || []).find(x => String(x.id) === String(id));
+    if (!d) return;
+    document.getElementById('edit-arch-id').value = d.id;
+    document.getElementById('arch-cat').value = d.doc_category || 'قرار وشهادة الإشهار';
+    document.getElementById('arch-title').value = d.doc_title || '';
+    document.getElementById('arch-num').value = d.doc_number || '';
+    document.getElementById('arch-date').value = d.issue_date || '';
+    document.getElementById('arch-notes').value = d.notes || '';
+    document.getElementById('arch-title').focus();
+  };
+
+  window.adminSaveFoundationArchiveDoc = async function() {
+    const editId = (document.getElementById('edit-arch-id')?.value || '').trim();
+    const doc_category = document.getElementById('arch-cat')?.value || 'قرار وشهادة الإشهار';
+    const doc_title = (document.getElementById('arch-title')?.value || '').trim();
+    const doc_number = (document.getElementById('arch-num')?.value || '').trim();
+    const issue_date = document.getElementById('arch-date')?.value || null;
+    const notes = (document.getElementById('arch-notes')?.value || '').trim();
+    const file = document.getElementById('arch-file')?.files?.item(0);
+
+    if (!doc_title) return alert('⚠️ أدخل اسم المستند التفصيلي.');
+    if (!editId && !file) return alert('⚠️ اختر ملف المستند (صورة أو PDF) لرفعه.');
+    const btn = document.getElementById('btn-save-arch');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ جارٍ الرفع إلى Google Drive...'; }
+
+    try {
+      let file_url = '';
+      if (file && typeof window.uploadFileToDriveOrStorage === 'function') {
+        const up = await window.uploadFileToDriveOrStorage(file, {
+          year: new Date().getFullYear().toString(), village: 'الأوراق_التأسيسية_للمؤسسة',
+          submissionType: doc_category, trackingCode: doc_number || ('ARCH-' + Date.now()), prefix: 'FoundationDoc'
+        });
+        if (!up || !up.uploaded) throw new Error('تعذر رفع الملف إلى Google Drive.');
+        file_url = up.directUrl || up.url || '';
+      }
+
+      const payload = { doc_category, doc_title, doc_number, issue_date, notes, uploaded_by: window.currentUser?.name || 'الإدارة' };
+      if (file_url) payload.file_url = file_url;
+
+      const { error } = editId
+        ? await window.supabaseClient.from('foundation_archive').update(payload).eq('id', editId)
+        : await window.supabaseClient.from('foundation_archive').insert([payload]);
+      if (error) throw error;
+
+      await window.logAdminAudit(editId ? 'تعديل مستند تأسيسي' : 'رفع مستند تأسيسي', `${doc_category}: ${doc_title}`);
+      alert('✅ تم حفظ المستند في خزينة المؤسسة على Google Drive بنجاح.');
+      window.renderAdminArchiveTab();
+    } catch (err) {
+      alert('❌ خطأ: ' + (err.message || err));
+      if (btn) { btn.disabled = false; btn.textContent = '☁️ رفع وحفظ المستند في Google Drive'; }
+    }
+  };
+
+  window.adminDeleteFoundationArchiveDoc = async function(id) {
+    if (!isSuperAdmin()) return alert('⛔ حذف الأوراق التأسيسية متاح لرئيس مجلس الأمناء فقط.');
+    if (!confirm('⚠️ هل أنت متأكد من حذف هذا المستند من السجل؟')) return;
+    await window.supabaseClient.from('foundation_archive').delete().eq('id', id);
+    await window.logAdminAudit('حذف مستند تأسيسي', id);
+    window.renderAdminArchiveTab();
+   // حقن التبويبات وتطبيق الصلاحيات الدقيقة لأعضاء المجلس والعاملين
+  const origRenderAdmin = window.renderAdminFullDashboard;
+  window.renderAdminFullDashboard = async function(user) {
+    await origRenderAdmin(user);
+    const officialBtn = document.getElementById('tab-btn-official');
+    const officialTab = document.getElementById('admin-tab-official');
+    if (officialBtn && officialBtn.parentElement && !document.getElementById('tab-btn-donations')) {
+      officialBtn.parentElement.insertAdjacentHTML('beforeend', `
+        <button type="button" onclick="switchAdminTab('donations')" class="nav-btn" id="tab-btn-donations">💰 التبرعات</button>
+        <button type="button" onclick="switchAdminTab('finance')" class="nav-btn" id="tab-btn-finance">📒 الحسابات المالية</button>
+        <button type="button" onclick="switchAdminTab('archive')" class="nav-btn" id="tab-btn-archive">🏛️ أوراق المؤسسة</button>
+        <button type="button" onclick="switchAdminTab('campaign')" class="nav-btn" id="tab-btn-campaign">🎯 الحملة والإعدادات</button>
+        <button type="button" onclick="switchAdminTab('partners-vol')" class="nav-btn" id="tab-btn-partners-vol">🤝 الشركاء والمتطوعون</button>
+        <button type="button" onclick="switchAdminTab('backup')" class="nav-btn btn-gold" id="tab-btn-backup">☁️ النسخ الاحتياطي</button>
+      `);
+      officialTab.insertAdjacentHTML('afterend', `
+        <div id="admin-tab-donations" class="hidden" style="margin-top:12px;"></div>
+        <div id="admin-tab-finance" class="hidden" style="margin-top:12px;"></div>
+        <div id="admin-tab-archive" class="hidden" style="margin-top:12px;"></div>
+        <div id="admin-tab-campaign" class="hidden" style="margin-top:12px;"></div>
+        <div id="admin-tab-partners-vol" class="hidden" style="margin-top:12px;"></div>
+        <div id="admin-tab-backup" class="hidden" style="margin-top:12px;"></div>
+      `);
+    }
+
+    // تطبيق الصلاحيات الدقيقة: الأدمن الكامل يرى كل شيء، وأعضاء المجلس/العاملون يرون التبويبات المصرح بها فقط
+    if (!isSuperAdmin(user)) {
+      const permMap = {
+        cases: 'cases',
+        members: '__super_only__',
+        announcements: 'announcements',
+        achievements: 'achievements',
+        grievances: 'grievances',
+        official: 'official',
+        donations: 'donations',
+        finance: 'finance',
+        archive: 'archive',
+        campaign: 'campaign',
+        'partners-vol': 'partners_vol',
+        backup: 'backup'
+      };
+      let firstAllowed = '';
+      Object.entries(permMap).forEach(([tabId, permKey]) => {
+        const allowed = permKey !== '__super_only__' && window.hasStaffPermission(permKey, user);
+        document.getElementById('tab-btn-' + tabId)?.classList.toggle('hidden', !allowed);
+        if (!allowed) document.getElementById('admin-tab-' + tabId)?.classList.add('hidden');
+        else if (!firstAllowed) firstAllowed = tabId;
+      });
+      if (firstAllowed) window.switchAdminTab(firstAllowed);
+    }
+  };
+
+  const origSwitchTab = window.switchAdminTab;
+  window.switchAdminTab = function(tab) {
+    const allTabs = ['cases', 'members', 'announcements', 'achievements', 'grievances', 'official', 'donations', 'finance', 'archive', 'campaign', 'partners-vol', 'backup'];
+    allTabs.forEach(t => {
+      document.getElementById('admin-tab-' + t)?.classList.toggle('hidden', t !== tab);
+      document.getElementById('tab-btn-' + t)?.classList.toggle('btn-primary', t === tab);
+    });
+    if (['cases', 'members', 'announcements', 'achievements', 'grievances', 'official'].includes(tab)) {
+      origSwitchTab(tab);
+    } else if (tab === 'donations') window.renderAdminDonationsTab();
+    else if (tab === 'finance') window.renderAdminFinanceTab();
+    else if (tab === 'archive') window.renderAdminArchiveTab();
+    else if (tab === 'campaign') window.renderAdminCampaignAndSettingsTab();
+    else if (tab === 'partners-vol') window.renderAdminPartnersAndVolunteersTab();
+    else if (tab === 'backup') window.renderAdminBackupRestoreTab();
+  };
 })();
+
