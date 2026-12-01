@@ -3340,10 +3340,10 @@
     openPrintWindowWithHtml(buildPrintableSheetHtml(cfg, bodyHtml, `${getDocTypeLabel(doc.doc_type)} - ${doc.doc_number}`));
   };
 
-  window.reindexDocDynamicLines = function(containerId) {
+    window.reindexDocDynamicLines = function(containerId) {
     const container = document.getElementById(containerId);
     if (!container) return;
-    let numCounter = 2;
+    let numCounter = ['bm-agenda', 'bm-dec'].includes(containerId) ? 2 : 1;
     container.querySelectorAll('.dyn-line-row').forEach((row) => {
       const numEl = row.querySelector('.line-num');
       if (row.dataset.numbered === '1' && numEl) {
@@ -3357,7 +3357,8 @@
     const container = document.getElementById(containerId);
     if (!container) return;
     const count = container.querySelectorAll('.dyn-line-row').length;
-    const lineNum = numbered ? (count + 2) : (count + 1);
+    const hasFixedFirstLine = ['bm-agenda', 'bm-dec'].includes(containerId);
+    const lineNum = numbered ? (count + (hasFixedFirstLine ? 2 : 1)) : (count + 1);
     const numHtml = numbered ? `<span class="line-num" style="font-weight:700; min-width:22px;">${lineNum}-</span>` : '';
     const row = document.createElement('div');
     row.className = 'dyn-line-row';
