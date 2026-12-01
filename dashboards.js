@@ -3888,9 +3888,31 @@
           ${footer}
         </div>
         <button type="button" onclick="printOfficialDocSheetOnly('custody_handover', 'cst-doc-num', 'cst-doc-date', 'cst-receiver')" class="action-btn no-print">💾 حفظ وطباعة محضر العهدة</button>`;
-      window.addDocDynamicLine('cst-lines', '....................................................................', true);
+            window.addDocDynamicLine('cst-lines', '....................................................................', true);
     } else if (type === 'stocktake') {
-          } else if (type === 'purchase' || type === 'valuation') {
+      const nextStkNum = window.generateNextOfficialDocNumber('stocktake');
+      editor.innerHTML = `
+        <div id="printable-official-sheet" class="card" style="background:#fff; color:#0f172a;">
+          <div>
+            ${header}
+            <h4 style="text-align:center; text-decoration:underline; margin:6px 0 14px;">
+              محضر جرد مخزني / تسوية عهدة رقم ( <input id="stk-doc-num" value="${window.escapeHtml(nextStkNum)}" style="width:145px; display:inline; padding:3px; margin:0; text-align:center; font-weight:700;"> )
+            </h4>
+            <p style="font-size:13px; line-height:2.1;">
+              التاريخ: <input id="stk-doc-date" type="date" value="${today}" style="width:140px; display:inline; padding:3px; margin:0;">
+              — المخزن / الموقع: <input id="stk-loc" placeholder="مخزن المؤسسة الرئيسي" style="width:55%; display:inline; padding:4px; margin:0;">
+            </p>
+            <div id="stk-lines"></div>
+            <button type="button" onclick="addDocDynamicLine('stk-lines', '....................................................................', true)" class="nav-btn no-print" style="margin-top:6px; font-size:11px;">+ إضافة صنف للجرد</button>
+            <div style="display:flex; justify-content:space-between; margin-top:28px; font-weight:700; font-size:13px;">
+              <span>أمين المخزن</span><span>لجنة الجرد</span><span>رئيس مجلس الأمناء</span>
+            </div>
+          </div>
+          ${footer}
+        </div>
+        <button type="button" onclick="printOfficialDocSheetOnly('stocktake', 'stk-doc-num', 'stk-doc-date', 'stk-loc')" class="action-btn no-print" style="background:#064e3b; color:#fff;">💾 حفظ وطباعة محضر الجرد</button>`;
+      window.addDocDynamicLine('stk-lines', '....................................................................', true);
+    } else if (type === 'purchase' || type === 'valuation') {
       const isPurchase = type === 'purchase';
       const nextFinNum = window.generateNextOfficialDocNumber(type);
       editor.innerHTML = `
@@ -3914,7 +3936,7 @@
           </div>
           <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:10px;">
             <button type="button" onclick="addFinancialItemRow('fin-items-tbody')" class="nav-btn btn-gold" style="font-size:12px;">+ إضافة صنف</button>
-            <button type="button" onclick="saveAndPrintFinancialDoc('${type}')" class="action-btn" style="background:${isPurchase ? '#065f46' : '#5b21b6'};">💾 حفظ وطباعة المحضر</button>
+            <button type="button" onclick="saveAndPrintFinancialDoc('${type}')" class="action-btn" style="background:${isPurchase ? '#065f46' : '#5b21b6'}; color:#fff;">💾 حفظ وطباعة المحضر</button>
           </div>
         </div>`;
       window.addFinancialItemRow('fin-items-tbody');
@@ -3938,7 +3960,7 @@
           </div>
           ${footer}
         </div>
-        <button type="button" onclick="printOfficialDocSheetOnly('payment_voucher', 'pay-doc-num', 'pay-doc-date', 'pay-to')" class="action-btn no-print">💾 حفظ وطباعة سند الصرف</button>`;
+        <button type="button" onclick="printOfficialDocSheetOnly('payment_voucher', 'pay-doc-num', 'pay-doc-date', 'pay-to')" class="action-btn no-print" style="background:#be123c; color:#fff;">💾 حفظ وطباعة سند الصرف</button>`;
     } else if (type === 'exec_committee' || type === 'disposal' || type === 'tender') {
       const titlesMap = { exec_committee: 'محضر اجتماع اللجنة التنفيذية', disposal: 'محضر إعدام / تكهين أصناف تالفة', tender: 'محضر فتح مظاريف وترسية عروض أسعار' };
       const nextMiscNum = window.generateNextOfficialDocNumber(type);
@@ -3959,32 +3981,9 @@
           </div>
           ${footer}
         </div>
-        <button type="button" onclick="printOfficialDocSheetOnly('${type}', 'misc-doc-num', 'misc-doc-date', 'misc-title')" class="action-btn no-print">💾 حفظ وطباعة المحضر</button>`;
+        <button type="button" onclick="printOfficialDocSheetOnly('${type}', 'misc-doc-num', 'misc-doc-date', 'misc-title')" class="action-btn no-print" style="background:#064e3b; color:#fff;">💾 حفظ وطباعة المحضر</button>`;
       window.addDocDynamicLine('misc-lines', '....................................................................', true);
     }
-      const nextStkNum = window.generateNextOfficialDocNumber('stocktake');
-      editor.innerHTML = `
-        <div id="printable-official-sheet" class="card" style="background:#fff; color:#0f172a;">
-          <div>
-            ${header}
-            <h4 style="text-align:center; text-decoration:underline; margin:6px 0 14px;">
-              محضر جرد مخزني / تسوية عهدة رقم ( <input id="stk-doc-num" value="${window.escapeHtml(nextStkNum)}" style="width:145px; display:inline; padding:3px; margin:0; text-align:center; font-weight:700;"> )
-            </h4>
-            <p style="font-size:13px; line-height:2.1;">
-              التاريخ: <input id="stk-doc-date" type="date" value="${today}" style="width:140px; display:inline; padding:3px; margin:0;">
-              — المخزن / الموقع: <input id="stk-loc" placeholder="مخزن المؤسسة الرئيسي" style="width:55%; display:inline; padding:4px; margin:0;">
-            </p>
-            <div id="stk-lines"></div>
-            <button type="button" onclick="addDocDynamicLine('stk-lines', '....................................................................', true)" class="nav-btn no-print" style="margin-top:6px; font-size:11px;">+ إضافة صنف للجرد</button>
-            <div style="display:flex; justify-content:space-between; margin-top:28px; font-weight:700; font-size:13px;">
-              <span>أمين المخزن</span><span>لجنة الجرد</span><span>رئيس مجلس الأمناء</span>
-            </div>
-          </div>
-          ${footer}
-        </div>
-        <button type="button" onclick="printOfficialDocSheetOnly('stocktake', 'stk-doc-num', 'stk-doc-date', 'stk-loc')" class="action-btn no-print">💾 حفظ وطباعة محضر الجرد</button>`;
-      window.addDocDynamicLine('stk-lines', '....................................................................', true);
-
   };
 
   window.openPartnerRegister = function() {
