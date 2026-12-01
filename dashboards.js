@@ -4939,6 +4939,7 @@ window.renderAdminPartnersAndVolunteersTab();
     await window.supabaseClient.from('foundation_archive').delete().eq('id', id);
      await window.logAdminAudit('حذف مستند تأسيسي', id);
      window.renderAdminArchiveTab();
+     };
    // حقن التبويبات وتطبيق الصلاحيات الدقيقة لأعضاء المجلس والعاملين
   const origRenderAdmin = window.renderAdminFullDashboard;
   window.renderAdminFullDashboard = async function(user) {
