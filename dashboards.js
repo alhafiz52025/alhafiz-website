@@ -3744,7 +3744,7 @@
   window.ALL_ADMIN_DONATIONS = window.ALL_ADMIN_DONATIONS || [];
   window.ALL_ADMIN_VOLUNTEERS = window.ALL_ADMIN_VOLUNTEERS || [];
 
-  window.renderAdminDonationsTab = async function() {
+    window.renderAdminDonationsTab = async function() {
     const box = document.getElementById('admin-tab-donations');
     if (!box) return;
     box.innerHTML = '<p style="font-size:13px;">⏳ جارٍ تحميل سجل التبرعات...</p>';
@@ -3754,7 +3754,7 @@
 
     const totalBank = list.filter(d => d.donation_kind === 'bank_transfer' && d.status === 'approved')
       .reduce((s, d) => s + (Number(d.amount) || 0), 0);
-    const pendingCnt = list.filter(d => d.status !== 'approved').length;
+    const pendingCnt = list.filter(d => d.status !== 'approved' && d.status !== 'not_completed').length;
 
     box.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:#ecfdf5; padding:12px; border-radius:10px; border:1px solid #a7f3d0; margin-bottom:12px; color:#064e3b;">
@@ -3780,7 +3780,9 @@
                 : `${window.escapeHtml(d.delivery_method || '')} ${d.donor_address ? '(' + window.escapeHtml(d.donor_address) + ')' : ''}`;
               const stBadge = d.status === 'approved'
                 ? `<span style="color:#047857; font-weight:800;">✅ معتمد (${window.escapeHtml(d.linked_doc_number || '')})</span>`
-                : `<span style="color:#b45309; font-weight:800;">⏳ قيد المراجعة</span>`;
+                : (d.status === 'not_completed'
+                    ? `<span style="color:#b91c1c; font-weight:800;">❌ لم يتم / ملغى</span>`
+                    : `<span style="color:#b45309; font-weight:800;">⏳ قيد المراجعة</span>`);
 
               return `
                 <tr>
@@ -3791,10 +3793,12 @@
                   <td>${window.escapeHtml(d.sharia_category || 'تبرع عيني')}</td>
                   <td>${refText}</td>
                   <td>${stBadge}</td>
-                  <td>
-                    ${d.status !== 'approved'
-                      ? `<button type="button" onclick="approveDonationRecord('${escapeAttr(d.id)}')" class="action-btn" style="font-size:11px; padding:5px 10px;">✅ اعتماد وشكر</button>`
-                      : `<button type="button" onclick="sendDonationFinalThanks('${escapeAttr(d.id)}')" class="nav-btn" style="font-size:11px; padding:4px 8px;">💬 إعادة الشكر</button>`}
+                  <td style="display:flex; gap:4px; flex-wrap:wrap;">
+                    ${d.status !== 'approved' ? `<button type="button" onclick="approveDonationRecord('${escapeAttr(d.id)}')" class="action-btn" style="font-size:11px; padding:4px 8px;">✅ اعتماد وشكر</button>` : ''}
+                    ${d.status === 'approved' ? `<button type="button" onclick="sendDonationFinalThanks('${escapeAttr(d.id)}')" class="nav-btn" style="font-size:11px; padding:4px 8px;">💬 شكر</button>` : ''}
+                    ${d.status !== 'not_completed' ? `<button type="button" onclick="markDonationNotCompleted('${escapeAttr(d.id)}')" class="nav-btn" style="background:#f59e0b; color:#fff; font-size:11px; padding:4px 8px;">❌ لم يتم</button>` : ''}
+                    <button type="button" onclick="editDonationRecord('${escapeAttr(d.id)}')" class="nav-btn" style="background:#4f46e5; color:#fff; font-size:11px; padding:4px 7px;">✏️</button>
+                    <button type="button" onclick="deleteDonationRecord('${escapeAttr(d.id)}')" class="nav-btn" style="background:#dc2626; color:#fff; font-size:11px; padding:4px 7px;">🗑️</button>
                   </td>
                 </tr>`;
             }).join('')}
@@ -3802,6 +3806,7 @@
         </table>
       </div>`;
   };
+
 
   window.approveDonationRecord = async function(donId) {
     const d = (window.ALL_ADMIN_DONATIONS || []).find(x => String(x.id) === String(donId));
@@ -3842,6 +3847,45 @@
       `جزاكم الله خيراً أ/ ${d.donor_name || 'فاعل خير'}، نؤكد لكم أنه تم مراجعة واعتماد استلام ${detailText}.\n` +
       `نسأل الله أن يتقبل منكم ويبارك في مالكم وأهلكم.`);
   };
+    window.markDonationNotCompleted = async function(donId) {
+    const d = (window.ALL_ADMIN_DONATIONS || []).find(x => String(x.id) === String(donId));
+    if (!d) return;
+    const reason = prompt('سبب عدم إتمام التبرع (اختياري — مثال: لم يظهر التحويل في كشف الحساب):', '') ?? null;
+    if (reason === null) return;
+    const { error } = await window.supabaseClient.from('donations').update({ status: 'not_completed' }).eq('id', d.id);
+    if (error) return alert('❌ تعذر التحديث: ' + error.message);
+    window.renderAdminDonationsTab();
+  };
+
+  window.editDonationRecord = async function(donId) {
+    const d = (window.ALL_ADMIN_DONATIONS || []).find(x => String(x.id) === String(donId));
+    if (!d) return;
+    const newName = prompt('تعديل اسم المتبرع:', d.donor_name || 'فاعل خير');
+    if (newName === null) return;
+    const newPhone = prompt('تعديل رقم الهاتف:', d.phone || '');
+    if (newPhone === null) return;
+    const patch = { donor_name: newName.trim() || 'فاعل خير', phone: newPhone.trim() };
+    if (d.donation_kind === 'bank_transfer') {
+      const newAmt = prompt('تعديل المبلغ (جنيه مصري):', String(d.amount || 0));
+      if (newAmt === null) return;
+      patch.amount = Number(newAmt) || 0;
+    } else {
+      const newQty = prompt('تعديل الكمية / العدد:', String(d.item_quantity || ''));
+      if (newQty === null) return;
+      patch.item_quantity = newQty.trim();
+    }
+    const { error } = await window.supabaseClient.from('donations').update(patch).eq('id', d.id);
+    if (error) return alert('❌ تعذر التعديل: ' + error.message);
+    window.renderAdminDonationsTab();
+  };
+
+  window.deleteDonationRecord = async function(donId) {
+    if (!confirm('⚠️ هل أنت متأكد من حذف سجل هذا التبرع نهائياً؟')) return;
+    const { error } = await window.supabaseClient.from('donations').delete().eq('id', donId);
+    if (error) return alert('❌ تعذر الحذف: ' + error.message);
+    window.renderAdminDonationsTab();
+  };
+
       window.renderAdminCampaignAndSettingsTab = async function() {
     const box = document.getElementById('admin-tab-campaign');
     if (!box) return;
