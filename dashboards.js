@@ -373,13 +373,65 @@
       </body></html>`;
   }
 
-  function openPrintWindowWithHtml(htmlContent) {
+    function openPrintWindowWithHtml(htmlContent) {
     const w = window.open('', '_blank', 'width=980,height=1000');
-    if (!w) return alert('يرجى السماح بالنوافذ المنبثقة.');
+    if (!w) return alert('⚠️ يرجى السماح بالنوافذ المنبثقة (Pop-ups) في المتصفح لإتمام الطباعة.');
     w.document.open();
     w.document.write(htmlContent);
     w.document.close();
   }
+
+  window.printActiveAdminTabOnly = async function() {
+    const activeTabEl = Array.from(document.querySelectorAll('[id^="admin-tab-"]')).find(el => !el.classList.contains('hidden'));
+    if (!activeTabEl) return window.print();
+
+    // إذا كان التبويب المفتوح هو المحاضر والمستندات وكان هناك محضر مفتوح، اطبع المحضر فقط
+    if (activeTabEl.id === 'admin-tab-official' && document.getElementById('printable-official-sheet')) {
+      const selType = document.getElementById('official-doc-type-select')?.value || 'board';
+      const idMap = {
+        board: ['brd-doc-num', 'brd-doc-date', 'brd-chairman'],
+        delegation: ['dlg-doc-num', 'dlg-doc-date', 'dlg-person'],
+        letter: ['ltr-doc-num', 'ltr-doc-date', 'ltr-to'],
+        cash_receipt: ['csh-doc-num', 'csh-doc-date', 'csh-donor'],
+        field_inspection: ['insp-doc-num', 'insp-doc-date', 'insp-case-name'],
+        custody_handover: ['cst-doc-num', 'cst-doc-date', 'cst-receiver'],
+        stocktake: ['stk-doc-num', 'stk-doc-date', 'stk-loc'],
+        payment_voucher: ['pay-doc-num', 'pay-doc-date', 'pay-to'],
+        exec_committee: ['misc-doc-num', 'misc-doc-date', 'misc-title'],
+        disposal: ['misc-doc-num', 'misc-doc-date', 'misc-title'],
+        tender: ['misc-doc-num', 'misc-doc-date', 'misc-title']
+      };
+      const args = idMap[selType] || ['', '', ''];
+      return window.printOfficialDocSheetOnly(selType, args[0], args[1], args[2]);
+    }
+
+    const cfg = await window.getFoundationSettings();
+    const clone = activeTabEl.cloneNode(true);
+    clone.querySelectorAll('.no-print, button, input[type="file"], input[type="checkbox"]').forEach(el => el.remove());
+    clone.querySelectorAll('select').forEach(sel => {
+      const span = document.createElement('span');
+      span.textContent = sel.options[sel.selectedIndex]?.text || sel.value || '';
+      sel.replaceWith(span);
+    });
+    clone.querySelectorAll('input, textarea').forEach(inp => {
+      const span = document.createElement('span');
+      span.textContent = inp.value || '';
+      inp.replaceWith(span);
+    });
+
+    const tabTitles = {
+      'admin-tab-cases': 'كشف الحالات المسجلة بالمنظومة',
+      'admin-tab-members': 'سجل الأعضاء وفريق العمل',
+      'admin-tab-donations': 'سجل التبرعات المالية والعينية',
+      'admin-tab-finance': 'كشف الحسابات المالية',
+      'admin-tab-archive': 'سجل الأوراق التأسيسية للمؤسسة',
+      'admin-tab-grievances': 'سجل التظلمات وبلاغات الخير',
+      'admin-tab-partners-vol': 'سجل الجمعيات الشريكة والمتطوعين'
+    };
+    const title = tabTitles[activeTabEl.id] || 'تقرير رسمي - مؤسسة الحافظ';
+    const bodyHtml = `<h3 style="text-align:center; text-decoration:underline; margin:8px 0 12px;">${title}</h3>` + clone.innerHTML;
+    openPrintWindowWithHtml(buildPrintableSheetHtml(cfg, bodyHtml, title));
+  };
 
  window.getOfficialHeaderHtml = function(cfg) {
     const c = cfg || {};
@@ -1532,7 +1584,7 @@
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
              <button type="button" onclick="toggleAdminPasswordBox()" class="nav-btn btn-gold">${isSuperAdmin(user) ? '🔑 تغيير الرقم السري للأدمن' : '🔑 تغيير كلمة مروري'}</button>
-            <button type="button" onclick="window.print()" class="nav-btn">🖨️ طباعة</button>
+             <button type="button" onclick="printActiveAdminTabOnly()" class="nav-btn">🖨️ طباعة المستند / التبويب</button>
             <button type="button" onclick="logoutUser()" class="nav-btn" style="background:#dc2626; color:#fff;">خروج</button>
           </div>
         </div>
