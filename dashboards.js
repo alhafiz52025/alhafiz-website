@@ -1531,14 +1531,14 @@
             <small>المسؤول: <strong>${window.escapeHtml(displayName)}</strong></small>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" onclick="toggleAdminPasswordBox()" class="nav-btn btn-gold">🔑 تغيير الرقم السري للأدمن</button>
+             <button type="button" onclick="toggleAdminPasswordBox()" class="nav-btn btn-gold">${isSuperAdmin(user) ? '🔑 تغيير الرقم السري للأدمن' : '🔑 تغيير كلمة مروري'}</button>
             <button type="button" onclick="window.print()" class="nav-btn">🖨️ طباعة</button>
             <button type="button" onclick="logoutUser()" class="nav-btn" style="background:#dc2626; color:#fff;">خروج</button>
           </div>
         </div>
 
                 <div id="admin-password-change-box" class="no-print hidden" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-top:10px;">
-          <h4 style="margin:0 0 8px; color:#064e3b;">🔑 تغيير الرقم السري لحساب الأدمن</h4>
+            <h4 style="margin:0 0 8px; color:#064e3b;">${isSuperAdmin(user) ? '🔑 تغيير الرقم السري لحساب الأدمن' : '🔑 تغيير كلمة المرور الخاصة بي'}</h4>
           <form onsubmit="event.preventDefault(); adminChangeOwnPassword();">
             <input type="text" autocomplete="username" value="${escapeAttr(user.email || '')}" class="hidden">
             <div class="grid-3">
@@ -3574,24 +3574,35 @@
     await window.loadOfficialDocumentsList();
 
     box.innerHTML = `
-      <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;">
-        <button type="button" onclick="renderOfficialDocTemplate('board')" class="action-btn" style="padding:7px 11px; font-size:12px;">📋 محضر مجلس الأمناء</button>
-        <button type="button" onclick="renderOfficialDocTemplate('delegation')" class="action-btn" style="background:#b45309; padding:7px 11px; font-size:12px;">📄 التفويض الرسمي</button>
-        <button type="button" onclick="renderOfficialDocTemplate('letter')" class="nav-btn btn-gold" style="padding:7px 11px; font-size:12px;">✉️ خطاب رسمي</button>
-        <button type="button" onclick="renderOfficialDocTemplate('outgoing')" class="nav-btn" style="background:#0f766e; color:#fff; padding:7px 11px; font-size:12px;">📤 الصادر</button>
-        <button type="button" onclick="renderOfficialDocTemplate('incoming')" class="nav-btn" style="background:#1d4ed8; color:#fff; padding:7px 11px; font-size:12px;">📥 الوارد</button>
-        <button type="button" onclick="renderOfficialDocTemplate('warehouse_issue')" class="nav-btn" style="background:#9a3412; color:#fff; padding:7px 11px; font-size:12px;">📦 إيصال صرف مخزني</button>
-        <button type="button" onclick="renderOfficialDocTemplate('warehouse_deposit')" class="nav-btn" style="background:#166534; color:#fff; padding:7px 11px; font-size:12px;">📥 إيصال إيداع مخزني</button>
-        <button type="button" onclick="renderOfficialDocTemplate('cash_receipt')" class="nav-btn" style="background:#047857; color:#fff; padding:7px 11px; font-size:12px;">🧾 إيصال استلام نقدي</button>
-        <button type="button" onclick="renderOfficialDocTemplate('field_inspection')" class="nav-btn" style="background:#0369a1; color:#fff; padding:7px 11px; font-size:12px;">📝 محضر معاينة ميدانية</button>
-        <button type="button" onclick="renderOfficialDocTemplate('custody_handover')" class="nav-btn" style="background:#7c2d12; color:#fff; padding:7px 11px; font-size:12px;">📑 محضر تسليم عهدة</button>
-        <button type="button" onclick="renderOfficialDocTemplate('stocktake')" class="nav-btn" style="background:#374151; color:#fff; padding:7px 11px; font-size:12px;">📊 محضر جرد مخزني</button>
-        <button type="button" onclick="renderOfficialDocTemplate('purchase')" class="nav-btn" style="background:#065f46; color:#fff; padding:7px 10px; font-size:12px;">🛒 محضر شراء</button>
-        <button type="button" onclick="renderOfficialDocTemplate('valuation')" class="nav-btn" style="background:#5b21b6; color:#fff; padding:7px 10px; font-size:12px;">⚖️ محضر تثمين</button>
-        <button type="button" onclick="renderOfficialDocTemplate('payment_voucher')" class="nav-btn" style="background:#be123c; color:#fff; padding:7px 10px; font-size:12px;">💸 سند صرف نقدي</button>
-        <button type="button" onclick="renderOfficialDocTemplate('exec_committee')" class="nav-btn" style="background:#1e3a8a; color:#fff; padding:7px 10px; font-size:12px;">🏛️ اللجنة التنفيذية</button>
-        <button type="button" onclick="renderOfficialDocTemplate('disposal')" class="nav-btn" style="background:#78350f; color:#fff; padding:7px 10px; font-size:12px;">🗑️ إعدام/تكهين</button>
-        <button type="button" onclick="renderOfficialDocTemplate('tender')" class="nav-btn" style="background:#0f766e; color:#fff; padding:7px 10px; font-size:12px;">📑 فتح مظاريف</button>
+            <div class="no-print" style="background:#f8fafc; border:1px solid #cbd5e1; padding:12px; border-radius:10px; margin-bottom:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <label for="official-doc-type-select" style="font-weight:800; color:#064e3b; margin:0; font-size:13px;">📄 اختر نوع المحضر أو المستند الرسمي:</label>
+        <select id="official-doc-type-select" onchange="renderOfficialDocTemplate(this.value)" style="margin:0; flex:1; min-width:260px; max-width:440px; font-weight:700; border:1.5px solid #059669;">
+          <optgroup label="🏛️ المحاضر الإدارية واللجان">
+            <option value="board">📋 محضر اجتماع مجلس الأمناء</option>
+            <option value="exec_committee">🏛️ محضر اجتماع اللجنة التنفيذية</option>
+            <option value="delegation">📄 التفويض الرسمي</option>
+            <option value="field_inspection">📝 محضر معاينة / بحث اجتماعي ميداني</option>
+          </optgroup>
+          <optgroup label="✉️ المراسلات الرسمية">
+            <option value="letter">✉️ خطاب رسمي عام</option>
+            <option value="outgoing">📤 قيد وتحرير خطاب صادر</option>
+            <option value="incoming">📥 قيد مستند وارد</option>
+          </optgroup>
+          <optgroup label="💰 الإيصالات المالية والمشتريات">
+            <option value="cash_receipt">🧾 إيصال استلام نقدي / تبرع مالي</option>
+            <option value="payment_voucher">💸 إذن / سند صرف نقدي</option>
+            <option value="purchase">🛒 محضر شراء رسمي (لجنة المشتريات)</option>
+            <option value="valuation">⚖️ محضر تثمين وتقييم عيني</option>
+            <option value="tender">📑 محضر فتح مظاريف وترسية</option>
+          </optgroup>
+          <optgroup label="📦 المخازن والعهد">
+            <option value="warehouse_deposit">📥 إيصال إيداع مخزني</option>
+            <option value="warehouse_issue">📦 إيصال صرف مخزني</option>
+            <option value="custody_handover">📑 محضر تسليم واستلام عهدة</option>
+            <option value="stocktake">📊 محضر جرد مخزني</option>
+            <option value="disposal">🗑️ محضر إعدام / تكهين أصناف تالفة</option>
+          </optgroup>
+        </select>
       </div>
 
       <div id="official-doc-editor-box"></div>
