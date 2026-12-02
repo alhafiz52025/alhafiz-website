@@ -349,15 +349,16 @@
     };
   }
 
-  function buildPrintableSheetHtml(cfg, bodyContent, docTitle, includeChrome = true) {
+    function buildPrintableSheetHtml(cfg, bodyContent, docTitle, includeChrome = true) {
     const headerPart = includeChrome ? window.getOfficialHeaderHtml(cfg) : '';
     const footerPart = includeChrome ? window.getOfficialFooterHtml(cfg) : '';
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
       <title>${window.escapeHtml(docTitle || 'مستند رسمي - مؤسسة الحافظ')}</title>
       <style>
-        @page { size: A4; margin: 15mm; }
-        body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; direction: rtl; color: #0f172a; }
-        .box { border: 1px solid #cbd5e1; padding: 22px; min-height: 255mm; display: flex; flex-direction: column; justify-content: space-between; }
+        @page { size: A4; margin: 14mm; }
+        html, body { height: 100%; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; direction: rtl; color: #0f172a; }
+        .box { border: 1px solid #cbd5e1; padding: 20px 22px 46px; min-height: calc(100vh - 42px); box-sizing: border-box; position: relative; display: flex; flex-direction: column; justify-content: space-between; }
+        .official-print-footer { position: fixed; bottom: 14mm; left: 14mm; right: 14mm; width: auto !important; padding: 6px 14px 0 !important; box-sizing: border-box; }
         table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12px; }
         th, td { border: 1px solid #334155; padding: 6px 8px; text-align: right; vertical-align: top; }
         th { background: #064e3b; color: #fff; }
@@ -449,12 +450,13 @@
       </div>`;
   };
 
-  window.getOfficialFooterHtml = function(cfg) {
+    window.getOfficialFooterHtml = function(cfg) {
     const c = cfg || {};
     return `
-      <div style="border-top:1px solid #94a3b8; margin-top:20px; padding-top:8px; display:flex; justify-content:space-between; font-size:11px; color:#475569;">
-        <span>واتساب رسمي: ${c.phone_whatsapp || '01000880156'} | إدارة: ${c.phone_admin || '01155540066'}</span>
-        <span>${c.admin_email || 'alhafiz52025@gmail.com'} | alhafiz-eg.azurewebsites.net</span>
+      <div class="official-print-footer" style="border-top:1.5px solid #064e3b; padding-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#334155; width:100%; background:#fff;">
+        <span style="text-align:right;">واتساب رسمي: ${c.phone_whatsapp || '01000880156'} | إدارة: ${c.phone_admin || '01155540066'}</span>
+        <span style="text-align:center; font-weight:700; color:#064e3b; direction:ltr;">https://alhafiz-eg.azurewebsites.net/</span>
+        <span style="text-align:left; direction:ltr;">${c.admin_email || 'alhafiz52025@gmail.com'}</span>
       </div>`;
   };
 
