@@ -1087,4 +1087,8 @@
     }
     window.toggleMobileMenu(false);
   };
+    if (window.location.hash && window.location.hash !== '#home') {
+    window.history.replaceState(null, '', window.location.pathname);
+  }
+  window.showSection('home');
 })();
