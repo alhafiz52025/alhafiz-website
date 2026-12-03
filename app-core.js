@@ -1015,9 +1015,10 @@
     }
   };
 
-  window.showSection = function(secName) {
+    window.showSection = function(secName) {
     const clean = String(secName || '').replace(/^(section-|sec-)|(-section)$/g, '');
-    const candidates = ['sec-' + clean, 'section-' + clean, clean + '-section', secName];
+    const exactMap = { partners: 'sec-partner-reg', grievances: 'sec-grievance', faq: 'sec-about' };
+    const candidates = [exactMap[clean], 'sec-' + clean, 'section-' + clean, clean + '-section', secName].filter(Boolean);
     const targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
 
     if (targetEl) {
@@ -1032,6 +1033,12 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    if (secName === 'faq') {
+      setTimeout(() => {
+        const faqEl = document.getElementById('faq-box') || Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('الأسئلة الشائعة'));
+        faqEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
     if (clean === 'achievements' && typeof window.loadPublicAchievements === 'function') window.loadPublicAchievements();
     if (clean === 'announcements' && typeof window.loadPublicAnnouncements === 'function') window.loadPublicAnnouncements();
     if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
@@ -1039,5 +1046,5 @@
     }
     window.toggleMobileMenu(false);
   };
- }
 })();
+
