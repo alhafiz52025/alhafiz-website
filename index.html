@@ -58,6 +58,41 @@
         cursor: pointer;
       }
     }
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    select,
+    textarea {
+      border: 1.8px solid #64748b !important;
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      border-radius: 8px !important;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    input:not([type="checkbox"]):not([type="radio"]):focus,
+    select:focus,
+    textarea:focus {
+      outline: none !important;
+      border: 2.5px solid #047857 !important;
+      background-color: #f0fdf4 !important;
+      box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.22) !important;
+    }
+    input::placeholder,
+    textarea::placeholder {
+      color: #475569 !important;
+      opacity: 1 !important;
+    }
+    body.dark-mode input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    body.dark-mode select,
+    body.dark-mode textarea {
+      background-color: #1e293b !important;
+      color: #f8fafc !important;
+      border: 1.8px solid #94a3b8 !important;
+    }
+    body.dark-mode input:focus,
+    body.dark-mode select:focus,
+    body.dark-mode textarea:focus {
+      border-color: #34d399 !important;
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25) !important;
+    }
   </style>
 </head>
 <body id="body-font-size">
