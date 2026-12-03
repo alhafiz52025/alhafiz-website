@@ -997,12 +997,31 @@
     if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
-     window.toggleMobileMenu = function(forceState) {
+      window.openMobileDrawer = function() {
     const backdrop = document.getElementById('mobile-drawer-backdrop');
     if (!backdrop) return;
-    const isOpen = !backdrop.classList.contains('hidden');
+    backdrop.classList.remove('hidden');
+    backdrop.style.cssText = 'display:flex !important; position:fixed !important; inset:0 !important; background:rgba(0,0,0,0.55) !important; z-index:99999 !important; justify-content:flex-start;';
+    const panel = backdrop.querySelector('.mobile-drawer-panel');
+    if (panel) {
+      panel.style.cssText = 'display:flex !important; flex-direction:column; justify-content:space-between; width:280px; max-width:85vw; height:100vh; background:var(--card-bg, #ffffff); padding:16px; overflow-y:auto; box-shadow:-6px 0 25px rgba(0,0,0,0.3); transform:none !important;';
+    }
+  };
+
+  window.closeMobileDrawer = function() {
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    backdrop.classList.add('hidden');
+    backdrop.style.display = 'none';
+  };
+
+  window.toggleMobileMenu = function(forceState) {
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    const isOpen = !backdrop.classList.contains('hidden') && backdrop.style.display !== 'none';
     const next = typeof forceState === 'boolean' ? forceState : !isOpen;
-    backdrop.classList.toggle('hidden', !next);
+    if (next) window.openMobileDrawer();
+    else window.closeMobileDrawer();
   };
 
   window.showSection = function(secName) {
