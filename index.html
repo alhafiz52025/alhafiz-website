@@ -59,34 +59,34 @@
         </div>
       </div>
 
-            <div class="nav-links">
+                 <div class="nav-links">
         <a onclick="showSection('home')">الرئيسية</a>
-        <div class="nav-dropdown">
-          <a class="nav-drop-btn">عن المؤسسة ▾</a>
-          <div class="nav-drop-menu">
+        <div class="drop-box">
+          <a>عن المؤسسة ▾</a>
+          <div class="drop-content">
             <a onclick="showSection('about')">من نحن ومجلس الأمناء</a>
             <a onclick="openPolicyModal('governance')">الحوكمة والسياسات</a>
             <a onclick="showSection('about'); setTimeout(()=>document.getElementById('faq-box')?.scrollIntoView({behavior:'smooth'}),150)">الأسئلة الشائعة والأوراق المطلوبة</a>
           </div>
         </div>
-        <div class="nav-dropdown">
-          <a class="nav-drop-btn">برامجنا وإنجازاتنا ▾</a>
-          <div class="nav-drop-menu">
+        <div class="drop-box">
+          <a>برامجنا وإنجازاتنا ▾</a>
+          <div class="drop-content">
             <a onclick="showSection('home'); setTimeout(()=>document.getElementById('programs-grid-box')?.scrollIntoView({behavior:'smooth'}),150)">مجالات عملنا التنموية</a>
             <a onclick="showSection('announcements')">📢 المنح والمبادرات المفتوحة</a>
             <a onclick="showSection('achievements')">🏆 معرض الإنجازات الميدانية</a>
           </div>
         </div>
-        <div class="nav-dropdown">
-          <a class="nav-drop-btn">شارك معنا ▾</a>
-          <div class="nav-drop-menu">
+        <div class="drop-box">
+          <a>شارك معنا ▾</a>
+          <div class="drop-content">
             <a onclick="showSection('volunteer')">🙋 انضم كمتطوع</a>
             <a onclick="showSection('partners')">🤝 شراكة الجمعيات والمؤسسات</a>
           </div>
         </div>
-        <div class="nav-dropdown">
-          <a class="nav-drop-btn">خدمات المستفيدين ▾</a>
-          <div class="nav-drop-menu">
+        <div class="drop-box">
+          <a>خدمات المستفيدين ▾</a>
+          <div class="drop-content">
             <a onclick="showSection('apply')">+ تقديم طلب مساعدة</a>
             <a onclick="showSection('track')">🔍 الاستعلام عن طلب / تبرع</a>
             <a onclick="showSection('grievances')">⚖️ التظلمات وبلاغات الخير</a>
