@@ -41,6 +41,9 @@
         .hamburger-btn { display: none; }
     @media (max-width: 1024px) {
       .nav-links { display: none !important; }
+      .nav-inner { display: flex !important; flex-wrap: wrap !important; justify-content: space-between !important; align-items: center !important; gap: 8px !important; }
+      .nav-actions { display: flex !important; align-items: center !important; gap: 6px !important; flex-shrink: 0 !important; }
+      .icon-btn { display: inline-flex !important; align-items: center; justify-content: center; background: #f1f5f9 !important; color: #064e3b !important; border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: 7px 10px; font-size: 16px; cursor: pointer; }
       .hamburger-btn {
         display: inline-flex !important;
         align-items: center;
@@ -49,13 +52,12 @@
         color: #ffffff !important;
         border: none !important;
         border-radius: 8px;
-        padding: 7px 12px;
+        padding: 7px 13px;
         font-size: 20px;
         font-weight: 800;
         cursor: pointer;
       }
     }
-
   </style>
 </head>
 <body id="body-font-size">
