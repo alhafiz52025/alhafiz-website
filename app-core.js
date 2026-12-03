@@ -996,18 +996,48 @@
     if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
-      window.toggleMobileMenu = function(forceClose) {
+       window.toggleMobileMenu = function(forceState) {
     const drawer = document.getElementById('mobile-drawer');
     const backdrop = document.getElementById('mobile-backdrop');
     if (!drawer) return;
     const isOpen = drawer.classList.contains('open') || drawer.style.display === 'block';
-    const nextOpen = forceClose === false ? false : !isOpen;
-    drawer.classList.toggle('open', nextOpen);
-    drawer.style.display = nextOpen ? 'block' : '';
+    const next = typeof forceState === 'boolean' ? forceState : !isOpen;
+    drawer.classList.toggle('open', next);
+    drawer.style.display = next ? 'block' : '';
     if (backdrop) {
-      backdrop.classList.toggle('open', nextOpen);
-      backdrop.style.display = nextOpen ? 'block' : '';
+      backdrop.classList.toggle('open', next);
+      backdrop.style.display = next ? 'block' : '';
     }
+  };
+
+  const origShowSection = window.showSection;
+  window.showSection = function(secName) {
+    const aliasMap = {
+      partners: 'section-partners',
+      grievances: 'section-grievances',
+      achievements: 'section-achievements',
+      announcements: 'section-announcements',
+      volunteer: 'section-volunteer',
+      about: 'section-about',
+      apply: 'section-apply',
+      track: 'section-track',
+      donate: 'section-donate',
+      contact: 'section-contact',
+      login: 'section-login',
+      home: 'section-home'
+    };
+    if (typeof origShowSection === 'function') origShowSection(secName);
+
+    const targetId = aliasMap[secName] || (String(secName).startsWith('section-') ? secName : 'section-' + secName);
+    const targetEl = document.getElementById(targetId);
+    if (targetEl) {
+      document.querySelectorAll('[id^="section-"]').forEach(el => el.classList.add('hidden'));
+      targetEl.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    if (secName === 'achievements' && typeof window.loadPublicAchievements === 'function') window.loadPublicAchievements();
+    if (secName === 'announcements' && typeof window.loadPublicAnnouncements === 'function') window.loadPublicAnnouncements();
+    window.toggleMobileMenu(false);
   };
  }
 })();
