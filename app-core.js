@@ -928,6 +928,7 @@
     const initialHash = (window.location.hash || '').replace('#', '').trim();
   if (initialHash && initialHash !== 'login' && document.getElementById('section-' + initialHash)) {
     setTimeout(() => window.showSection(initialHash, true), 50);
+    }
       window.IMPACT_CATEGORIES_LIST = [
     { key: 'food', label: 'حقائب وكراتين غذائية', aidMatch: 'غذائ', icon: '🧺', defPrev: '+450', defBase: 0 },
     { key: 'orphans', label: 'كفالة أيتام وأرامل', aidMatch: 'كفال', icon: '🤝', defPrev: '+85', defBase: 0 },
