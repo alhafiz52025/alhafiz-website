@@ -928,5 +928,73 @@
     const initialHash = (window.location.hash || '').replace('#', '').trim();
   if (initialHash && initialHash !== 'login' && document.getElementById('section-' + initialHash)) {
     setTimeout(() => window.showSection(initialHash, true), 50);
-  }
+      window.IMPACT_CATEGORIES_LIST = [
+    { key: 'food', label: 'حقائب وكراتين غذائية', aidMatch: 'غذائ', icon: '🧺', defPrev: '+450', defBase: 0 },
+    { key: 'orphans', label: 'كفالة أيتام وأرامل', aidMatch: 'كفال', icon: '🤝', defPrev: '+85', defBase: 0 },
+    { key: 'loans', label: 'مشروعات وقرض حسن', aidMatch: 'مشروع', icon: '💼', defPrev: '+32', defBase: 0 },
+    { key: 'medical', label: 'قوافل وعلاج وعمليات', aidMatch: 'علاج', icon: '🏥', defPrev: '+120', defBase: 0 },
+    { key: 'water_roof', label: 'وصلات مياه وتسقيف منازل', aidMatch: 'مياه', icon: '🏠', defPrev: '+28', defBase: 0 },
+    { key: 'brides', label: 'تجهيز عرائس', aidMatch: 'عرائس', icon: '💍', defPrev: '+19', defBase: 0 },
+    { key: 'education', label: 'دعم تعليم وطلاب', aidMatch: 'تعليم', icon: '📚', defPrev: '+140', defBase: 0 },
+    { key: 'blankets_cash', label: 'دعم نقدي وبطاطين شتاء', aidMatch: 'نقد', icon: '💚', defPrev: '+212', defBase: 0 }
+  ];
+
+  window.renderHomeImpactBoards = async function(cfg) {
+    const host = document.getElementById('dynamic-impact-boards');
+    if (!host) return;
+    const saved = (cfg && cfg.impact_stats_json && typeof cfg.impact_stats_json === 'object') ? cfg.impact_stats_json : {};
+    const prevSaved = saved.prev_2025_2026 || {};
+    const currBase = saved.curr_base || {};
+
+    let liveCounts = {};
+    if (window.supabaseClient) {
+      const { data } = await window.supabaseClient.from('families').select('intervention_type, status').eq('status', 'approved');
+      (data || []).forEach(row => {
+        const t = String(row.intervention_type || '');
+        window.IMPACT_CATEGORIES_LIST.forEach(cat => {
+          if (t.includes(cat.aidMatch)) liveCounts[cat.key] = (liveCounts[cat.key] || 0) + 1;
+        });
+      });
+    }
+
+    const prevCards = window.IMPACT_CATEGORIES_LIST.map(c => {
+      const val = prevSaved[c.key] !== undefined && prevSaved[c.key] !== '' ? prevSaved[c.key] : c.defPrev;
+      return `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; text-align:center;">
+        <div style="font-size:20px;">${c.icon}</div>
+        <div style="font-size:19px; font-weight:800; color:#064e3b;">${window.escapeHtml(String(val))}</div>
+        <div style="font-size:12px; color:#334155; font-weight:700;">${c.label}</div>
+      </div>`;
+    }).join('');
+
+    const currYear = new Date().getFullYear();
+    const currCards = window.IMPACT_CATEGORIES_LIST.map(c => {
+      const baseNum = Number(currBase[c.key] || 0);
+      const liveNum = Number(liveCounts[c.key] || 0);
+      const total = baseNum + liveNum;
+      return `<div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px; text-align:center;">
+        <div style="font-size:20px;">${c.icon}</div>
+        <div style="font-size:20px; font-weight:800; color:#047857;">+${total.toLocaleString('ar-EG')}</div>
+        <div style="font-size:12px; color:#064e3b; font-weight:700;">${c.label}</div>
+      </div>`;
+    }).join('');
+
+    host.innerHTML = `
+      <div class="card" style="background:var(--bg-color); border-top:4px solid #064e3b;">
+        <h3 class="section-title" style="margin-top:0;">📊 أثرنا الميداني وإنجازاتنا الموثقة لعام 2025/2026</h3>
+        <div class="grid-4" style="gap:10px;">${prevCards}</div>
+      </div>
+      <div class="card" style="background:#f0fdf4; border:1.5px solid #10b981; margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          <h3 class="section-title" style="margin:0; color:#065f46;">🚀 أثرنا الميداني وإنجازاتنا للعام الحالي (${currYear}) — تحديث مباشر</h3>
+          <span style="background:#065f46; color:#fff; padding:2px 10px; border-radius:14px; font-size:11px; font-weight:700;">مربوط تلقائياً بالحالات المعتمدة</span>
+        </div>
+        <div class="grid-4" style="gap:10px;">${currCards}</div>
+      </div>`;
+  };
+
+  setTimeout(() => {
+    if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
+    else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
+  }, 400);
+ }
 })();
