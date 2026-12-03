@@ -111,7 +111,7 @@
       <div class="nav-actions">
         <button type="button" onclick="showSection('donate')" class="donate-nav-btn">💚 تبرع الآن</button>
         <button type="button" onclick="showSection('track')" class="icon-btn" title="استعلام">🔍</button>
-       <button type="button" onclick="openMobileDrawer()" class="hamburger-btn" aria-label="القائمة">☰</button>
+        <button type="button" onclick="(function(){const b=document.getElementById('mobile-drawer-backdrop'); if(!b)return; if(b.parentElement!==document.body)document.body.appendChild(b); b.classList.remove('hidden'); b.style.cssText='display:flex !important; position:fixed !important; inset:0 !important; background:rgba(0,0,0,0.55) !important; z-index:2147483647 !important; justify-content:flex-start;'; const p=b.firstElementChild; if(p)p.style.cssText='display:flex !important; flex-direction:column; justify-content:space-between; width:280px; max-width:85vw; height:100vh; background:var(--card-bg,#fff); padding:16px; overflow-y:auto; transform:none !important;';})()" class="hamburger-btn" aria-label="القائمة">☰</button>
       </div>
     </div>
   </nav>
