@@ -38,8 +38,8 @@
     .drop-content a { display: block; padding: 9px 14px; font-size: 13px; color: var(--text-color); text-decoration: none; cursor: pointer; text-align: right; }
     .drop-content a:hover { background: #ecfdf5; color: #065f46; }
     .drop-box:hover .drop-content { display: block; }
-    @media (max-width: 960px) { .nav-links { display: none; } }
-    .hamburger-btn { display: inline-flex; }
+        .hamburger-btn { display: none; }
+    @media (max-width: 960px) { .nav-links { display: none; } .hamburger-btn { display: inline-flex; } }
   </style>
 </head>
 <body id="body-font-size">
@@ -109,7 +109,7 @@
       <div class="nav-actions">
         <button type="button" onclick="showSection('donate')" class="donate-nav-btn">💚 تبرع الآن</button>
         <button type="button" onclick="showSection('track')" class="icon-btn" title="استعلام">🔍</button>
-        <button type="button" onclick="toggleMobileMenu()" class="hamburger-btn" aria-label="القائمة">☰</button>
+       <button type="button" onclick="document.getElementById('mobile-drawer')?.classList.toggle('open'); document.getElementById('mobile-backdrop')?.classList.toggle('open');" class="hamburger-btn" aria-label="القائمة">☰</button>
       </div>
     </div>
   </nav>
