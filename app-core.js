@@ -996,7 +996,7 @@
     if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
-   window.toggleMobileMenu = function(forceState) {
+     window.toggleMobileMenu = function(forceState) {
     const drawer = document.getElementById('mobile-drawer');
     const backdrop = document.getElementById('mobile-backdrop');
     if (!drawer) return;
@@ -1012,31 +1012,21 @@
 
   const origShowSection = window.showSection;
   window.showSection = function(secName) {
-    const aliasMap = {
-      partners: 'section-partners',
-      grievances: 'section-grievances',
-      achievements: 'section-achievements',
-      announcements: 'section-announcements',
-      volunteer: 'section-volunteer',
-      about: 'section-about',
-      apply: 'section-apply',
-      track: 'section-track',
-      donate: 'section-donate',
-      contact: 'section-contact',
-      login: 'section-login',
-      home: 'section-home'
-    };
-    if (typeof origShowSection === 'function') origShowSection(secName);
-
-    const targetId = aliasMap[secName] || (String(secName).startsWith('section-') ? secName : 'section-' + secName);
-    const targetEl = document.getElementById(targetId);
+    if (typeof origShowSection === 'function') {
+      try { origShowSection(secName); } catch (_) {}
+    }
+    const clean = String(secName || '').replace(/^(section-|sec-)|(-section)$/g, '');
+    const candidates = [secName, 'section-' + clean, 'sec-' + clean, clean + '-section'];
+    const targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
     if (targetEl) {
-      document.querySelectorAll('[id^="section-"]').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.page-section, .section, [id^="section-"], [id^="sec-"], [id$="-section"]').forEach(el => {
+        if (el.id && el.id !== 'mobile-drawer' && el.id !== 'mobile-backdrop') el.classList.add('hidden');
+      });
       targetEl.classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    if (secName === 'achievements' && typeof window.loadPublicAchievements === 'function') window.loadPublicAchievements();
-    if (secName === 'announcements' && typeof window.loadPublicAnnouncements === 'function') window.loadPublicAnnouncements();
+    if (clean === 'achievements' && typeof window.loadPublicAchievements === 'function') window.loadPublicAchievements();
+    if (clean === 'announcements' && typeof window.loadPublicAnnouncements === 'function') window.loadPublicAnnouncements();
     window.toggleMobileMenu(false);
   };
  }
