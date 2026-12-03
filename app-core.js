@@ -998,39 +998,34 @@
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
       window.toggleMobileMenu = function(forceState) {
-    const drawer = document.getElementById('mobile-drawer');
-    const backdrop = document.getElementById('mobile-backdrop');
-    if (!drawer) return;
-    const isOpen = drawer.style.display === 'block' || drawer.classList.contains('open') || drawer.classList.contains('active');
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    const isOpen = !backdrop.classList.contains('hidden');
     const next = typeof forceState === 'boolean' ? forceState : !isOpen;
-    drawer.classList.toggle('open', next);
-    drawer.classList.toggle('active', next);
-    if (next) {
-      drawer.style.cssText = 'display:block !important; position:fixed !important; top:0; right:0; width:275px; max-width:85vw; height:100vh; background:var(--card-bg, #ffffff); z-index:99999; overflow-y:auto; padding:16px; box-shadow:-6px 0 25px rgba(0,0,0,0.3);';
-    } else {
-      drawer.style.display = 'none';
-    }
-    if (backdrop) {
-      backdrop.classList.toggle('open', next);
-      backdrop.style.cssText = next ? 'display:block !important; position:fixed !important; inset:0; background:rgba(0,0,0,0.5); z-index:99998;' : 'display:none;';
-    }
+    backdrop.classList.toggle('hidden', !next);
   };
 
-    window.showSection = function(secName) {
+  window.showSection = function(secName) {
     const clean = String(secName || '').replace(/^(section-|sec-)|(-section)$/g, '');
-    const exactMap = { partners: 'sec-partner-reg', grievances: 'sec-grievance', faq: 'sec-about' };
-    const candidates = [exactMap[clean], 'sec-' + clean, 'section-' + clean, clean + '-section', secName].filter(Boolean);
+    const exactMap = {
+      partners: 'section-partners',
+      'partner-reg': 'section-partners',
+      grievances: 'section-grievances',
+      grievance: 'section-grievances',
+      faq: 'section-about'
+    };
+    const candidates = [exactMap[clean], 'section-' + clean, 'sec-' + clean, clean + '-section', secName].filter(Boolean);
     const targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
 
     if (targetEl) {
-      document.querySelectorAll('.section-box, .page-section, .section, [id^="sec-"], [id^="section-"]').forEach(el => {
-        if (el.id && el.id !== 'mobile-drawer' && el.id !== 'mobile-backdrop' && !el.closest('nav') && !el.closest('header')) {
+      document.querySelectorAll('.container > section, .section-box, .page-section, [id^="section-"], [id^="sec-"]').forEach(el => {
+        if (el.id && el.id !== 'mobile-drawer-backdrop' && !el.closest('nav') && !el.closest('header')) {
           el.classList.add('hidden');
-          el.style.display = 'none';
+          el.style.display = '';
         }
       });
       targetEl.classList.remove('hidden');
-      targetEl.style.display = 'block';
+      targetEl.style.display = '';
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -1040,9 +1035,9 @@
         faqEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
     }
-    if (clean === 'achievements' && typeof window.loadPublicAchievements === 'function') window.loadPublicAchievements();
-    if (clean === 'announcements' && typeof window.loadPublicAnnouncements === 'function') window.loadPublicAnnouncements();
-        if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
+    if (clean === 'achievements' && typeof window.renderPublicAchievements === 'function') window.renderPublicAchievements();
+    if (clean === 'announcements' && typeof window.renderPublicAnnouncements === 'function') window.renderPublicAnnouncements();
+    if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
       window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     }
     window.toggleMobileMenu(false);
