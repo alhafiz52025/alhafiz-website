@@ -978,11 +978,13 @@
       });
     }
 
+        const toEnDigits = (v) => String(v ?? '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]);
+
     const prevCards = window.IMPACT_CATEGORIES_LIST.map(c => {
       const val = prevSaved[c.key] !== undefined && prevSaved[c.key] !== '' ? prevSaved[c.key] : c.defPrev;
       return `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; text-align:center;">
         <div style="font-size:20px;">${c.icon}</div>
-        <div style="font-size:19px; font-weight:800; color:#064e3b;">${window.escapeHtml(String(val))}</div>
+        <div style="font-size:19px; font-weight:800; color:#064e3b; direction:ltr;">${window.escapeHtml(toEnDigits(val))}</div>
         <div style="font-size:12px; color:#334155; font-weight:700;">${c.label}</div>
       </div>`;
     }).join('');
@@ -994,7 +996,7 @@
       const total = baseNum + liveNum;
       return `<div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px; text-align:center;">
         <div style="font-size:20px;">${c.icon}</div>
-        <div style="font-size:20px; font-weight:800; color:#047857;">+${total.toLocaleString('ar-EG')}</div>
+        <div style="font-size:20px; font-weight:800; color:#047857; direction:ltr;">+${total.toLocaleString('en-US')}</div>
         <div style="font-size:12px; color:#064e3b; font-weight:700;">${c.label}</div>
       </div>`;
     }).join('');
