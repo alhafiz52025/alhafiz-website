@@ -38,11 +38,24 @@
     .drop-content a { display: block; padding: 9px 14px; font-size: 13px; color: var(--text-color); text-decoration: none; cursor: pointer; text-align: right; }
     .drop-content a:hover { background: #ecfdf5; color: #065f46; }
     .drop-box:hover .drop-content { display: block; }
-     .hamburger-btn { display: none !important; }
- @media (max-width: 960px) {
-   .nav-links { display: none !important; }
-   .hamburger-btn { display: inline-flex !important; align-items: center; justify-content: center; background: #064e3b; color: #fff; border: none; border-radius: 8px; padding: 6px 11px; font-size: 20px; cursor: pointer; }
- }
+        .hamburger-btn { display: none; }
+    @media (max-width: 1024px) {
+      .nav-links { display: none !important; }
+      .hamburger-btn {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        background: #064e3b !important;
+        color: #ffffff !important;
+        border: none !important;
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 20px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+    }
+
   </style>
 </head>
 <body id="body-font-size">
