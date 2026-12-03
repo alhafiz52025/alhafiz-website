@@ -996,5 +996,18 @@
     if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
+      window.toggleMobileMenu = function(forceClose) {
+    const drawer = document.getElementById('mobile-drawer');
+    const backdrop = document.getElementById('mobile-backdrop');
+    if (!drawer) return;
+    const isOpen = drawer.classList.contains('open') || drawer.style.display === 'block';
+    const nextOpen = forceClose === false ? false : !isOpen;
+    drawer.classList.toggle('open', nextOpen);
+    drawer.style.display = nextOpen ? 'block' : '';
+    if (backdrop) {
+      backdrop.classList.toggle('open', nextOpen);
+      backdrop.style.display = nextOpen ? 'block' : '';
+    }
+  };
  }
 })();
