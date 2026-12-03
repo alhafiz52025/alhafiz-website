@@ -72,12 +72,12 @@
 
       <div class="nav-links">
         <a onclick="showSection('home')">الرئيسية</a>
-        <div class="drop-box">
+                <div class="drop-box">
           <a>عن المؤسسة ▾</a>
           <div class="drop-content">
             <a onclick="showSection('about')">من نحن ومجلس الأمناء</a>
             <a onclick="openPolicyModal('governance')">الحوكمة والسياسات</a>
-            <a onclick="showSection('about'); setTimeout(()=>{ const el = document.getElementById('faq-box') || Array.from(document.querySelectorAll('#sec-about h3, #section-about h3')).find(h=>h.textContent.includes('الأسئلة')); el?.scrollIntoView({behavior:'smooth'}); }, 150)">الأسئلة الشائعة والأوراق المطلوبة</a>
+            <a onclick="showSection('faq')">الأسئلة الشائعة والأوراق المطلوبة</a>
           </div>
         </div>
         <div class="drop-box">
@@ -92,7 +92,7 @@
           <a>شارك معنا ▾</a>
           <div class="drop-content">
             <a onclick="showSection('volunteer')">🙋 انضم كمتطوع</a>
-            <a onclick="showSection('partners')">🤝 شراكة الجمعيات والمؤسسات</a>
+            <a onclick="showSection('partner-reg')">🤝 شراكة الجمعيات والمؤسسات</a>
           </div>
         </div>
         <div class="drop-box">
@@ -100,11 +100,10 @@
           <div class="drop-content">
             <a onclick="showSection('apply')">+ تقديم طلب مساعدة</a>
             <a onclick="showSection('track')">🔍 الاستعلام عن طلب / تبرع</a>
-            <a onclick="showSection('grievances')">⚖️ التظلمات وبلاغات الخير</a>
+            <a onclick="showSection('grievance')">⚖️ التظلمات وبلاغات الخير</a>
             <a onclick="showSection('contact')">📞 اتصل بنا</a>
           </div>
         </div>
-      </div>
 
       <div class="nav-actions">
         <button type="button" onclick="showSection('donate')" class="donate-nav-btn">💚 تبرع الآن</button>
