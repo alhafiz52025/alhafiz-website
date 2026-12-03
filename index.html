@@ -117,12 +117,12 @@
   </nav>
 
   <!-- القائمة الجانبية للجوال (Mobile Drawer) -->
-  <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop hidden" onclick="if(event.target===this) closeMobileDrawer()">
+  <  <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop hidden" onclick="if(event.target===this){this.classList.add('hidden');this.style.display='none';}">
     <div class="mobile-drawer-panel">
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--border); margin-bottom:8px;">
           <strong style="color:var(--primary-dark); font-size:16px;">مؤسسة الحافظ</strong>
-          <button type="button" onclick="closeMobileDrawer()" class="mobile-icon-btn">✕</button>
+          <button type="button" onclick="const b=document.getElementById('mobile-drawer-backdrop');if(b){b.classList.add('hidden');b.style.display='none';}" class="mobile-icon-btn">✕</button>
         </div>
         <button type="button" onclick="showSection('home')" class="mobile-drawer-item">الرئيسية</button>
 
