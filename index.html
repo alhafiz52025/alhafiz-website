@@ -77,7 +77,7 @@
           <div class="drop-content">
             <a onclick="showSection('about')">من نحن ومجلس الأمناء</a>
             <a onclick="openPolicyModal('governance')">الحوكمة والسياسات</a>
-            <a onclick="showSection('about'); setTimeout(()=>document.getElementById('faq-box')?.scrollIntoView({behavior:'smooth'}),150)">الأسئلة الشائعة والأوراق المطلوبة</a>
+            <a onclick="showSection('about'); setTimeout(()=>{ const el = document.getElementById('faq-box') || Array.from(document.querySelectorAll('#sec-about h3, #section-about h3')).find(h=>h.textContent.includes('الأسئلة')); el?.scrollIntoView({behavior:'smooth'}); }, 150)">الأسئلة الشائعة والأوراق المطلوبة</a>
           </div>
         </div>
         <div class="drop-box">
