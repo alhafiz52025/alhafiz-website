@@ -996,7 +996,7 @@
     if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
-       window.toggleMobileMenu = function(forceState) {
+   window.toggleMobileMenu = function(forceState) {
     const drawer = document.getElementById('mobile-drawer');
     const backdrop = document.getElementById('mobile-backdrop');
     if (!drawer) return;
