@@ -430,8 +430,28 @@
     if (chk) chk.checked = true;
   };
 
-  window.openMobileDrawer = function() { document.getElementById('mobile-drawer-backdrop')?.classList.remove('hidden'); };
-  window.closeMobileDrawer = function() { document.getElementById('mobile-drawer-backdrop')?.classList.add('hidden'); };
+   window.openMobileDrawer = function() {
+    const allDrawers = document.querySelectorAll('#mobile-drawer-backdrop');
+    if (allDrawers.length > 1) {
+      for (let i = 1; i < allDrawers.length; i++) allDrawers[i].remove();
+    }
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    if (backdrop.parentElement !== document.body) document.body.appendChild(backdrop);
+    backdrop.classList.remove('hidden');
+    backdrop.style.cssText = 'display:flex !important; visibility:visible !important; opacity:1 !important; position:fixed !important; inset:0 !important; background:rgba(0,0,0,0.55) !important; z-index:2147483647 !important; justify-content:flex-start;';
+    const panel = backdrop.querySelector('.mobile-drawer-panel') || backdrop.firstElementChild;
+    if (panel) {
+      panel.classList.remove('hidden');
+      panel.style.cssText = 'display:flex !important; visibility:visible !important; opacity:1 !important; flex-direction:column; justify-content:space-between; width:280px; max-width:85vw; height:100vh; background:var(--card-bg, #ffffff); padding:16px; overflow-y:auto; box-shadow:-6px 0 25px rgba(0,0,0,0.3); transform:none !important; position:relative !important;';
+    }
+  };
+  window.closeMobileDrawer = function() {
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    backdrop.classList.add('hidden');
+    backdrop.style.display = 'none';
+  };
   window.toggleMobileSub = function(id) { document.getElementById(id)?.classList.toggle('hidden'); };
 
   window.toggleLanguage = function() {
