@@ -622,7 +622,7 @@
       <div id="step-validation-alert" class="hidden" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:8px; margin-bottom:14px; font-size:13px; font-weight:700;"></div>
     `;
 
-            // --- الخطوة 1: تحديد نوع التدخل الأساسي ---
+               // --- الخطوة 1: تحديد نوع التدخل الأساسي ---
     if (window.currentStep === 1) {
       const availableAids = (window.ACTIVE_AID_TYPES && window.ACTIVE_AID_TYPES.length > 0)
         ? window.ACTIVE_AID_TYPES
@@ -631,8 +631,9 @@
         .map(t => `<option value="${window.escapeHtml(t)}" ${window.formData.interventionType === t ? 'selected' : ''}>${window.escapeHtml(t)}</option>`)
         .join('');
       const sp = window.formData.socialProfile || {};
+      const isStaff = Boolean(window.currentUser);
       html += `
-        <h4 style="color:var(--primary-dark); margin-top:0;">🎯 الخطوة الأولى: تحديد نوع التدخل وبيانات البحث الميداني</h4>
+        <h4 style="color:var(--primary-dark); margin-top:0;">🎯 الخطوة الأولى: تحديد نوع المساعدة و${isStaff ? 'بيانات البحث الميداني' : 'تاريخ تقديم الطلب'}</h4>
         <div class="grid-2" style="margin-bottom:14px;">
           <div>
             <label style="font-weight:700;">نوع المساعدة الأساسية المطلوبة للأسرة *</label>
@@ -641,13 +642,14 @@
             </select>
           </div>
           <div>
-            <label style="font-weight:700;">تاريخ إجراء البحث / الزيارة الميدانية *</label>
+            <label style="font-weight:700;">${isStaff ? 'تاريخ إجراء البحث / الزيارة الميدانية *' : 'تاريخ تقديم الطلب *'}</label>
             <input type="date" id="sp-visit-date" value="${sp.visitDate || new Date().toISOString().slice(0, 10)}" onchange="window.formData.socialProfile.visitDate = this.value">
           </div>
         </div>
-        <p style="font-size:13px; color:#64748b;">يرجى استكمال كل قسم بالكامل قبل الانتقال إلى القسم التالي.</p>
+        <p style="font-size:13px; color:#64748b;">يرجى استكمال كل قسم بدقة قبل الانتقال إلى القسم التالي.</p>
       `;
     }
+
         else if (window.currentStep === 2) {
       const locs = window.EGYPT_LOCATIONS || {};
       const govKeys = Object.keys(locs);
