@@ -997,55 +997,29 @@
     if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
-    window.toggleMobileMenu = function(forceState) {
-    const backdrop = document.getElementById('mobile-drawer-backdrop') || document.getElementById('mobile-drawer');
+     window.toggleMobileMenu = function(forceState) {
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
     if (!backdrop) return;
     const isOpen = !backdrop.classList.contains('hidden');
     const next = typeof forceState === 'boolean' ? forceState : !isOpen;
     backdrop.classList.toggle('hidden', !next);
-    if (next) backdrop.style.display = 'flex';
-    else backdrop.style.display = '';
   };
 
   window.showSection = function(secName) {
     const clean = String(secName || '').replace(/^(section-|sec-)|(-section)$/g, '');
     const exactMap = {
-      partners: 'section-partners',
-      'partner-reg': 'section-partners',
-      grievances: 'section-grievances',
-      grievance: 'section-grievances',
-      faq: 'section-about'
+      partners: 'section-partners-join',
+      'partner-reg': 'section-partners-join',
+      grievances: 'section-contact',
+      grievance: 'section-contact',
+      faq: document.getElementById('section-faq') ? 'section-faq' : 'section-about'
     };
     const candidates = [exactMap[clean], 'section-' + clean, 'sec-' + clean, clean + '-section', secName].filter(Boolean);
-    let targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
-
-    // بحث ذكي بعنوان القسم داخل <section> إذا لم يطابق الـ id
-    if (!targetEl) {
-      const titleHints = {
-        partners: 'تسجيل جمعية',
-        'partner-reg': 'تسجيل جمعية',
-        grievances: 'التظلمات',
-        grievance: 'التظلمات',
-        achievements: 'معرض الإنجازات',
-        announcements: 'المنح والمبادرات',
-        volunteer: 'متطوعي مؤسسة',
-        apply: 'تقديم طلب مساعدة',
-        track: 'الاستعلام الفوري',
-        donate: 'بوابة التبرع',
-        contact: 'المقر الرئيسي والتواصل',
-        about: 'عن مؤسسة الحافظ',
-        faq: 'عن مؤسسة الحافظ',
-        login: 'بوابة الدخول'
-      };
-      const hint = titleHints[clean];
-      if (hint) {
-        targetEl = Array.from(document.querySelectorAll('section')).find(s => s.textContent.includes(hint));
-      }
-    }
+    const targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
 
     if (targetEl) {
-      document.querySelectorAll('section').forEach(el => {
-        if (!el.closest('nav') && !el.closest('header') && el.id !== 'live-campaign-section') {
+      document.querySelectorAll('.container > section, .section-box, .page-section, [id^="section-"], [id^="sec-"]').forEach(el => {
+        if (el.id && el.id !== 'mobile-drawer-backdrop' && !el.closest('nav') && !el.closest('header')) {
           el.classList.add('hidden');
           el.style.display = '';
         }
@@ -1059,6 +1033,12 @@
       setTimeout(() => {
         const faqEl = document.getElementById('faq-box') || Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('الأسئلة الشائعة'));
         faqEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+    if (clean === 'grievances' || clean === 'grievance') {
+      setTimeout(() => {
+        const grvEl = Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('التظلمات'));
+        grvEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 150);
     }
     if (clean === 'achievements' && typeof window.renderPublicAchievements === 'function') window.renderPublicAchievements();
