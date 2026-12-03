@@ -997,12 +997,14 @@
     if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
   }, 400);
-      window.toggleMobileMenu = function(forceState) {
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    window.toggleMobileMenu = function(forceState) {
+    const backdrop = document.getElementById('mobile-drawer-backdrop') || document.getElementById('mobile-drawer');
     if (!backdrop) return;
     const isOpen = !backdrop.classList.contains('hidden');
     const next = typeof forceState === 'boolean' ? forceState : !isOpen;
     backdrop.classList.toggle('hidden', !next);
+    if (next) backdrop.style.display = 'flex';
+    else backdrop.style.display = '';
   };
 
   window.showSection = function(secName) {
@@ -1015,11 +1017,35 @@
       faq: 'section-about'
     };
     const candidates = [exactMap[clean], 'section-' + clean, 'sec-' + clean, clean + '-section', secName].filter(Boolean);
-    const targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
+    let targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
+
+    // بحث ذكي بعنوان القسم داخل <section> إذا لم يطابق الـ id
+    if (!targetEl) {
+      const titleHints = {
+        partners: 'تسجيل جمعية',
+        'partner-reg': 'تسجيل جمعية',
+        grievances: 'التظلمات',
+        grievance: 'التظلمات',
+        achievements: 'معرض الإنجازات',
+        announcements: 'المنح والمبادرات',
+        volunteer: 'متطوعي مؤسسة',
+        apply: 'تقديم طلب مساعدة',
+        track: 'الاستعلام الفوري',
+        donate: 'بوابة التبرع',
+        contact: 'المقر الرئيسي والتواصل',
+        about: 'عن مؤسسة الحافظ',
+        faq: 'عن مؤسسة الحافظ',
+        login: 'بوابة الدخول'
+      };
+      const hint = titleHints[clean];
+      if (hint) {
+        targetEl = Array.from(document.querySelectorAll('section')).find(s => s.textContent.includes(hint));
+      }
+    }
 
     if (targetEl) {
-      document.querySelectorAll('.container > section, .section-box, .page-section, [id^="section-"], [id^="sec-"]').forEach(el => {
-        if (el.id && el.id !== 'mobile-drawer-backdrop' && !el.closest('nav') && !el.closest('header')) {
+      document.querySelectorAll('section').forEach(el => {
+        if (!el.closest('nav') && !el.closest('header') && el.id !== 'live-campaign-section') {
           el.classList.add('hidden');
           el.style.display = '';
         }
@@ -1029,11 +1055,11 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    if (secName === 'faq') {
+    if (clean === 'faq') {
       setTimeout(() => {
         const faqEl = document.getElementById('faq-box') || Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('الأسئلة الشائعة'));
         faqEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 120);
+      }, 150);
     }
     if (clean === 'achievements' && typeof window.renderPublicAchievements === 'function') window.renderPublicAchievements();
     if (clean === 'announcements' && typeof window.renderPublicAnnouncements === 'function') window.renderPublicAnnouncements();
