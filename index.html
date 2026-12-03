@@ -59,37 +59,40 @@
         </div>
       </div>
 
-      <div class="nav-links desktop-nav-links">
-        <button type="button" onclick="showSection('home')" class="nav-btn">الرئيسية</button>
+            <div class="nav-links">
+        <a onclick="showSection('home')">الرئيسية</a>
         <div class="nav-dropdown">
-          <button type="button" class="nav-btn">عن المؤسسة ▾</button>
-          <div class="nav-dropdown-menu">
-            <button type="button" onclick="showSection('about')">من نحن والرؤية والرسالة</button>
-            <button type="button" onclick="showSection('about')">مجلس الأمناء والهيكل الإداري</button>
-            <button type="button" onclick="openPolicyModal('governance')">الحوكمة والسياسات والخصوصية</button>
-            <button type="button" onclick="showSection('faq')">الأسئلة الشائعة والأوراق المطلوبة</button>
-            <button type="button" onclick="showSection('volunteer')">🙋 انضم كمتطوع</button>
-            <button type="button" onclick="showSection('partners-join')">🤝 شراكة الجمعيات والمؤسسات</button>
+          <a class="nav-drop-btn">عن المؤسسة ▾</a>
+          <div class="nav-drop-menu">
+            <a onclick="showSection('about')">من نحن ومجلس الأمناء</a>
+            <a onclick="openPolicyModal('governance')">الحوكمة والسياسات</a>
+            <a onclick="showSection('about'); setTimeout(()=>document.getElementById('faq-box')?.scrollIntoView({behavior:'smooth'}),150)">الأسئلة الشائعة والأوراق المطلوبة</a>
           </div>
         </div>
         <div class="nav-dropdown">
-          <button type="button" class="nav-btn">أعمالنا ▾</button>
-          <div class="nav-dropdown-menu">
-            <button type="button" onclick="showSection('home')">مجالات العمل الثمانية</button>
-            <button type="button" onclick="showSection('announcements')">📢 المنح والمبادرات المفتوحة</button>
-            <button type="button" onclick="showSection('achievements')">🏆 معرض الإنجازات الميدانية</button>
+          <a class="nav-drop-btn">برامجنا وإنجازاتنا ▾</a>
+          <div class="nav-drop-menu">
+            <a onclick="showSection('home'); setTimeout(()=>document.getElementById('programs-grid-box')?.scrollIntoView({behavior:'smooth'}),150)">مجالات عملنا التنموية</a>
+            <a onclick="showSection('announcements')">📢 المنح والمبادرات المفتوحة</a>
+            <a onclick="showSection('achievements')">🏆 معرض الإنجازات الميدانية</a>
           </div>
         </div>
         <div class="nav-dropdown">
-          <button type="button" class="nav-btn">خدمات المستفيدين ▾</button>
-          <div class="nav-dropdown-menu">
-            <button type="button" onclick="showSection('apply')">+ تقديم طلب مساعدة</button>
-            <button type="button" onclick="showSection('track')">🔍 الاستعلام عن طلب / تبرع</button>
-            <button type="button" onclick="showSection('contact')">⚖️ نموذج التظلمات وبلاغات الخير</button>
+          <a class="nav-drop-btn">شارك معنا ▾</a>
+          <div class="nav-drop-menu">
+            <a onclick="showSection('volunteer')">🙋 انضم كمتطوع</a>
+            <a onclick="showSection('partners')">🤝 شراكة الجمعيات والمؤسسات</a>
           </div>
         </div>
-        <button type="button" onclick="showSection('contact')" class="nav-btn">اتصل بنا</button>
-        <button type="button" onclick="showSection('donate')" class="nav-btn btn-donate-hero">💚 تبرع الآن</button>
+        <div class="nav-dropdown">
+          <a class="nav-drop-btn">خدمات المستفيدين ▾</a>
+          <div class="nav-drop-menu">
+            <a onclick="showSection('apply')">+ تقديم طلب مساعدة</a>
+            <a onclick="showSection('track')">🔍 الاستعلام عن طلب / تبرع</a>
+            <a onclick="showSection('grievances')">⚖️ التظلمات وبلاغات الخير</a>
+            <a onclick="showSection('contact')">📞 اتصل بنا</a>
+          </div>
+        </div>
       </div>
 
       <div class="mobile-nav-actions">
@@ -180,16 +183,9 @@
         <div id="camp-stats" style="font-size:13px; color:#064e3b;">تم تحقيق: <strong>325 بطانية</strong> (65%) من إجمالي <strong>500 بطانية</strong> — المتبقي: <strong>175 بطانية</strong></div>
       </div>
 
-      <!-- بطاقات الأثر الميداني -->
-      <div class="card">
-        <h3 class="section-title">📊 أثرنا الميداني وإنجازاتنا الموثقة لعام 2025/2026</h3>
-        <div class="grid-4" style="text-align:center; margin-top:14px;">
-          <div class="work-card"><strong id="stat-food" style="font-size:28px; color:#047857; display:block;">+450</strong><span>حقيبة غذائية</span></div>
-          <div class="work-card"><strong id="stat-cash" style="font-size:28px; color:#047857; display:block;">+112</strong><span>دعم نقدي وتمكين</span></div>
-          <div class="work-card"><strong id="stat-blankets" style="font-size:28px; color:#047857; display:block;">+100</strong><span>بطانية شتاء</span></div>
-          <div class="work-card"><strong id="stat-villages" style="font-size:28px; color:#047857; display:block;">14</strong><span>قرية وعزبة مستفيدة</span></div>
-        </div>
-      </div>
+           <!-- لوحتا الأثر الميداني (أرشيف 2025/2026 + العام الحالي المباشر) -->
+      <div id="dynamic-impact-boards" style="margin-top:16px;"></div>
+
       <!-- مجالات عملنا -->
       <div class="card">
         <h3 class="section-title">مجالات عملنا التنموية والخيرية</h3>
@@ -299,7 +295,7 @@
           </label>
           <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; margin-bottom:12px;">
             <input type="checkbox" id="don-is-campaign" style="width:auto; margin:0;">
-            <span>توجيه هذا التبرع لصالح الحملة الميدانية الجارية في الصفحة الرئيسية.</span>
+            <span>توجيه تبرعي لصالح الحملة الميدانية الجارية حالياً.</span>
           </label>
           <div class="guidance-banner" style="margin-bottom:12px;">📌 تنبيه: يمكنكم التوجه لمقر المؤسسة (منشأة عبد الصمد – مركز إهناسيا) لاستلام إيصال التبرع الرسمي المختوم بعد مراجعة كشف الحساب البنكي.</div>
           <button type="button" id="btn-submit-bank-don" onclick="submitBankDonation()" class="action-btn" style="width:100%;">✅ تأكيد تسجيل التبرع البنكي وإصدار الكود</button>
@@ -460,7 +456,7 @@
     <section id="section-track" class="hidden">
       <div class="card" style="max-width:650px; margin:auto;">
         <h3 class="section-title">🔍 الاستعلام الفوري عن طلب أو تبرع</h3>
-        <p class="section-desc">أدخل رقم الطلب أو كود التبرع المرسل إليك عبر الواتساب (HF- للمساعدات / DON- للتبرع البنكي / INK- للعيني / GRV- للتظلمات)</p>
+        <p class="section-desc">أدخل كود المتابعة المرسل إليك عبر الواتساب للاستعلام الفوري عن حالة طلبك أو تبرعك.(HF- للمساعدات / DON- للتبرع البنكي / INK- للعيني / GRV- للتظلمات)</p>
         <div style="display:flex; gap:8px;">
           <input id="track-input" placeholder="مثال: HF-2026-10001 أو DON-2026-10001" style="margin:0;">
           <button type="button" onclick="trackApplication()" class="action-btn">بحث</button>
@@ -485,7 +481,7 @@
           <select id="grievance-type">
             <option value="تظلم من رفض طلب مساعدة">تظلم من رفض طلب مساعدة</option>
             <option value="بلاغ خير (دلّنا على أسرة متعففة)">🤝 بلاغ خير (دلّنا على أسرة متعففة أو مريض محتاج)</option>
-            <option value="إبلاغ عن حالة غير مستحقة (رقابة مجتمعية)">إبلاغ عن حالة غير مستحقة (رقابة مجتمعية)</option>
+            <option value="ملاحظة أو تنبيه حول استحقاق حالة (لضمان وصول الدعم لمستحقيه)">ملاحظة أو تنبيه حول استحقاق حالة (لضمان وصول الدعم لمستحقيه)</option>
             <option value="طلب دعم فني للمنصة">طلب دعم فني للمنصة</option>
           </select>
           <input id="grievance-name" placeholder="الاسم بالكامل *">
