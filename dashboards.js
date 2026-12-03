@@ -2857,16 +2857,29 @@
     const { data } = await window.supabaseClient.from('achievements').select('*').order('created_at', { ascending: false });
     window.ALL_ADMIN_ACHIEVEMENTS = data || [];
 
-    box.innerHTML = `
+        box.innerHTML = `
       <div style="background:#ecfdf5; padding:12px; border-radius:8px; border:1px solid #a7f3d0; margin-bottom:14px; color:#0f172a;">
-        <h4 style="margin:0 0 8px; color:#064e3b;">📊 تعديل أرقام الأثر الميداني</h4>
-        <div class="grid-4">
-          <div><label style="font-size:11px;">حقائب غذائية:</label><input id="st-food" value="${escapeAttr(cfg.stat_food_bags || '+450')}" style="margin:0;"></div>
-          <div><label style="font-size:11px;">دعم نقدي:</label><input id="st-cash" value="${escapeAttr(cfg.stat_cash_aid || '+112')}" style="margin:0;"></div>
-          <div><label style="font-size:11px;">بطاطين:</label><input id="st-blankets" value="${escapeAttr(cfg.stat_blankets || '+100')}" style="margin:0;"></div>
-          <div><label style="font-size:11px;">قرية وعزبة:</label><input id="st-villages" value="${escapeAttr(cfg.stat_villages || '14')}" style="margin:0;"></div>
+        <h4 style="margin:0 0 8px; color:#064e3b;">📊 إدارة أرقام الأثر الميداني (عام 2025/2026 + العام الحالي المباشر)</h4>
+        <p style="font-size:12px; margin:0 0 8px;">عدّل أرقام العام السابق، وأضف أي رصيد إضافي للعام الحالي ليُجمع تلقائياً مع الحالات المعتمدة في الموقع:</p>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>نوع المساعدة</th><th>أرشيف عام 2025/2026</th><th>رصيد إضافي للعام الحالي (يُجمع مع الموقع)</th></tr></thead>
+            <tbody>
+              ${(window.IMPACT_CATEGORIES_LIST || []).map(c => {
+                const savedImpact = (cfg.impact_stats_json && typeof cfg.impact_stats_json === 'object') ? cfg.impact_stats_json : {};
+                const prevVal = (savedImpact.prev_2025_2026 && savedImpact.prev_2025_2026[c.key] !== undefined) ? savedImpact.prev_2025_2026[c.key] : c.defPrev;
+                const currVal = (savedImpact.curr_base && savedImpact.curr_base[c.key] !== undefined) ? savedImpact.curr_base[c.key] : 0;
+                return `
+                <tr>
+                  <td><strong>${c.icon} ${c.label}</strong></td>
+                  <td><input id="imp-prev-${c.key}" value="${escapeAttr(prevVal)}" style="margin:0; padding:4px 8px;"></td>
+                  <td><input id="imp-curr-${c.key}" type="number" min="0" value="${escapeAttr(currVal)}" style="margin:0; padding:4px 8px;"></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
-        <button type="button" onclick="adminSaveSiteStats()" class="action-btn" style="margin-top:8px;">💾 حفظ الأرقام</button>
+        <button type="button" onclick="adminSaveSiteStats()" class="action-btn" style="margin-top:8px;">💾 حفظ أرقام العامين</button>
       </div>
 
       <div style="background:var(--bg-color); padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
@@ -2956,21 +2969,20 @@
     if (error) return alert('❌ تعذر حذف الإنجاز: ' + error.message);
     window.renderAdminAchievementsSection();
   };
-    window.adminSaveSiteStats = async function() {
-    const patch = {
-      id: 1,
-      stat_food_bags: (document.getElementById('st-food')?.value || '+450').trim(),
-      stat_cash_aid: (document.getElementById('st-cash')?.value || '+112').trim(),
-      stat_blankets: (document.getElementById('st-blankets')?.value || '+100').trim(),
-      stat_villages: (document.getElementById('st-villages')?.value || '14').trim()
-    };
+     window.adminSaveSiteStats = async function() {
+    const prev_2025_2026 = {};
+    const curr_base = {};
+    (window.IMPACT_CATEGORIES_LIST || []).forEach(c => {
+      prev_2025_2026[c.key] = (document.getElementById('imp-prev-' + c.key)?.value || c.defPrev).trim();
+      curr_base[c.key] = Number(document.getElementById('imp-curr-' + c.key)?.value || 0);
+    });
+    const patch = { id: 1, impact_stats_json: { prev_2025_2026, curr_base } };
     const { error } = await window.supabaseClient.from('site_settings').upsert([patch], { onConflict: 'id' });
-    if (error) return alert('❌ تعذر حفظ أرقام الأثر الميداني: ' + error.message);
-    if (window.SITE_CONFIG_CACHE) Object.assign(window.SITE_CONFIG_CACHE, patch);
-    if (typeof window.logAdminAudit === 'function') {
-      await window.logAdminAudit('تعديل أرقام الأثر الميداني', `${patch.stat_food_bags} / ${patch.stat_cash_aid} / ${patch.stat_blankets} / ${patch.stat_villages}`);
-    }
-    alert('✅ تم حفظ وتحديث أرقام الأثر الميداني في الصفحة الرئيسية بنجاح.');
+    if (error) return alert('❌ تعذر حفظ الأرقام: ' + error.message);
+    if (window.SITE_CONFIG_CACHE) window.SITE_CONFIG_CACHE.impact_stats_json = patch.impact_stats_json;
+    if (typeof window.renderHomeImpactBoards === 'function') window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
+    if (typeof window.logAdminAudit === 'function') await window.logAdminAudit('تعديل أرقام الأثر الميداني', 'تحديث أرقام 2025/2026 والعام الحالي');
+    alert('✅ تم حفظ أرقام الأثر الميداني لعام 2025/2026 والعام الحالي بنجاح!');
   };
 
   window.renderAdminGrievancesSection = async function() {
