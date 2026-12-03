@@ -1041,10 +1041,9 @@
     }
     if (clean === 'achievements' && typeof window.loadPublicAchievements === 'function') window.loadPublicAchievements();
     if (clean === 'announcements' && typeof window.loadPublicAnnouncements === 'function') window.loadPublicAnnouncements();
-    if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
+        if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
       window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     }
     window.toggleMobileMenu(false);
   };
 })();
-
