@@ -2856,7 +2856,18 @@
     const cfg = typeof window.getFoundationSettings === 'function' ? await window.getFoundationSettings() : {};
     const { data } = await window.supabaseClient.from('achievements').select('*').order('created_at', { ascending: false });
     window.ALL_ADMIN_ACHIEVEMENTS = data || [];
-
+              const impactCats = (window.IMPACT_CATEGORIES_LIST && window.IMPACT_CATEGORIES_LIST.length > 0) ? window.IMPACT_CATEGORIES_LIST : [
+      { key: 'food', label: 'حقائب وكراتين غذائية', aidMatch: 'غذائ', icon: '🧺', defPrev: '+450' },
+      { key: 'orphans', label: 'كفالة أيتام وأرامل', aidMatch: 'كفال', icon: '🤝', defPrev: '+85' },
+      { key: 'loans', label: 'مشروعات وقرض حسن', aidMatch: 'مشروع', icon: '💼', defPrev: '+32' },
+      { key: 'medical', label: 'قوافل وعلاج وعمليات', aidMatch: 'علاج', icon: '🏥', defPrev: '+120' },
+      { key: 'water_roof', label: 'وصلات مياه وتسقيف منازل', aidMatch: 'مياه', icon: '🏠', defPrev: '+28' },
+      { key: 'brides', label: 'تجهيز عرائس', aidMatch: 'عرائس', icon: '💍', defPrev: '+19' },
+      { key: 'education', label: 'دعم تعليم وطلاب', aidMatch: 'تعليم', icon: '📚', defPrev: '+140' },
+      { key: 'blankets_cash', label: 'دعم نقدي وبطاطين شتاء', aidMatch: 'نقد', icon: '💚', defPrev: '+212' }
+    ];
+    window.IMPACT_CATEGORIES_LIST = impactCats;
+          
         box.innerHTML = `
       <div style="background:#ecfdf5; padding:12px; border-radius:8px; border:1px solid #a7f3d0; margin-bottom:14px; color:#0f172a;">
         <h4 style="margin:0 0 8px; color:#064e3b;">📊 إدارة أرقام الأثر الميداني (عام 2025/2026 + العام الحالي المباشر)</h4>
