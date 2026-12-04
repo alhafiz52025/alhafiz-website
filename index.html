@@ -685,5 +685,28 @@
       }
     }
   </script>
+        setInterval(() => {
+      const titlesById = {
+        'section-home': 'مؤسسة الحافظ للتنمية والخدمات | إهناسيا - بني سويف',
+        'section-about': 'عن المؤسسة ومجلس الأمناء | مؤسسة الحافظ للتنمية والخدمات',
+        'section-medical': 'المجمع الطبي ومراكز التمكين | مؤسسة الحافظ للتنمية والخدمات',
+        'section-announcements': 'المنح والمبادرات المفتوحة | مؤسسة الحافظ للتنمية والخدمات',
+        'section-achievements': 'معرض الإنجازات الميدانية | مؤسسة الحافظ للتنمية والخدمات',
+        'section-donate': 'بوابة التبرع الرسمية والزكاة | مؤسسة الحافظ للتنمية والخدمات',
+        'section-volunteer': 'انضم كمتطوع | مؤسسة الحافظ للتنمية والخدمات',
+        'section-partners-join': 'شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات',
+        'section-apply': 'تقديم طلب مساعدة | مؤسسة الحافظ للتنمية والخدمات',
+        'section-track': 'الاستعلام الفوري عن طلب أو تبرع | مؤسسة الحافظ للتنمية والخدمات',
+        'section-contact': 'اتصل بنا والمقر الرئيسي | مؤسسة الحافظ للتنمية والخدمات',
+        'section-login': 'بوابة الإدارة والأعضاء | مؤسسة الحافظ للتنمية والخدمات'
+      };
+      const visibleSec = Object.keys(titlesById).find(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden') && el.style.display !== 'none';
+      });
+      if (visibleSec && document.title !== titlesById[visibleSec]) {
+        document.title = titlesById[visibleSec];
+      }
+    }, 300);
 </body>
 </html>
