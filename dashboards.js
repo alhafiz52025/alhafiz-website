@@ -1748,7 +1748,6 @@
           <button type="button" onclick="assignSelectedCasesToDonor()" class="nav-btn" style="background:#0f766e; color:#fff; padding:5px 10px; font-size:12px;">إسناد لجهة مانحة/شريكة</button>
           <button type="button" onclick="unassignDonorFromSelectedCases()" class="nav-btn" style="background:#64748b; color:#fff; padding:5px 10px; font-size:12px;">إزالة إسناد الجهة</button>
           <button type="button" onclick="printDonorAssignedCasesSheet()" class="nav-btn" style="background:#334155; color:#fff; padding:5px 10px; font-size:12px;">🖨️ طباعة حالات الجهة</button>
-
           <button type="button" onclick="printFullCaseFiles(Array.from(window.SELECTED_CASE_IDS))" class="nav-btn btn-gold" style="padding:5px 10px; font-size:12px;">📄 طباعة ملف الحالات المحددة</button>
         </div>
         <div id="cases-selection-metrics" style="margin-top:8px; font-size:11px; color:#334155; font-weight:700;"></div>
@@ -5006,10 +5005,12 @@ window.renderAdminPartnersAndVolunteersTab();
     const officialBtn = document.getElementById('tab-btn-official');
     const officialTab = document.getElementById('admin-tab-official');
     if (officialBtn && officialBtn.parentElement && !document.getElementById('tab-btn-donations')) {
-      officialBtn.parentElement.insertAdjacentHTML('beforeend', `
+           officialBtn.parentElement.insertAdjacentHTML('beforeend', `
         <button type="button" onclick="switchAdminTab('donations')" class="nav-btn" id="tab-btn-donations">💰 التبرعات</button>
         <button type="button" onclick="switchAdminTab('finance')" class="nav-btn" id="tab-btn-finance">📒 الحسابات المالية</button>
-        <button type="button" onclick="switchAdminTab('archive')" class="nav-btn" id="tab-btn-archive">🏛️ أوراق المؤسسة</button>
+        <button type="button" onclick="switchAdminTab('archive')" class="nav-btn" id="tab-btn-archive">🗂️ الأرشيف</button>
+        <button type="button" onclick="switchAdminTab('medical')" class="nav-btn" id="tab-btn-medical">🏥 المجمع الطبي والمراكز</button>
+        <button type="button" onclick="switchAdminTab('payroll')" class="nav-btn" id="tab-btn-payroll">💳 الرواتب والأجور</button>
         <button type="button" onclick="switchAdminTab('campaign')" class="nav-btn" id="tab-btn-campaign">🎯 الحملة والإعدادات</button>
         <button type="button" onclick="switchAdminTab('partners-vol')" class="nav-btn" id="tab-btn-partners-vol">🤝 الشركاء والمتطوعون</button>
         <button type="button" onclick="switchAdminTab('backup')" class="nav-btn btn-gold" id="tab-btn-backup">☁️ النسخ الاحتياطي</button>
@@ -5018,42 +5019,18 @@ window.renderAdminPartnersAndVolunteersTab();
         <div id="admin-tab-donations" class="hidden" style="margin-top:12px;"></div>
         <div id="admin-tab-finance" class="hidden" style="margin-top:12px;"></div>
         <div id="admin-tab-archive" class="hidden" style="margin-top:12px;"></div>
+        <div id="admin-tab-medical" class="hidden" style="margin-top:12px;"></div>
+        <div id="admin-tab-payroll" class="hidden" style="margin-top:12px;"></div>
         <div id="admin-tab-campaign" class="hidden" style="margin-top:12px;"></div>
         <div id="admin-tab-partners-vol" class="hidden" style="margin-top:12px;"></div>
         <div id="admin-tab-backup" class="hidden" style="margin-top:12px;"></div>
       `);
     }
-
-    // تطبيق الصلاحيات الدقيقة: الأدمن الكامل يرى كل شيء، وأعضاء المجلس/العاملون يرون التبويبات المصرح بها فقط
-    if (!isSuperAdmin(user)) {
-      const permMap = {
-        cases: 'cases',
-        members: '__super_only__',
-        announcements: 'announcements',
-        achievements: 'achievements',
-        grievances: 'grievances',
-        official: 'official',
-        donations: 'donations',
-        finance: 'finance',
-        archive: 'archive',
-        campaign: 'campaign',
-        'partners-vol': 'partners_vol',
-        backup: 'backup'
-      };
-      let firstAllowed = '';
-      Object.entries(permMap).forEach(([tabId, permKey]) => {
-        const allowed = permKey !== '__super_only__' && window.hasStaffPermission(permKey, user);
-        document.getElementById('tab-btn-' + tabId)?.classList.toggle('hidden', !allowed);
-        if (!allowed) document.getElementById('admin-tab-' + tabId)?.classList.add('hidden');
-        else if (!firstAllowed) firstAllowed = tabId;
-      });
-      if (firstAllowed) window.switchAdminTab(firstAllowed);
-    }
   };
 
   const origSwitchTab = window.switchAdminTab;
   window.switchAdminTab = function(tab) {
-    const allTabs = ['cases', 'members', 'announcements', 'achievements', 'grievances', 'official', 'donations', 'finance', 'archive', 'campaign', 'partners-vol', 'backup'];
+    const allTabs = ['cases', 'members', 'announcements', 'achievements', 'grievances', 'official', 'donations', 'finance', 'archive', 'medical', 'payroll', 'campaign', 'partners-vol', 'backup'];
     allTabs.forEach(t => {
       document.getElementById('admin-tab-' + t)?.classList.toggle('hidden', t !== tab);
       document.getElementById('tab-btn-' + t)?.classList.toggle('btn-primary', t === tab);
@@ -5063,9 +5040,10 @@ window.renderAdminPartnersAndVolunteersTab();
     } else if (tab === 'donations') window.renderAdminDonationsTab();
     else if (tab === 'finance') window.renderAdminFinanceTab();
     else if (tab === 'archive') window.renderAdminArchiveTab();
+    else if (tab === 'medical' && typeof window.renderAdminMedicalComplexTab === 'function') window.renderAdminMedicalComplexTab();
+    else if (tab === 'payroll' && typeof window.renderAdminPayrollTab === 'function') window.renderAdminPayrollTab();
     else if (tab === 'campaign') window.renderAdminCampaignAndSettingsTab();
     else if (tab === 'partners-vol') window.renderAdminPartnersAndVolunteersTab();
     else if (tab === 'backup') window.renderAdminBackupRestoreTab();
   };
 })();
-
