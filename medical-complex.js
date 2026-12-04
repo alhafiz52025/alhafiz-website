@@ -313,6 +313,88 @@
     window.applyMedicalVisibilityInNav();
     alert('✅ تم حفظ إعدادات المجمع الطبي ووحداته بنجاح!');
   };
+    let LAST_RECEPTION_FAMILY_INFO = null;
+
+  window.switchMedicalSubView = async function(view) {
+    const host = document.getElementById('medical-sub-view-host');
+    if (!host || !window.supabaseClient) return;
+
+    if (view === 'tickets') {
+      const { data: tickets } = await window.supabaseClient.from('medical_tickets').select('*').order('created_at', { ascending: false }).limit(80);
+      const stageLabels = {
+        waiting: '1️⃣ بانتظار التمريض', in_clinic: '2️⃣ في العيادة',
+        lab_rad: '3️⃣ بالمعمل / الأشعة', return_to_clinic: '4️⃣ عودة للطبيب',
+        pharmacy: '5️⃣ بالصيدلية', completed: '✅ مكتملة'
+      };
+      host.innerHTML = `
+        <div style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong>🎫 شباك الاستقبال والخزينة — إصدار تذكرة وفحص الأسرة:</strong>
+            <button type="button" onclick="printDailyShiftClosing()" class="nav-btn btn-gold" style="font-size:11.5px;">🧾 تقفيل الوردية اليومي للخزينة</button>
+          </div>
+          <div class="grid-4" style="margin-top:8px;">
+            <div><label style="font-size:11px;">الرقم القومي (14 رقماً) *</label><input id="adm-tk-nid" maxlength="14" placeholder="يفحص رب الأسرة والزوجة والأبناء" oninput="checkReceptionNationalId(this.value)" style="margin:0;"></div>
+            <div><label style="font-size:11px;">اسم المريض ثلاثياً *</label><input id="adm-tk-name" placeholder="الاسم الكامل *" style="margin:0;"></div>
+            <div><label style="font-size:11px;">رقم الهاتف / واتساب *</label><input id="adm-tk-phone" maxlength="11" placeholder="010..." style="margin:0;"></div>
+            <div><label style="font-size:11px;">القسم *</label><select id="adm-tk-unit" style="margin:0;">${MEDICAL_UNITS_META.filter(u => u.key !== 'pharmacy').map(u => `<option value="${u.key}">${u.label}</option>`).join('')}</select></div>
+          </div>
+          <div id="reception-family-banner" class="hidden" style="margin:8px 0; padding:8px 12px; border-radius:8px; font-size:12.5px; font-weight:700;"></div>
+          <div class="grid-4" style="margin-top:8px;">
+            <div><label style="font-size:11px;">التخصص / الفحص *</label><input id="adm-tk-spec" placeholder="باطنة / علاج طبيعي / تحاليل..." style="margin:0;"></div>
+            <div><label style="font-size:11px;">الرسوم الأساسية (ج.م)</label><input id="adm-tk-base-fee" type="number" value="30" oninput="recalcReceptionNetFee()" style="margin:0;"></div>
+            <div><label style="font-size:11px;">نسبة الإعفاء / الخصم</label><select id="adm-tk-discount" onchange="recalcReceptionNetFee()" style="margin:0;"><option value="0">0% (رسوم كاملة)</option><option value="25">25% خصم</option><option value="50">50% خصم</option><option value="75">75% خصم</option><option value="100">100% إعفاء كامل</option></select></div>
+            <div><label style="font-size:11px;">الصافي المحصّل</label><div style="display:flex; gap:6px;"><input id="adm-tk-net-fee" type="number" value="30" readonly style="margin:0; font-weight:800; color:#047857; width:75px;"><button type="button" onclick="adminCreateMedicalTicket()" class="action-btn" style="margin:0; flex:1;">🎫 إصدار</button></div></div>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table><thead><tr><th>التذكرة / الدور</th><th>بيانات المريض والأسرة</th><th>المرحلة</th><th>الرسوم والخصم</th><th>الدورة الطبية والإقرارات</th></tr></thead>
+            <tbody>${(tickets || []).map(t => {
+              const v = t.vitals_json || {};
+              const disc = Number(v.discount_pct || (t.is_exempt_case ? 100 : 0));
+              const famTag = v.family_relation ? `<br><span style="color:#065f46;font-size:11px;font-weight:700;">👨‍👩‍👧‍👦 ${window.escapeHtml(v.family_relation)}</span>` : '';
+              return `<tr>
+                <td><strong>${window.escapeHtml(t.ticket_code)}</strong><br><small>دور: (${t.queue_number})</small></td>
+                <td><strong>${window.escapeHtml(t.patient_name)}</strong><br><small>قومي: ${window.escapeHtml(t.national_id || '-')}</small>${famTag}</td>
+                <td><strong style="color:#064e3b;">${stageLabels[t.status] || t.status}</strong><br><small>${window.escapeHtml(t.specialty_or_service || '')}</small></td>
+                <td>${disc === 100 ? '<span style="color:#166534;font-weight:800;">✅ إعفاء 100%</span>' : `<strong>${t.fee_amount} ج.م</strong>${disc > 0 ? `<br><small>(خصم ${disc}%)</small>` : ''}`}</td>
+                <td>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <button type="button" onclick="openMedicalStageModal('${t.id}', 'triage')" class="nav-btn" style="font-size:11px;padding:3px 6px;">1️⃣ تمريض</button>
+                    <button type="button" onclick="openMedicalStageModal('${t.id}', 'clinic')" class="nav-btn btn-gold" style="font-size:11px;padding:3px 6px;">2️⃣ طبيب</button>
+                    <button type="button" onclick="openMedicalStageModal('${t.id}', 'lab')" class="nav-btn" style="background:#0284c7;color:#fff;font-size:11px;padding:3px 6px;">3️⃣ معمل</button>
+                    <button type="button" onclick="openMedicalStageModal('${t.id}', 'pharmacy')" class="nav-btn" style="background:#047857;color:#fff;font-size:11px;padding:3px 6px;">4️⃣ صيدلية</button>
+                  </div>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">
+                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'ticket')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ تذكرة</button>
+                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'rx')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ روشتة</button>
+                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'lab')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ معمل</button>
+                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'summary')" class="nav-btn" style="background:#1e3a8a;color:#fff;font-size:10px;padding:2px 5px;">📄 سجل الحالة</button>
+                    <button type="button" onclick="openConsentFormsMenu('${t.id}')" class="nav-btn" style="background:#991b1b;color:#fff;font-size:10px;padding:2px 5px;">⚖️ الإقرارات</button>
+                  </div>
+                </td></tr>`;
+            }).join('')}</tbody>
+          </table>
+        </div>`;
+    } else if (view === 'hospitality') {
+      const { data: bks } = await window.supabaseClient.from('hospitality_bookings').select('*').order('start_date', { ascending: false });
+      host.innerHTML = `
+        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
+          <strong>🏛️ إدارة قاعة الاجتماعات وغرف الإقامة والضيافة:</strong>
+          <div class="grid-4" style="margin-top:6px;">
+            <select id="hosp-fac" style="margin:0;"><option value="meeting_hall">🏛️ قاعة الاجتماعات الرئيسية</option><option value="guest_room_1">🛏️ غرفة ضيافة وإقامة (1)</option><option value="guest_room_2">🛏️ غرفة ضيافة وإقامة (2)</option><option value="vip_suite">⭐ جناح كبار الزوار والوزارة</option></select>
+            <select id="hosp-kind" style="margin:0;"><option value="official_visit">وفد رسمي (وزارة / محافظة)</option><option value="partner_request">اجتماع جمعيات شريكة</option><option value="maintenance">صيانة / غير متاح</option></select>
+            <input id="hosp-guest" placeholder="اسم الزائر / الجهة *" style="margin:0;">
+            <input id="hosp-purpose" placeholder="الغرض من الزيارة" style="margin:0;">
+          </div>
+          <div class="grid-3" style="margin-top:6px;">
+            <input id="hosp-start" type="date" value="${new Date().toISOString().slice(0, 10)}" style="margin:0;">
+            <input id="hosp-end" type="date" value="${new Date().toISOString().slice(0, 10)}" style="margin:0;">
+            <button type="button" onclick="adminAddHospitalityBooking()" class="action-btn" style="margin:0;">✅ تسجيل الحجز</button>
+          </div>
+        </div>
+        <table><thead><tr><th>المرفق</th><th>النوع</th><th>الجهة / الزائر</th><th>الغرض</th><th>من</th><th>إلى</th></tr></thead>
+          <tbody>${(bks || []).map(b => `<tr><td><strong>${window.escapeHtml(b.facility_label)}</strong></td><td>${window.escapeHtml(b.booking_kind)}</td><td>${window.escapeHtml(b.guest_or_entity_name)}</td><td>${window.escapeHtml(b.purpose || '-')}</td><td>${b.start_date}</td><td>${b.end_date}</td></tr>`).join('')}</tbody>
+        </table>`;
     } else if (view === 'protocols') {
       const { data: prots } = await window.supabaseClient.from('official_protocols').select('*').order('created_at', { ascending: false });
       const rows = (prots || []).map(p => `<tr><td>${window.escapeHtml(p.protocol_code || '-')}</td><td><strong>${window.escapeHtml(p.title)}</strong></td><td>${window.escapeHtml(p.partner_entity)}</td><td>${window.escapeHtml(p.expiry_date || 'مفتوح')}</td></tr>`).join('');
