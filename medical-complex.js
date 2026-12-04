@@ -209,99 +209,131 @@
     window.applyMedicalVisibilityInNav();
     alert('✅ تم حفظ إعدادات المجمع الطبي ووحداته بنجاح!');
   };
-  window.switchMedicalSubView = async function(view) {
+    window.switchMedicalSubView = async function(view) {
     const host = document.getElementById('medical-sub-view-host');
     if (!host || !window.supabaseClient) return;
 
     if (view === 'tickets') {
-      const { data: tickets } = await window.supabaseClient.from('medical_tickets').select('*').order('created_at', { ascending: false }).limit(60);
+      const { data: tickets } = await window.supabaseClient.from('medical_tickets').select('*').order('created_at', { ascending: false }).limit(80);
+      const stageLabels = {
+        waiting: '1️⃣ بانتظار التمريض (الفرز)',
+        in_clinic: '2️⃣ في العيادة (بانتظار الطبيب)',
+        lab_rad: '3️⃣ محوّل للمعمل / الأشعة',
+        return_to_clinic: '4️⃣ عودة للطبيب (بعد النتائج)',
+        pharmacy: '5️⃣ محوّل للصيدلية لصرف الروشتة',
+        completed: '✅ مكتملة (تم الصرف والخروج)'
+      };
+
       host.innerHTML = `
-        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
-          <strong>+ إصدار تذكرة كشف / تحليل / خدمة من الاستقبال:</strong>
-          <div class="grid-4" style="margin-top:6px;">
-            <input id="adm-tk-name" placeholder="اسم المريض *" style="margin:0;">
-            <input id="adm-tk-nid" maxlength="14" placeholder="الرقم القومي (يفحص الإعفاء)" style="margin:0;">
-            <input id="adm-tk-phone" maxlength="11" placeholder="رقم الهاتف *" style="margin:0;">
-            <select id="adm-tk-unit" style="margin:0;">${MEDICAL_UNITS_META.map(u => `<option value="${u.key}">${u.label}</option>`).join('')}</select>
+        <div style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">
+          <strong>🎫 شباك الاستقبال والخزينة — إصدار تذكرة وفحص استحقاق الأسرة:</strong>
+          <div class="grid-4" style="margin-top:8px;">
+            <div>
+              <label style="font-size:11px;">الرقم القومي للمريض (14 رقماً) *</label>
+              <input id="adm-tk-nid" maxlength="14" placeholder="أدخل 14 رقماً لفحص الأسرة" oninput="checkReceptionNationalId(this.value)" style="margin:0;">
+            </div>
+            <div><label style="font-size:11px;">اسم المريض ثلاثياً *</label><input id="adm-tk-name" placeholder="الاسم الكامل *" style="margin:0;"></div>
+            <div><label style="font-size:11px;">رقم الهاتف / واتساب *</label><input id="adm-tk-phone" maxlength="11" placeholder="010..." style="margin:0;"></div>
+            <div>
+              <label style="font-size:11px;">الوحدة / القسم *</label>
+              <select id="adm-tk-unit" style="margin:0;">${MEDICAL_UNITS_META.map(u => `<option value="${u.key}">${u.label}</option>`).join('')}</select>
+            </div>
           </div>
-          <div class="grid-3" style="margin-top:6px;">
-            <input id="adm-tk-spec" placeholder="التخصص / الفحص *" style="margin:0;">
-            <input id="adm-tk-fee" type="number" placeholder="الرسوم الرمزية (ج.م)" value="30" style="margin:0;">
-            <button type="button" onclick="adminCreateMedicalTicket()" class="action-btn" style="margin:0;">🎫 إصدار تذكرة وإيصال</button>
+          <div id="reception-family-banner" class="hidden" style="margin:8px 0; padding:8px 12px; border-radius:8px; font-size:12.5px; font-weight:700;"></div>
+          <div class="grid-4" style="margin-top:8px;">
+            <div><label style="font-size:11px;">التخصص / الفحص المطلوب *</label><input id="adm-tk-spec" placeholder="باطنة / أطفال / تحاليل..." style="margin:0;"></div>
+            <div><label style="font-size:11px;">الرسوم الأساسية (ج.م)</label><input id="adm-tk-base-fee" type="number" value="30" oninput="recalcReceptionNetFee()" style="margin:0;"></div>
+            <div>
+              <label style="font-size:11px;">نسبة الإعفاء / الخصم (يحددها الاستقبال)</label>
+              <select id="adm-tk-discount" onchange="recalcReceptionNetFee()" style="margin:0;">
+                <option value="0">0% (بدون خصم — رسوم كاملة)</option>
+                <option value="25">25% خصم</option>
+                <option value="50">50% خصم (نصف الرسوم)</option>
+                <option value="75">75% خصم</option>
+                <option value="100">100% إعفاء كامل (مجاني)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px;">الصافي المطلوب تحصيله</label>
+              <div style="display:flex; gap:6px;">
+                <input id="adm-tk-net-fee" type="number" value="30" readonly style="margin:0; font-weight:800; color:#047857; width:90px;">
+                <button type="button" onclick="adminCreateMedicalTicket()" class="action-btn" style="margin:0; flex:1;">🎫 إصدار التذكرة</button>
+              </div>
+            </div>
           </div>
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>التذكرة / الدور</th><th>المريض</th><th>القسم</th><th>الرسوم</th><th>الحالة الطبية</th><th>إجراءات</th></tr></thead>
+            <thead>
+              <tr><th>التذكرة / الدور</th><th>بيانات المريض والأسرة</th><th>المرحلة الحالية</th><th>الرسوم والخصم</th><th>الدورة الطبية والمطبوعات</th></tr>
+            </thead>
             <tbody>
-              ${(tickets || []).map(t => `
+              ${(tickets || []).map(t => {
+                const v = t.vitals_json || {};
+                const discPct = Number(v.discount_pct || (t.is_exempt_case ? 100 : 0));
+                const famTag = v.family_relation ? `<br><span style="color:#065f46; font-size:11px; font-weight:700;">👨‍👩‍👧‍👦 ${window.escapeHtml(v.family_relation)}</span>` : '';
+                return `
                 <tr>
-                  <td><strong>${window.escapeHtml(t.ticket_code)}</strong><br><small>دور: ${t.queue_number}</small></td>
-                  <td>${window.escapeHtml(t.patient_name)}<br><small>${window.escapeHtml(t.phone || '')}</small></td>
-                  <td>${window.escapeHtml(t.specialty_or_service || t.unit_type)}</td>
-                  <td>${t.is_exempt_case ? '<span style="color:#166534;font-weight:700;">معفى (حالة معتمدة)</span>' : (t.fee_amount + ' ج.م')}</td>
-                  <td>${window.escapeHtml(t.diagnosis || t.lab_rad_results || 'بانتظار الكشف')}</td>
-                  <td><button type="button" onclick="adminUpdateTicketMedical('${t.id}')" class="nav-btn btn-gold" style="font-size:11px; padding:4px 8px;">🩺 كشف / روشتة / نتيجة</button></td>
-                </tr>`).join('')}
+                  <td><strong>${window.escapeHtml(t.ticket_code)}</strong><br><small>دور: (${t.queue_number})</small></td>
+                  <td><strong>${window.escapeHtml(t.patient_name)}</strong><br><small>قومي: ${window.escapeHtml(t.national_id || '-')} | ${window.escapeHtml(t.phone || '')}</small>${famTag}</td>
+                  <td><strong style="color:#064e3b;">${stageLabels[t.status] || t.status}</strong><br><small>${window.escapeHtml(t.specialty_or_service || '')}</small></td>
+                  <td style="font-size:12px;">
+                    ${discPct === 100 ? '<span style="color:#166534; font-weight:800;">✅ إعفاء 100% (مجاني)</span>' : `<strong>${t.fee_amount} ج.م</strong>${discPct > 0 ? `<br><small style="color:#b45309;">(خصم ${discPct}%)</small>` : ''}`}
+                  </td>
+                  <td>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                      <button type="button" onclick="openMedicalStageModal('${t.id}', 'triage')" class="nav-btn" style="font-size:11px; padding:4px 7px;">1️⃣ تمريض</button>
+                      <button type="button" onclick="openMedicalStageModal('${t.id}', 'clinic')" class="nav-btn btn-gold" style="font-size:11px; padding:4px 7px;">2️⃣ عيادة الطبيب</button>
+                      <button type="button" onclick="openMedicalStageModal('${t.id}', 'lab')" class="nav-btn" style="background:#0284c7; color:#fff; font-size:11px; padding:4px 7px;">3️⃣ معمل/أشعة</button>
+                      <button type="button" onclick="openMedicalStageModal('${t.id}', 'pharmacy')" class="nav-btn" style="background:#047857; color:#fff; font-size:11px; padding:4px 7px;">4️⃣ صيدلية</button>
+                    </div>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:5px;">
+                      <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'ticket')" class="nav-btn" style="font-size:10.5px; padding:3px 6px;">🖨️ التذكرة</button>
+                      <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'rx')" class="nav-btn" style="font-size:10.5px; padding:3px 6px;">🖨️ روشتة الطبيب</button>
+                      <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'lab')" class="nav-btn" style="font-size:10.5px; padding:3px 6px;">🖨️ تقرير المعمل</button>
+                      <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'summary')" class="nav-btn" style="background:#1e3a8a; color:#fff; font-size:10.5px; padding:3px 6px;">📄 سجل الحالة الشامل</button>
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('')}
             </tbody>
           </table>
         </div>`;
     } else if (view === 'surgery') {
-      const { data: ops } = await window.supabaseClient.from('medical_operations').select('*').order('created_at', { ascending: false });
-      host.innerHTML = `
-        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
-          <strong>+ جدولة عملية جراحية جديدة (قائمة فحص السلامة وفصيلة الدم):</strong>
-          <div class="grid-4" style="margin-top:6px;">
-            <input id="op-patient" placeholder="اسم المريض *" style="margin:0;">
-            <input id="op-name" placeholder="اسم العملية الجراحية *" style="margin:0;">
-            <input id="op-surgeon" placeholder="اسم الجراح *" style="margin:0;">
-            <input id="op-blood" placeholder="فصيلة الدم (مثال: O+)" style="margin:0;">
-          </div>
-          <div class="grid-3" style="margin-top:6px;">
-            <input id="op-date" type="date" value="${new Date().toISOString().slice(0, 10)}" style="margin:0;">
-            <label style="font-size:12px;"><input type="checkbox" id="op-consent" style="width:auto;"> تم توقيع إقرار الموافقة المستنيرة</label>
-            <button type="button" onclick="adminAddOperation()" class="action-btn" style="margin:0;">🏥 حجز غرفة العمليات</button>
-          </div>
-        </div>
-        <table>
-          <thead><tr><th>المريض</th><th>العملية</th><th>الجراح</th><th>فصيلة الدم</th><th>الإقرار</th><th>الموعد</th></tr></thead>
-          <tbody>
-            ${(ops || []).map(o => `<tr><td><strong>${window.escapeHtml(o.patient_name)}</strong></td><td>${window.escapeHtml(o.operation_name)}</td><td>${window.escapeHtml(o.surgeon_name || '-')}</td><td>${window.escapeHtml(o.blood_group || '-')}</td><td>${o.consent_signed ? '✅ موقع' : '⚠️ غير موقع'}</td><td>${window.escapeHtml(o.scheduled_date || '')}</td></tr>`).join('')}
-          </tbody>
-        </table>`;
-    } else if (view === 'wards') {
-      const { data: beds } = await window.supabaseClient.from('medical_ward_beds').select('*').order('ward_type');
-      host.innerHTML = `<div class="grid-3" style="gap:10px;">${(beds || []).map(b => `
-        <div style="background:${b.is_occupied ? '#fef2f2' : '#ecfdf5'}; border:1.5px solid ${b.is_occupied ? '#ef4444' : '#10b981'}; border-radius:10px; padding:12px;">
-          <strong>${b.ward_type === 'nicu' ? '🧸' : '🩸'} ${window.escapeHtml(b.unit_label)}</strong>
-          <div style="margin:6px 0; font-size:13px; font-weight:800; color:${b.is_occupied ? '#991b1b' : '#065f46'};">${b.is_occupied ? '🔴 مشغول: ' + window.escapeHtml(b.patient_name || '') : '🟢 متاح وجاهز'}</div>
-          <button type="button" onclick="adminToggleWardBed('${b.id}', ${b.is_occupied})" class="nav-btn" style="font-size:11px;">${b.is_occupied ? '✅ تسجيل خروج' : '➕ تسكين مريض / طفل'}</button>
-        </div>`).join('')}</div>`;
-    } else if (view === 'inventory') {
-      const { data: inv } = await window.supabaseClient.from('medical_inventory').select('*').order('item_name');
-      host.innerHTML = `
-        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
-          <div class="grid-4">
-            <select id="inv-store" style="margin:0;"><option value="pharmacy">💊 الصيدلية الداخلية</option><option value="medical_supplies">🩺 مستلزمات طبية وعمليات</option><option value="workshop_materials">🧵 خامات المشغل</option></select>
-            <input id="inv-name" placeholder="اسم الصنف *" style="margin:0;">
-            <input id="inv-qty" type="number" placeholder="الكمية *" style="margin:0;">
-            <button type="button" onclick="adminAddMedicalInventory()" class="action-btn" style="margin:0;">➕ إضافة للمخزن</button>
-          </div>
-        </div>
-        <table><thead><tr><th>المخزن</th><th>الصنف</th><th>الرصيد</th></tr></thead><tbody>${(inv || []).map(i => `<tr><td>${window.escapeHtml(i.store_type)}</td><td><strong>${window.escapeHtml(i.item_name)}</strong></td><td>${i.quantity}</td></tr>`).join('')}</tbody></table>`;
-    } else if (view === 'sterilization') {
-      const { data: logs } = await window.supabaseClient.from('medical_sterilization_logs').select('*').order('created_at', { ascending: false });
-      host.innerHTML = `
-        <div style="background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:10px;">
-          <div class="grid-4">
-            <select id="stz-type" style="margin:0;"><option value="sterilization">🧼 دورة تعقيم (CSSD)</option><option value="hazardous_waste">☣️ تسليم نفايات طبية خطرة</option></select>
-            <input id="stz-unit" placeholder="القسم *" style="margin:0;">
-            <input id="stz-details" placeholder="رقم الدورة / رقم الإيصال والوزن" style="margin:0;">
-            <button type="button" onclick="adminAddSterilizationLog()" class="action-btn" style="margin:0;">💾 تسجيل</button>
-          </div>
-        </div>
-        <table><thead><tr><th>النوع</th><th>القسم</th><th>التفاصيل</th><th>التاريخ</th></tr></thead><tbody>${(logs || []).map(l => `<tr><td>${l.log_type === 'sterilization' ? '🧼 تعقيم' : '☣️ نفايات طبية'}</td><td>${window.escapeHtml(l.unit_name)}</td><td>${window.escapeHtml(l.weight_or_details || '')}</td><td>${window.escapeHtml(l.log_date || '')}</td></tr>`).join('')}</tbody></table>`;
+        let LAST_RECEPTION_FAMILY_INFO = null;
+
+  window.checkReceptionNationalId = async function(rawNid) {
+    const banner = document.getElementById('reception-family-banner');
+    const discSel = document.getElementById('adm-tk-discount');
+    const clean = String(rawNid || '').replace(/\D/g, '');
+    if (!banner) return;
+    if (clean.length < 14) {
+      banner.classList.add('hidden');
+      LAST_RECEPTION_FAMILY_INFO = null;
+      return;
     }
+    if (typeof window.lookupFamilyEligibilityByNationalId === 'function') {
+      const info = await window.lookupFamilyEligibilityByNationalId(clean);
+      LAST_RECEPTION_FAMILY_INFO = info;
+      banner.classList.remove('hidden');
+      if (info && info.found) {
+        const stAr = info.isApproved ? 'معتمد بالمؤسسة ✅' : 'مسجل (قيد المراجعة) 🔍';
+        banner.style.cssText = 'display:block; margin:8px 0; padding:8px 12px; border-radius:8px; background:#dcfce7; border:1px solid #16a34a; color:#14532d; font-size:12.5px; font-weight:700;';
+        banner.innerHTML = `👨‍👩‍👧‍👦 هذا الرقم القومي مسجل بقاعدة البيانات: <u>${window.escapeHtml(info.relation)}</u> — تابع لأسرة: <strong>${window.escapeHtml(info.headName)}</strong> (ملف: ${window.escapeHtml(info.trackingCode)} | ${stAr}). حدد نسبة الإعفاء المناسبة من القائمة أدناه.`;
+        if (discSel && info.isApproved) { discSel.value = '100'; window.recalcReceptionNetFee(); }
+      } else {
+        banner.style.cssText = 'display:block; margin:8px 0; padding:8px 12px; border-radius:8px; background:#fef9c3; border:1px solid #eab308; color:#713f12; font-size:12px; font-weight:700;';
+        banner.innerHTML = 'ℹ️ هذا الرقم القومي غير مسجل ضمن أسر الحالات بالمنظومة (يُطبق السعر الرمزي أو أي خصم استثنائي يحدده الاستقبال).';
+      }
+    }
+  };
+
+  window.recalcReceptionNetFee = function() {
+    const base = Number(document.getElementById('adm-tk-base-fee')?.value || 0);
+    const pct = Number(document.getElementById('adm-tk-discount')?.value || 0);
+    const net = Math.max(0, Math.round((base - (base * pct / 100)) * 100) / 100);
+    const netInp = document.getElementById('adm-tk-net-fee');
+    if (netInp) netInp.value = net;
   };
 
   window.adminCreateMedicalTicket = async function() {
@@ -309,26 +341,311 @@
     const nid = (document.getElementById('adm-tk-nid')?.value || '').trim();
     const phone = (document.getElementById('adm-tk-phone')?.value || '').trim();
     const unit = document.getElementById('adm-tk-unit')?.value || 'clinic';
-    const spec = (document.getElementById('adm-tk-spec')?.value || '').trim() || 'خدمة طبية';
-    let fee = Number(document.getElementById('adm-tk-fee')?.value || 0);
-    if (!name || !phone) return alert('⚠️ أدخل اسم المريض ورقم الهاتف.');
-    let isExempt = false;
-    if (nid.length === 14) {
-      const { data: fam } = await window.supabaseClient.from('families').select('id').eq('national_id', nid).eq('status', 'approved').maybeSingle();
-      if (fam) { isExempt = true; fee = 0; }
-    }
+    const spec = (document.getElementById('adm-tk-spec')?.value || '').trim() || 'كشف عام';
+    const baseFee = Number(document.getElementById('adm-tk-base-fee')?.value || 0);
+    const discPct = Number(document.getElementById('adm-tk-discount')?.value || 0);
+    const netFee = Number(document.getElementById('adm-tk-net-fee')?.value || 0);
+    if (!name || !phone) return alert('⚠️ يرجى إدخال اسم المريض ورقم الهاتف.');
+
     const code = 'MED-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
-    await window.supabaseClient.from('medical_tickets').insert([{ ticket_code: code, patient_name: name, national_id: nid, phone, unit_type: unit, specialty_or_service: spec, is_exempt_case: isExempt, fee_amount: fee, payment_status: isExempt ? 'exempt' : 'paid', status: 'waiting' }]);
-    alert(`✅ تم إصدار التذكرة: ${code}\n${isExempt ? 'معفى تلقائياً (حالة معتمدة)' : 'الرسوم: ' + fee + ' ج.م'}`);
+    const today = new Date().toISOString().slice(0, 10);
+    const { count } = await window.supabaseClient.from('medical_tickets').select('*', { count: 'exact', head: true }).eq('visit_date', today).eq('unit_type', unit);
+    const queueNo = (count || 0) + 1;
+
+    const famRelation = (LAST_RECEPTION_FAMILY_INFO && LAST_RECEPTION_FAMILY_INFO.found)
+      ? `${LAST_RECEPTION_FAMILY_INFO.relation} — أسرة: ${LAST_RECEPTION_FAMILY_INFO.headName} (${LAST_RECEPTION_FAMILY_INFO.trackingCode})`
+      : '';
+
+    const { data: inserted, error } = await window.supabaseClient.from('medical_tickets').insert([{
+      ticket_code: code, patient_name: name, national_id: nid, phone, unit_type: unit,
+      specialty_or_service: spec, is_exempt_case: discPct === 100, fee_amount: netFee,
+      payment_status: discPct === 100 ? 'exempt' : 'paid', visit_date: today, queue_number: queueNo,
+      status: 'waiting', vitals_json: { base_fee: baseFee, discount_pct: discPct, family_relation: famRelation }
+    }]).select().single();
+
+    if (error) return alert('❌ تعذر إصدار التذكرة: ' + error.message);
+    LAST_RECEPTION_FAMILY_INFO = null;
+    alert(`✅ تم إصدار التذكرة رقم: ${code} (الدور: ${queueNo}) وتحويلها لشاشة التمريض.`);
+    if (inserted) window.printOfficialMedicalDoc(inserted.id, 'ticket');
     window.switchMedicalSubView('tickets');
   };
 
-  window.adminUpdateTicketMedical = async function(id) {
-    const diag = prompt('اكتب التشخيص الطبي / الروشتة الإلكترونية / نتيجة التحليل أو الأشعة:');
-    if (!diag) return;
-    await window.supabaseClient.from('medical_tickets').update({ diagnosis: diag, lab_rad_results: diag, status: 'completed' }).eq('id', id);
+  // ================= شاشات الدورة الطبية (تمريض / طبيب + روشتة ذكية / معمل / صيدلية) =================
+  window.openMedicalStageModal = async function(ticketId, stage) {
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
+    if (!tk) return;
+    const modal = document.getElementById('policy-modal');
+    const body = document.getElementById('policy-modal-body');
+    if (!modal || !body) return;
+
+    const v = tk.vitals_json || {};
+    const staffName = (window.currentUser && window.currentUser.name) ? window.currentUser.name : 'د. الطبيب المعالج';
+
+    if (stage === 'triage') {
+      body.innerHTML = `
+        <h4 style="color:#064e3b; margin-top:0;">1️⃣ شاشة التمريض والفرز الطبي — ${window.escapeHtml(tk.patient_name)} (${tk.ticket_code})</h4>
+        <div class="grid-4">
+          <div><label>الضغط (BP):</label><input id="tr-bp" value="${window.escapeHtml(v.bp || '')}" placeholder="120/80"></div>
+          <div><label>السكر (RBS):</label><input id="tr-sugar" value="${window.escapeHtml(v.sugar || '')}" placeholder="110"></div>
+          <div><label>الحرارة (°C):</label><input id="tr-temp" value="${window.escapeHtml(v.temp || '')}" placeholder="37"></div>
+          <div><label>الوزن (كجم):</label><input id="tr-weight" value="${window.escapeHtml(v.weight || '')}" placeholder="70"></div>
+        </div>
+        <label style="color:#b91c1c; font-weight:800;">⚠️ تنبيه الحساسية الدوائية أو الأمراض المزمنة (يظهر باللون الأحمر للطبيب):</label>
+        <input id="tr-allergy" value="${window.escapeHtml(v.allergy || '')}" placeholder="مثال: حساسية بنسيلين / مريض ضغط وسكر / لا يوجد">
+        <button type="button" onclick="saveMedicalTriage('${tk.id}')" class="action-btn" style="width:100%; margin-top:8px;">✅ حفظ العلامات الحيوية وتحويل المريض للعيادة</button>`;
+    } else if (stage === 'clinic') {
+      const { data: phItems } = await window.supabaseClient.from('medical_inventory').select('*').eq('store_type', 'pharmacy');
+      window.CURRENT_PHARMACY_STOCK = phItems || [];
+      window.CURRENT_RX_LIST = Array.isArray(tk.prescription_json) ? [...tk.prescription_json] : [];
+      const drugsList = window.MEDICAL_DRUGS_CATALOG || [];
+      const labsAndRad = [...(window.MEDICAL_LAB_TESTS || []), ...(window.MEDICAL_RADIOLOGY_TESTS || [])];
+
+      body.innerHTML = `
+        <h4 style="color:#064e3b; margin:0 0 6px;">2️⃣ عيادة الطبيب المعالج (${window.escapeHtml(staffName)}) — ${window.escapeHtml(tk.patient_name)}</h4>
+        <div style="background:#f0fdf4; border:1px solid #86efac; padding:8px 12px; border-radius:8px; font-size:12px; margin-bottom:8px;">
+          <strong>🩺 العلامات الحيوية المسجلة:</strong> الضغط: <b>${v.bp || '-'}</b> | السكر: <b>${v.sugar || '-'}</b> | الحرارة: <b>${v.temp || '-'}</b> | الوزن: <b>${v.weight || '-'} كجم</b>
+          ${v.allergy ? `<div style="color:#b91c1c; font-weight:800; margin-top:4px;">🚨 تنبيه حساسية/مزمن: ${window.escapeHtml(v.allergy)}</div>` : ''}
+          ${tk.lab_rad_results ? `<div style="color:#0369a1; font-weight:700; margin-top:4px;">🔬 نتائج التحاليل/الأشعة الواردة: ${window.escapeHtml(tk.lab_rad_results)}</div>` : ''}
+        </div>
+
+        <label>التشخيص الطبي السريري *</label>
+        <input id="cl-diag" value="${window.escapeHtml(tk.diagnosis || '')}" placeholder="اكتب التشخيص الطبي...">
+
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:10px; border-radius:8px; margin:8px 0;">
+          <strong>💊 إضافة صنف للروشتة الإلكترونية (ابحث بأول حروف أو اكتب صنفاً خارجياً):</strong>
+          <input list="dl-drugs-catalog" id="rx-drug-input" placeholder="اكتب اسم الدواء أو المادة الفعالة..." oninput="checkDrugStockAndAlternatives(this.value)" style="margin:6px 0;">
+          <datalist id="dl-drugs-catalog">
+            ${drugsList.map(d => `<option value="${window.escapeHtml(d.trade)} — ${window.escapeHtml(d.ar)} (${window.escapeHtml(d.active)})"></option>`).join('')}
+          </datalist>
+          <div id="rx-stock-indicator" style="font-size:12px; margin-bottom:6px;"></div>
+          <div class="grid-3">
+            <input id="rx-qty" placeholder="العدد (مثال: 1 علبة)" value="1 علبة" style="margin:0;">
+            <input list="dl-dosages" id="rx-dose" placeholder="الجرعة والتكرار *" style="margin:0;">
+            <input list="dl-durations" id="rx-dur" placeholder="المدة الزمنية *" value="5 أيام" style="margin:0;">
+          </div>
+          <datalist id="dl-dosages">${(window.RX_QUICK_DOSAGES || []).map(x => `<option value="${x}">`).join('')}</datalist>
+          <datalist id="dl-durations">${(window.RX_QUICK_DURATIONS || []).map(x => `<option value="${x}">`).join('')}</datalist>
+          <button type="button" onclick="addDrugToCurrentRx()" class="nav-btn btn-primary" style="margin-top:6px;">➕ إضافة الدواء للروشتة</button>
+          <div id="rx-items-preview" style="margin-top:8px;"></div>
+        </div>
+
+        <div style="background:#eff6ff; border:1px solid #93c5fd; padding:10px; border-radius:8px; margin:8px 0;">
+          <strong>🔬 طلب تحاليل طبية أو أشعة (اختياري — يحوّل التذكرة للمعمل ثم يعيدها للطبيب):</strong>
+          <input list="dl-labs-rad" id="cl-lab-req" value="${window.escapeHtml(tk.referred_to_unit || '')}" placeholder="اكتب أول حروف التحليل أو الأشعة أو أضف فحصاً جديداً..." style="margin:6px 0 0;">
+          <datalist id="dl-labs-rad">${labsAndRad.map(x => `<option value="${window.escapeHtml(x)}">`).join('')}</datalist>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+🔬 حفظ وتحويل للمعمل/الأشعة
+💊 اعتماد الروشتة وتحويل للصيدلية
+; window.renderCurrentRxPreview(); } else if (stage === 'lab') { body.innerHTML = 
+3️⃣ شاشة معمل التحاليل والأشعة — ${window.escapeHtml(tk.patient_name)} (${tk.ticket_code})
+
+الفحوصات المطلوبة من الطبيب: ${window.escapeHtml(tk.referred_to_unit || tk.specialty_or_service || 'تحاليل / أشعة')}
+نتائج التحاليل الطبية / تقرير الأشعة بالتفصيل *
+${window.escapeHtml(tk.lab_rad_results || '')}
+✅ حفظ النتائج وإعادة المريض للطبيب تلقائياً; } else if (stage === 'pharmacy') { const rx = Array.isArray(tk.prescription_json) ? tk.prescription_json : []; body.innerHTML = 
+4️⃣ شاشة الصيدلية الداخلية — صرف الروشتة (${tk.ticket_code})
+المريض: \({window.escapeHtml(tk.patient_name)}</strong> | الطبيب: <strong>\){window.escapeHtml(tk.doctor_name || '')}
+{rx.length ? rx.map(r => `<tr><td><strong>{window.escapeHtml(r.drug)}\({window.escapeHtml(r.qty)}</td><td>\){window.escapeHtml(r.dose)}${window.escapeHtml(r.dur)}`).join('') : 'لا توجد أصناف مسجلة في الروشتة.'}
+
+الدواء	العدد	الجرعة	المدة
+
+💊 تأكيد الصرف وخصم المتوفر من المخزن وإغلاق التذكرة`;
+}
+modal.classList.remove('hidden');
+};
+  window.checkDrugStockAndAlternatives = function(rawVal) {
+    const ind = document.getElementById('rx-stock-indicator');
+    if (!ind) return;
+    const q = String(rawVal || '').trim().toLowerCase();
+    if (q.length < 2) { ind.innerHTML = ''; return; }
+
+    const stock = window.CURRENT_PHARMACY_STOCK || [];
+    const catalog = window.MEDICAL_DRUGS_CATALOG || [];
+    const tradeName = q.split('—')[0].trim();
+    const matchedStock = stock.find(s => String(s.item_name || '').toLowerCase().includes(tradeName) && Number(s.quantity) > 0);
+
+    if (matchedStock) {
+      ind.innerHTML = `<span style="color:#166534; font-weight:800;">🟢 متوفر بالصيدلية الداخلية (الرصيد: ${matchedStock.quantity} ${window.escapeHtml(matchedStock.unit || 'علبة')})</span>`;
+      return;
+    }
+
+    const catItem = catalog.find(d => q.includes(d.trade.toLowerCase()) || q.includes(d.ar.toLowerCase()));
+    let altHtml = '';
+    if (catItem && catItem.active) {
+      const sameActive = catalog.filter(d => d.active === catItem.active && d.trade !== catItem.trade);
+      const availAlts = stock.filter(s => Number(s.quantity) > 0 && sameActive.some(a => String(s.item_name || '').toLowerCase().includes(a.trade.toLowerCase()) || String(s.item_name || '').toLowerCase().includes(a.ar.toLowerCase())));
+      if (availAlts.length > 0) {
+        altHtml = `<div style="margin-top:4px; background:#ecfdf5; padding:6px; border-radius:6px; border:1px solid #6ee7b7;">
+          <strong>💡 بدائل متوفرة بالصيدلية (نفس المادة الفعالة: ${window.escapeHtml(catItem.active)}):</strong><br>
+          ${availAlts.map(a => `<button type="button" onclick="document.getElementById('rx-drug-input').value='${window.escapeHtml(a.item_name)}'; checkDrugStockAndAlternatives('${window.escapeHtml(a.item_name)}');" class="nav-btn" style="font-size:11px; margin:3px 3px 0 0; background:#047857; color:#fff;">اختيار: ${window.escapeHtml(a.item_name)} (${a.quantity})</button>`).join('')}
+        </div>`;
+      }
+    }
+    ind.innerHTML = `<span style="color:#b91c1c; font-weight:800;">🔴 غير متوفر بالصيدلية (يمكن وصفه ليشتريه المريض من الخارج أو اختيار بديل متوفر):</span>${altHtml}`;
+  };
+
+  window.addDrugToCurrentRx = function() {
+    const drug = (document.getElementById('rx-drug-input')?.value || '').trim();
+    const qty = (document.getElementById('rx-qty')?.value || '').trim() || '1 علبة';
+    const dose = (document.getElementById('rx-dose')?.value || '').trim() || 'قرص كل 12 ساعة';
+    const dur = (document.getElementById('rx-dur')?.value || '').trim() || '5 أيام';
+    if (!drug) return alert('⚠️ اختر الدواء أو اكتب اسمه أولاً.');
+    window.CURRENT_RX_LIST = window.CURRENT_RX_LIST || [];
+    window.CURRENT_RX_LIST.push({ drug, qty, dose, dur });
+    document.getElementById('rx-drug-input').value = '';
+    document.getElementById('rx-stock-indicator').innerHTML = '';
+    window.renderCurrentRxPreview();
+  };
+
+  window.renderCurrentRxPreview = function() {
+    const box = document.getElementById('rx-items-preview');
+    if (!box) return;
+    const list = window.CURRENT_RX_LIST || [];
+    if (list.length === 0) { box.innerHTML = '<small style="color:#64748b;">لم تتم إضافة أدوية للروشتة بعد.</small>'; return; }
+    box.innerHTML = `<table><thead><tr><th>الدواء</th><th>الكمية</th><th>الجرعة</th><th>المدة</th><th>حذف</th></tr></thead><tbody>
+      ${list.map((r, idx) => `<tr><td><strong>${window.escapeHtml(r.drug)}</strong></td><td>${window.escapeHtml(r.qty)}</td><td>${window.escapeHtml(r.dose)}</td><td>${window.escapeHtml(r.dur)}</td><td><button type="button" onclick="window.CURRENT_RX_LIST.splice(${idx},1); renderCurrentRxPreview();" style="background:#dc2626;color:#fff;border:none;border-radius:4px;padding:2px 6px;">✕</button></td></tr>`).join('')}
+    </tbody></table>`;
+  };
+
+  window.saveMedicalTriage = async function(id) {
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('vitals_json').eq('id', id).single();
+    const prev = (tk && tk.vitals_json) || {};
+    const nextVitals = {
+      ...prev,
+      bp: (document.getElementById('tr-bp')?.value || '').trim(),
+      sugar: (document.getElementById('tr-sugar')?.value || '').trim(),
+      temp: (document.getElementById('tr-temp')?.value || '').trim(),
+      weight: (document.getElementById('tr-weight')?.value || '').trim(),
+      allergy: (document.getElementById('tr-allergy')?.value || '').trim()
+    };
+    await window.supabaseClient.from('medical_tickets').update({ vitals_json: nextVitals, status: 'in_clinic' }).eq('id', id);
+    document.getElementById('policy-modal')?.classList.add('hidden');
     window.switchMedicalSubView('tickets');
   };
+
+  window.saveMedicalClinicDecision = async function(id, nextStatus) {
+    const diag = (document.getElementById('cl-diag')?.value || '').trim();
+    const labReq = (document.getElementById('cl-lab-req')?.value || '').trim();
+    const docName = (window.currentUser && window.currentUser.name) ? window.currentUser.name : 'طبيب المجمع';
+    await window.supabaseClient.from('medical_tickets').update({
+      diagnosis: diag,
+      prescription_json: window.CURRENT_RX_LIST || [],
+      referred_to_unit: labReq,
+      doctor_name: docName,
+      status: nextStatus
+    }).eq('id', id);
+    document.getElementById('policy-modal')?.classList.add('hidden');
+    window.switchMedicalSubView('tickets');
+  };
+
+  window.saveMedicalLabResults = async function(id) {
+    const resTxt = (document.getElementById('lab-res-text')?.value || '').trim();
+    if (!resTxt) return alert('⚠️ أدخل نتائج التحاليل أو تقرير الأشعة.');
+    const labTech = (window.currentUser && window.currentUser.name) ? window.currentUser.name : 'أخصائي المعمل والأشعة';
+    await window.supabaseClient.from('medical_tickets').update({
+      lab_rad_results: resTxt,
+      lab_rad_file_url: labTech,
+      status: 'return_to_clinic'
+    }).eq('id', id);
+    document.getElementById('policy-modal')?.classList.add('hidden');
+    alert('✅ تم حفظ النتائج وإعادة التذكرة للطبيب للمناظرة.');
+    window.switchMedicalSubView('tickets');
+  };
+
+  window.dispenseMedicalPharmacy = async function(id) {
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', id).single();
+    if (!tk) return;
+    const rx = Array.isArray(tk.prescription_json) ? tk.prescription_json : [];
+    const { data: stock } = await window.supabaseClient.from('medical_inventory').select('*').eq('store_type', 'pharmacy');
+    for (const r of rx) {
+      const dName = String(r.drug || '').split('—')[0].trim().toLowerCase();
+      const hit = (stock || []).find(s => String(s.item_name || '').toLowerCase().includes(dName) && Number(s.quantity) > 0);
+      if (hit) {
+        await window.supabaseClient.from('medical_inventory').update({ quantity: Math.max(0, Number(hit.quantity) - 1) }).eq('id', hit.id);
+      }
+    }
+    await window.supabaseClient.from('medical_tickets').update({ pharmacy_dispensed: true, status: 'completed' }).eq('id', id);
+    document.getElementById('policy-modal')?.classList.add('hidden');
+    alert('✅ تم صرف المتوفر وخصمه آلياً من عهدة الصيدلية وإغلاق التذكرة.');
+    window.switchMedicalSubView('tickets');
+  };
+
+  // ================= المطبوعات الرسمية بترويسة المؤسسة واسم الطبيب/المعمل تلقائياً =================
+  window.printOfficialMedicalDoc = async function(ticketId, docKind) {
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
+    if (!tk) return;
+    const cfg = await window.getFoundationSettings();
+    const v = tk.vitals_json || {};
+    const rx = Array.isArray(tk.prescription_json) ? tk.prescription_json : [];
+    const curStaff = (window.currentUser && window.currentUser.name) ? window.currentUser.name : '';
+    const docHeaderName = tk.doctor_name || curStaff || 'الطبيب المعالج';
+    const labHeaderName = tk.lab_rad_file_url || curStaff || 'أخصائي المعمل والأشعة';
+
+    let bodyHtml = '';
+    if (docKind === 'ticket') {
+      const disc = Number(v.discount_pct || (tk.is_exempt_case ? 100 : 0));
+      bodyHtml = `
+        <h3 style="text-align:center; text-decoration:underline; margin:8px 0;">🎫 تذكرة كشف / خدمة طبية وإيصال سداد</h3>
+        <table>
+          <tr><th>رقم التذكرة</th><td><strong>${window.escapeHtml(tk.ticket_code)}</strong></td><th>رقم الدور</th><td><strong>(${tk.queue_number})</strong></td></tr>
+          <tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
+          <tr><th>القسم / التخصص</th><td>${window.escapeHtml(tk.specialty_or_service || '')}</td><th>التاريخ</th><td>${window.escapeHtml(tk.visit_date || '')}</td></tr>
+          <tr><th>الرسوم الأساسية</th><td>${v.base_fee || tk.fee_amount} ج.م</td><th>نسبة الإعفاء / الخصم</th><td><strong>${disc}%</strong></td></tr>
+          <tr><th>الصافي المسدد</th><td colspan="3"><strong>${tk.fee_amount} جنيه مصري</strong> ${v.family_relation ? `(${window.escapeHtml(v.family_relation)})` : ''}</td></tr>
+        </table>`;
+    } else if (docKind === 'rx') {
+      bodyHtml = `
+        <div style="background:#f0fdf4; border:1px solid #047857; border-radius:8px; padding:8px 12px; margin:8px 0; display:flex; justify-content:space-between; align-items:center;">
+          <div><strong style="font-size:15px; color:#064e3b;">🩺 د. ${window.escapeHtml(docHeaderName)}</strong><br><small>${window.escapeHtml(tk.specialty_or_service || 'عيادات المجمع الطبي')}</small></div>
+          <div style="text-align:left; font-size:12px;">تذكرة: <strong>${window.escapeHtml(tk.ticket_code)}</strong><br>التاريخ: ${window.escapeHtml(tk.visit_date || '')}</div>
+        </div>
+        <table>
+          <tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
+العلامات الحيويةالضغط: ${v.bp || '-'} | السكر: ${v.sugar || '-'} | الحرارة: ${v.temp || '-'} | الوزن: ${v.weight || '-'} كجمالتشخيص الطبي${window.escapeHtml(tk.diagnosis || '-')}℞ العلاج الموصوف (الروشتة الإلكترونية):
+{rx.map((r, i) => `<tr><td>{i + 1}\({window.escapeHtml(r.drug)}</strong></td><td>\){window.escapeHtml(r.qty)}\({window.escapeHtml(r.dose)}</td><td>\){window.escapeHtml(r.dur)}`).join('') || 'لا يوجد'}
+
+م	اسم الدواء	العدد / الكمية	الجرعة وطريقة الاستخدام	المدة
+
+توقيع وختم الطبيب المعالج: ..............................; } else if (docKind === 'lab') { bodyHtml = 
+
+🔬 معمل التحاليل الطبية ومركز الأشعة
+المسؤول الفني: ${window.escapeHtml(labHeaderName)}
+تذكرة: ${window.escapeHtml(tk.ticket_code)}
+التاريخ: ${window.escapeHtml(tk.visit_date || '')}
+
+اسم المريض
+	${window.escapeHtml(tk.patient_name)}	الرقم القومي	${window.escapeHtml(tk.national_id || '-')}
+الفحص المطلوب
+	${window.escapeHtml(tk.referred_to_unit || tk.specialty_or_service || '')}
+النتيجة والتقرير الطبي
+	${window.escapeHtml(tk.lab_rad_results || 'قيد الفحص')}
+
+توقيع وختم أخصائي المعمل / الأشعة: ..............................; } else { bodyHtml = 
+📄 بطاقة السجل الطبي الشامل للمريض (ملخص الحالة)
+
+اسم المريض
+	${window.escapeHtml(tk.patient_name)}	كود التذكرة	${window.escapeHtml(tk.ticket_code)}
+الرقم القومي
+	${window.escapeHtml(tk.national_id || '-')}	ربط الأسرة	${window.escapeHtml(v.family_relation || 'غير مربوط بأسرة')}
+الفرز والعلامات
+	ضغط: \({v.bp || '-'} | سكر: \){v.sugar || '-'} | حرارة: \({v.temp || '-'} | وزن: \){v.weight || '-'} | حساسية: ${v.allergy || 'لا يوجد'}
+التشخيص والطبيب
+	\({window.escapeHtml(tk.diagnosis || '-')} (د. \){window.escapeHtml(docHeaderName)})
+التحاليل والأشعة
+	${window.escapeHtml(tk.lab_rad_results || 'لا يوجد')}
+الأدوية المنصرفة
+	{rx.map(r => `{r.drug} (\({r.qty} - \){r.dose})`).join(' | ') || 'لا يوجد'}
+التسوية المالية
+	الرسوم: \({v.base_fee || tk.fee_amount} ج.م | الخصم: \){v.discount_pct || 0}% | الصافي المسدد: ${tk.fee_amount} ج.م
+
+`;
+}
+const html = <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${tk.ticket_code}</title> <style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style> </head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>;
+const w = window.open('', '_blank', 'width=950,height=1000');
+if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+};
 
   window.adminAddOperation = async function() {
     const patient = (document.getElementById('op-patient')?.value || '').trim();
