@@ -44,8 +44,7 @@
 
     const activeUnits = MEDICAL_UNITS_META.filter(u => (mc.units[u.key] || 'coming_soon') !== 'hidden');
     const openBookingUnits = MEDICAL_UNITS_META.filter(u => mc.units[u.key] === 'active');
-    const isLiveMode = mc.visibility_mode === 'active' && openBookingUnits.length > 0;
-
+    const isLiveMode = openBookingUnits.length > 0;
     const unitsCardsHtml = activeUnits.map(u => {
       const st = mc.units[u.key];
       const badge = st === 'active'
