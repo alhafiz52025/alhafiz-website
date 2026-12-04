@@ -573,7 +573,7 @@ modal.classList.remove('hidden');
   };
 
   // ================= المطبوعات الرسمية بترويسة المؤسسة واسم الطبيب/المعمل تلقائياً =================
-  window.printOfficialMedicalDoc = async function(ticketId, docKind) {
+    window.printOfficialMedicalDoc = async function(ticketId, docKind) {
     const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
     if (!tk) return;
     const cfg = await window.getFoundationSettings();
@@ -596,6 +596,9 @@ modal.classList.remove('hidden');
           <tr><th>الصافي المسدد</th><td colspan="3"><strong>${tk.fee_amount} جنيه مصري</strong> ${v.family_relation ? `(${window.escapeHtml(v.family_relation)})` : ''}</td></tr>
         </table>`;
     } else if (docKind === 'rx') {
+      const rxRows = rx.length
+        ? rx.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${window.escapeHtml(r.drug)}</strong></td><td>${window.escapeHtml(r.qty)}</td><td>${window.escapeHtml(r.dose)}</td><td>${window.escapeHtml(r.dur)}</td></tr>`).join('')
+        : '<tr><td colspan="5">لا يوجد</td></tr>';
       bodyHtml = `
         <div style="background:#f0fdf4; border:1px solid #047857; border-radius:8px; padding:8px 12px; margin:8px 0; display:flex; justify-content:space-between; align-items:center;">
           <div><strong style="font-size:15px; color:#064e3b;">🩺 د. ${window.escapeHtml(docHeaderName)}</strong><br><small>${window.escapeHtml(tk.specialty_or_service || 'عيادات المجمع الطبي')}</small></div>
@@ -603,49 +606,45 @@ modal.classList.remove('hidden');
         </div>
         <table>
           <tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
-العلامات الحيويةالضغط: ${v.bp || '-'} | السكر: ${v.sugar || '-'} | الحرارة: ${v.temp || '-'} | الوزن: ${v.weight || '-'} كجمالتشخيص الطبي${window.escapeHtml(tk.diagnosis || '-')}℞ العلاج الموصوف (الروشتة الإلكترونية):
-{rx.map((r, i) => `<tr><td>{i + 1}\({window.escapeHtml(r.drug)}</strong></td><td>\){window.escapeHtml(r.qty)}\({window.escapeHtml(r.dose)}</td><td>\){window.escapeHtml(r.dur)}`).join('') || 'لا يوجد'}
+          <tr><th>العلامات الحيوية</th><td colspan="3">الضغط: ${v.bp || '-'} | السكر: ${v.sugar || '-'} | الحرارة: ${v.temp || '-'} | الوزن: ${v.weight || '-'} كجم</td></tr>
+          <tr><th>التشخيص الطبي</th><td colspan="3"><strong>${window.escapeHtml(tk.diagnosis || '-')}</strong></td></tr>
+        </table>
+        <h4 style="margin:8px 0 4px;">℞ العلاج الموصوف (الروشتة الإلكترونية):</h4>
+        <table>
+          <thead><tr><th>م</th><th>اسم الدواء</th><th>العدد</th><th>الجرعة</th><th>المدة</th></tr></thead>
+          <tbody>${rxRows}</tbody>
+        </table>
+        <p style="margin-top:20px; text-align:left;"><strong>توقيع وختم الطبيب المعالج: ..............................</strong></p>`;
+    } else if (docKind === 'lab') {
+      bodyHtml = `
+        <div style="background:#eff6ff; border:1px solid #0284c7; border-radius:8px; padding:8px 12px; margin:8px 0; display:flex; justify-content:space-between; align-items:center;">
+          <div><strong style="font-size:15px; color:#0369a1;">🔬 معمل التحاليل الطبية ومركز الأشعة</strong><br><small>المسؤول الفني: ${window.escapeHtml(labHeaderName)}</small></div>
+          <div style="text-align:left; font-size:12px;">تذكرة: <strong>${window.escapeHtml(tk.ticket_code)}</strong><br>التاريخ: ${window.escapeHtml(tk.visit_date || '')}</div>
+        </div>
+        <table>
+          <tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
+          <tr><th>الفحص المطلوب</th><td colspan="3">${window.escapeHtml(tk.referred_to_unit || tk.specialty_or_service || '')}</td></tr>
+          <tr><th>النتيجة والتقرير الطبي</th><td colspan="3"><strong>${window.escapeHtml(tk.lab_rad_results || 'قيد الفحص')}</strong></td></tr>
+        </table>
+        <p style="margin-top:20px; text-align:left;"><strong>توقيع وختم أخصائي المعمل / الأشعة: ..............................</strong></p>`;
+    } else {
+      bodyHtml = `
+        <h3 style="text-align:center; text-decoration:underline; margin:8px 0;">📄 بطاقة السجل الطبي الشامل للمريض</h3>
+        <table>
+          <tr><th>اسم المريض</th><td><strong>${window.escapeHtml(tk.patient_name)}</strong></td><th>كود التذكرة</th><td>${window.escapeHtml(tk.ticket_code)}</td></tr>
+          <tr><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td><th>ربط الأسرة</th><td>${window.escapeHtml(v.family_relation || 'غير مربوط بأسرة')}</td></tr>
+          <tr><th>الفرز والعلامات</th><td colspan="3">ضغط: ${v.bp || '-'} | سكر: ${v.sugar || '-'} | حرارة: ${v.temp || '-'} | وزن: ${v.weight || '-'} | حساسية: ${v.allergy || 'لا يوجد'}</td></tr>
+          <tr><th>التشخيص والطبيب</th><td colspan="3">${window.escapeHtml(tk.diagnosis || '-')} (د. ${window.escapeHtml(docHeaderName)})</td></tr>
+          <tr><th>التحاليل والأشعة</th><td colspan="3">${window.escapeHtml(tk.lab_rad_results || 'لا يوجد')}</td></tr>
+          <tr><th>الأدوية المنصرفة</th><td colspan="3">${rx.map(r => `${r.drug} (${r.qty} - ${r.dose})`).join(' | ') || 'لا يوجد'}</td></tr>
+          <tr><th>التسوية المالية</th><td colspan="3">الرسوم: ${v.base_fee || tk.fee_amount} ج.م | الخصم: ${v.discount_pct || 0}% | الصافي المسدد: <strong>${tk.fee_amount} ج.م</strong></td></tr>
+        </table>`;
+    }
 
-م	اسم الدواء	العدد / الكمية	الجرعة وطريقة الاستخدام	المدة
-
-توقيع وختم الطبيب المعالج: ..............................; } else if (docKind === 'lab') { bodyHtml = 
-
-🔬 معمل التحاليل الطبية ومركز الأشعة
-المسؤول الفني: ${window.escapeHtml(labHeaderName)}
-تذكرة: ${window.escapeHtml(tk.ticket_code)}
-التاريخ: ${window.escapeHtml(tk.visit_date || '')}
-
-اسم المريض
-	${window.escapeHtml(tk.patient_name)}	الرقم القومي	${window.escapeHtml(tk.national_id || '-')}
-الفحص المطلوب
-	${window.escapeHtml(tk.referred_to_unit || tk.specialty_or_service || '')}
-النتيجة والتقرير الطبي
-	${window.escapeHtml(tk.lab_rad_results || 'قيد الفحص')}
-
-توقيع وختم أخصائي المعمل / الأشعة: ..............................; } else { bodyHtml = 
-📄 بطاقة السجل الطبي الشامل للمريض (ملخص الحالة)
-
-اسم المريض
-	${window.escapeHtml(tk.patient_name)}	كود التذكرة	${window.escapeHtml(tk.ticket_code)}
-الرقم القومي
-	${window.escapeHtml(tk.national_id || '-')}	ربط الأسرة	${window.escapeHtml(v.family_relation || 'غير مربوط بأسرة')}
-الفرز والعلامات
-	ضغط: \({v.bp || '-'} | سكر: \){v.sugar || '-'} | حرارة: \({v.temp || '-'} | وزن: \){v.weight || '-'} | حساسية: ${v.allergy || 'لا يوجد'}
-التشخيص والطبيب
-	\({window.escapeHtml(tk.diagnosis || '-')} (د. \){window.escapeHtml(docHeaderName)})
-التحاليل والأشعة
-	${window.escapeHtml(tk.lab_rad_results || 'لا يوجد')}
-الأدوية المنصرفة
-	{rx.map(r => `{r.drug} (\({r.qty} - \){r.dose})`).join(' | ') || 'لا يوجد'}
-التسوية المالية
-	الرسوم: \({v.base_fee || tk.fee_amount} ج.م | الخصم: \){v.discount_pct || 0}% | الصافي المسدد: ${tk.fee_amount} ج.م
-
-`;
-}
-const html = <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${tk.ticket_code}</title> <style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style> </head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>;
-const w = window.open('', '_blank', 'width=950,height=1000');
-if (w) { w.document.open(); w.document.write(html); w.document.close(); }
-};
+    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${tk.ticket_code}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>`;
+    const w = window.open('', '_blank', 'width=950,height=1000');
+    if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+  };
 
   window.adminAddOperation = async function() {
     const patient = (document.getElementById('op-patient')?.value || '').trim();
