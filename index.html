@@ -93,6 +93,7 @@
       border-color: #34d399 !important;
       box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25) !important;
     }
+    
   </style>
 </head>
 <body id="body-font-size">
@@ -155,6 +156,15 @@
             <a onclick="showSection('track')">🔍 الاستعلام عن طلب / تبرع</a>
             <a onclick="showSection('grievance')">⚖️ التظلمات وبلاغات الخير</a>
             <a onclick="showSection('contact')">📞 اتصل بنا</a>
+          </div>
+        </div>
+            <div class="drop-box">
+          <a>برامجنا وإنجازاتنا ▾</a>
+          <div class="drop-content">
+            <a onclick="showSection('home'); setTimeout(()=>document.getElementById('programs-grid-box')?.scrollIntoView({behavior:'smooth'}),150)">مجالات عملنا التنموية</a>
+            <a id="nav-link-medical" onclick="showSection('medical')">🏥 المجمع الطبي ومراكز التمكين</a>
+            <a onclick="showSection('announcements')">📢 المنح والمبادرات المفتوحة</a>
+            <a onclick="showSection('achievements')">🏆 معرض الإنجازات الميدانية</a>
           </div>
         </div>
       </div>
@@ -346,6 +356,10 @@
                 <option value="إطعام وكراتين غذائية">إطعام وكراتين غذائية</option>
                 <option value="مشروعات صغيرة (قرض حسن)">مشروعات صغيرة (قرض حسن)</option>
                 <option value="العاملين عليها ودعم المصاريف الإدارية">العاملين عليها ودعم المصاريف الإدارية</option>
+                 <option value="سهم تأسيس المجمع الطبي وغرف العمليات">🏥 سهم تأسيس المجمع الطبي وغرف العمليات</option>
+              <option value="كفالة جلسة غسيل كلوي">🩸 كفالة جلسة غسيل كلوي لمريض</option>
+              <option value="كفالة يوم حضّانة مبتسرين">🧸 كفالة يوم حضّانة لطفل مبتسر</option>
+              <option value="سهم مشغل التمكين وماكينات الخياطة">🧵 سهم مشغل التمكين وتدريب السيدات</option>
               </select>
             </div>
             <div><label>رقم مرجع التحويل البنكي / الإيصال</label><input id="don-ref" placeholder="رقم العملية البنكية"></div>
