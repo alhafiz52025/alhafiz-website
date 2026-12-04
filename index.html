@@ -675,7 +675,7 @@
               <strong style="color:#064e3b; font-size:16px;">مؤسسة الحافظ</strong>
               <button type="button" onclick="document.getElementById('hf-mob-menu').style.display='none'" style="background:#fee2e2; color:#991b1b; border:none; border-radius:6px; padding:4px 10px; font-weight:800; cursor:pointer;">✕</button>
             </div>
-            ${linksHtml}
+                       ${linksHtml}
             <button type="button" onclick="showSection('donate'); document.getElementById('hf-mob-menu').style.display='none';" class="action-btn" style="width:100%; margin-top:8px;">💚 تبرع الآن</button>
             <button type="button" onclick="showSection('login'); document.getElementById('hf-mob-menu').style.display='none';" class="nav-btn" style="width:100%; margin-top:4px;">🔐 دخول الأعضاء والإدارة</button>
           </div>`;
@@ -684,29 +684,35 @@
         d.style.display = 'flex';
       }
     }
-  </script>
-        setInterval(() => {
+
+    setInterval(() => {
       const titlesById = {
-        'section-home': 'مؤسسة الحافظ للتنمية والخدمات | إهناسيا - بني سويف',
-        'section-about': 'عن المؤسسة ومجلس الأمناء | مؤسسة الحافظ للتنمية والخدمات',
-        'section-medical': 'المجمع الطبي ومراكز التمكين | مؤسسة الحافظ للتنمية والخدمات',
-        'section-announcements': 'المنح والمبادرات المفتوحة | مؤسسة الحافظ للتنمية والخدمات',
-        'section-achievements': 'معرض الإنجازات الميدانية | مؤسسة الحافظ للتنمية والخدمات',
-        'section-donate': 'بوابة التبرع الرسمية والزكاة | مؤسسة الحافظ للتنمية والخدمات',
-        'section-volunteer': 'انضم كمتطوع | مؤسسة الحافظ للتنمية والخدمات',
-        'section-partners-join': 'شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات',
-        'section-apply': 'تقديم طلب مساعدة | مؤسسة الحافظ للتنمية والخدمات',
-        'section-track': 'الاستعلام الفوري عن طلب أو تبرع | مؤسسة الحافظ للتنمية والخدمات',
-        'section-contact': 'اتصل بنا والمقر الرئيسي | مؤسسة الحافظ للتنمية والخدمات',
-        'section-login': 'بوابة الإدارة والأعضاء | مؤسسة الحافظ للتنمية والخدمات'
+        'section-home': ['مؤسسة الحافظ للتنمية والخدمات | إهناسيا - بني سويف', ''],
+        'section-about': ['عن المؤسسة ومجلس الأمناء | مؤسسة الحافظ للتنمية والخدمات', '#about'],
+        'section-medical': ['المجمع الطبي ومراكز التمكين | مؤسسة الحافظ للتنمية والخدمات', '#medical'],
+        'section-announcements': ['المنح والمبادرات المفتوحة | مؤسسة الحافظ للتنمية والخدمات', '#announcements'],
+        'section-achievements': ['معرض الإنجازات الميدانية | مؤسسة الحافظ للتنمية والخدمات', '#achievements'],
+        'section-donate': ['بوابة التبرع الرسمية والزكاة | مؤسسة الحافظ للتنمية والخدمات', '#donate'],
+        'section-volunteer': ['انضم كمتطوع | مؤسسة الحافظ للتنمية والخدمات', '#volunteer'],
+        'section-partners-join': ['شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات', '#partners-join'],
+        'section-apply': ['تقديم طلب مساعدة | مؤسسة الحافظ للتنمية والخدمات', '#apply'],
+        'section-track': ['الاستعلام الفوري عن طلب أو تبرع | مؤسسة الحافظ للتنمية والخدمات', '#track'],
+        'section-contact': ['اتصل بنا والمقر الرئيسي | مؤسسة الحافظ للتنمية والخدمات', '#contact'],
+        'section-login': ['بوابة الإدارة والأعضاء | مؤسسة الحافظ للتنمية والخدمات', '#login']
       };
       const visibleSec = Object.keys(titlesById).find(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden') && el.style.display !== 'none';
       });
-      if (visibleSec && document.title !== titlesById[visibleSec]) {
-        document.title = titlesById[visibleSec];
+      if (visibleSec) {
+        const [newTitle, newHash] = titlesById[visibleSec];
+        if (document.title !== newTitle) document.title = newTitle;
+        const targetUrl = newHash ? (window.location.pathname + newHash) : window.location.pathname;
+        if (window.location.hash !== newHash && window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', targetUrl);
+        }
       }
     }, 300);
+  </script>
 </body>
 </html>
