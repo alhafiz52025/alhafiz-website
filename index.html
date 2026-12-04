@@ -685,13 +685,7 @@
         d.style.display = 'flex';
       }
     }
-            if (window.location.hash && window.location.hash !== '#home') {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-    window.addEventListener('DOMContentLoaded', () => {
-      if (typeof window.showSection === 'function') window.showSection('home');
-    });
-
+     
        let LAST_RECORDED_HASH = window.location.hash || '';
     setInterval(() => {
       const titlesById = {
