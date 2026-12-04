@@ -679,10 +679,85 @@
       </div>`;
     modal.classList.remove('hidden');
   };
-    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${tk.ticket_code}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>`;
+      const LEGAL_DISCLAIMER_FOOTER = '<div style="margin-top:12px;padding:7px 10px;border:1px solid #991b1b;background:#fef2f2;color:#7f1d1d;font-size:11px;font-weight:700;border-radius:6px;">تنويه قانوني: يلتزم المجمع الطبي بتقديم الرعاية وفق الأصول الطبية المرخصة، ولا يقع على المجمع أو طاقمه الطبي أدنى مسؤولية في حالة عدم التزام المريض أو ذويه بالتعليمات الطبية أو مواعيد المتابعة أو إخفاء التاريخ المرضي أو الحساسية الدوائية.</div>';
+
+  window.printLegalConsentForm = async function(ticketId, kind) {
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
+    if (!tk) return;
+    const cfg = await window.getFoundationSettings();
+    const titles = {
+      surgery: 'إقرار موافقة مستنيرة على إجراء عملية جراحية وتخدير',
+      nicu: 'إقرار دخول حضّانة الأطفال المبتسرين والرعاية المركزة',
+      dialysis: 'إقرار الموافقة على جلسات الغسيل الكلوي المنتظمة',
+      physio: 'إقرار جلسات العلاج الطبيعي والتأهيل الحركي',
+      ama: 'إقرار خروج على مسؤولية المريض / عدم الالتزام بالتعليمات الطبية'
+    };
+    const bodyHtml = `<h3 style="text-align:center;text-decoration:underline;margin:10px 0;">⚖️ ${titles[kind] || titles.surgery}</h3>
+      <table><tr><th>اسم المريض / الطفل</th><td><strong>${window.escapeHtml(tk.patient_name)}</strong></td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
+      <tr><th>رقم التذكرة</th><td>${window.escapeHtml(tk.ticket_code)}</td><th>التاريخ</th><td>${new Date().toLocaleDateString('ar-EG')}</td></tr></table>
+      <div style="border:1px solid #334155;padding:12px;border-radius:8px;line-height:1.9;font-size:13px;margin:10px 0;">
+        أقر أنا الموقع أدناه بصفتي (المريض نفسه / ولي الأمر الشرعي / المفوض قانوناً) بأنني اطّلعت على كافة التفاصيل الطبية وخطة العلاج والتدخل المطلوب، وأوافق بمحض إرادتي الحرة على تلقي الخدمة الطبية بالمجمع الطبي التابع لمؤسسة الحافظ للتنمية والخدمات، وأتعهد بالالتزام الكامل بجميع التعليمات الطبية ومواعيد المتابعة، كما أقر بأن المجمع الطبي وطاقمه الطبي لا يقع عليهم أدنى مسؤولية قانونية أو طبية في حال عدم الالتزام بالتعليمات أو مغادرة المجمع على مسؤوليتي الشخصية.
+      </div>${LEGAL_DISCLAIMER_FOOTER}
+      <div style="display:flex;justify-content:space-between;margin-top:26px;font-weight:700;font-size:12.5px;">
+        <div>توقيع المريض / ولي الأمر: ........................<br>الرقم القومي للموقع: ..............................</div>
+        <div>اعتماد الطبيب / مدير الوحدة: ........................</div>
+      </div>`;
+    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${titles[kind]}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>`;
     const w = window.open('', '_blank', 'width=950,height=1000');
     if (w) { w.document.open(); w.document.write(html); w.document.close(); }
   };
+
+  window.printOfficialMedicalDoc = async function(ticketId, docKind) {
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
+    if (!tk) return;
+    const cfg = await window.getFoundationSettings();
+    const v = tk.vitals_json || {};
+    const rx = Array.isArray(tk.prescription_json) ? tk.prescription_json : [];
+    const curStaff = (window.currentUser && window.currentUser.name) ? window.currentUser.name : '';
+    const docName = tk.doctor_name || curStaff || 'الطبيب المعالج';
+    const labName = tk.lab_rad_file_url || curStaff || 'أخصائي المعمل والأشعة';
+
+    let bodyHtml = '';
+    if (docKind === 'ticket') {
+      const disc = Number(v.discount_pct || (tk.is_exempt_case ? 100 : 0));
+      bodyHtml = `<h3 style="text-align:center;text-decoration:underline;margin:8px 0;">🎫 تذكرة كشف / خدمة طبية وإيصال سداد</h3>
+        <table><tr><th>رقم التذكرة</th><td><strong>${window.escapeHtml(tk.ticket_code)}</strong></td><th>رقم الدور</th><td><strong>(${tk.queue_number})</strong></td></tr>
+        <tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
+        <tr><th>القسم / التخصص</th><td>${window.escapeHtml(tk.specialty_or_service || '')}</td><th>التاريخ</th><td>${window.escapeHtml(tk.visit_date || '')}</td></tr>
+        <tr><th>الرسوم الأساسية</th><td>${v.base_fee || tk.fee_amount} ج.م</td><th>نسبة الإعفاء / الخصم</th><td><strong>${disc}%</strong></td></tr>
+        <tr><th>الصافي المسدد</th><td colspan="3"><strong>${tk.fee_amount} جنيه مصري</strong> ${v.family_relation ? `(${window.escapeHtml(v.family_relation)})` : ''}</td></tr></table>${LEGAL_DISCLAIMER_FOOTER}`;
+    } else if (docKind === 'rx') {
+      const rxRows = rx.length ? rx.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${window.escapeHtml(r.drug)}</strong></td><td>${window.escapeHtml(r.qty)}</td><td>${window.escapeHtml(r.dose)}</td><td>${window.escapeHtml(r.dur)}</td></tr>`).join('') : '<tr><td colspan="5">لا يوجد</td></tr>';
+      bodyHtml = `<div style="background:#f0fdf4;border:1px solid #047857;border-radius:8px;padding:8px 12px;margin:8px 0;display:flex;justify-content:space-between;">
+        <div><strong style="font-size:15px;color:#064e3b;">🩺 د. ${window.escapeHtml(docName)}</strong><br><small>${window.escapeHtml(tk.specialty_or_service || 'عيادات المجمع الطبي')}</small></div>
+        <div style="text-align:left;font-size:12px;">تذكرة: <strong>${window.escapeHtml(tk.ticket_code)}</strong><br>التاريخ: ${window.escapeHtml(tk.visit_date || '')}</div></div>
+        <table><tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
+        <tr><th>العلامات الحيوية</th><td colspan="3">الضغط: ${v.bp || '-'} | السكر: ${v.sugar || '-'} | الحرارة: ${v.temp || '-'} | الوزن: ${v.weight || '-'} كجم</td></tr>
+        <tr><th>التشخيص الطبي</th><td colspan="3"><strong>${window.escapeHtml(tk.diagnosis || '-')}</strong></td></tr></table>
+        <h4>℞ العلاج الموصوف:</h4><table><thead><tr><th>م</th><th>الدواء</th><th>العدد</th><th>الجرعة</th><th>المدة</th></tr></thead><tbody>${rxRows}</tbody></table>
+        ${LEGAL_DISCLAIMER_FOOTER}<p style="margin-top:16px;text-align:left;"><strong>توقيع وختم الطبيب المعالج: ..............................</strong></p>`;
+    } else if (docKind === 'lab') {
+      bodyHtml = `<div style="background:#eff6ff;border:1px solid #0284c7;border-radius:8px;padding:8px 12px;margin:8px 0;display:flex;justify-content:space-between;">
+        <div><strong style="font-size:15px;color:#0369a1;">🔬 معمل التحاليل الطبية ومركز الأشعة</strong><br><small>المسؤول الفني: ${window.escapeHtml(labName)}</small></div>
+        <div style="text-align:left;font-size:12px;">تذكرة: <strong>${window.escapeHtml(tk.ticket_code)}</strong><br>التاريخ: ${window.escapeHtml(tk.visit_date || '')}</div></div>
+        <table><tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
+        <tr><th>الفحص المطلوب</th><td colspan="3">${window.escapeHtml(tk.referred_to_unit || tk.specialty_or_service || '')}</td></tr>
+        <tr><th>النتيجة والتقرير الطبي</th><td colspan="3"><strong>${window.escapeHtml(tk.lab_rad_results || 'قيد الفحص')}</strong></td></tr></table>
+        ${LEGAL_DISCLAIMER_FOOTER}<p style="margin-top:16px;text-align:left;"><strong>توقيع وختم أخصائي المعمل / الأشعة: ..............................</strong></p>`;
+    } else {
+      bodyHtml = `<h3 style="text-align:center;text-decoration:underline;margin:8px 0;">📄 بطاقة السجل الطبي الشامل للمريض</h3>
+        <table><tr><th>اسم المريض</th><td><strong>${window.escapeHtml(tk.patient_name)}</strong></td><th>كود التذكرة</th><td>${window.escapeHtml(tk.ticket_code)}</td></tr>
+        <tr><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td><th>ربط الأسرة</th><td>${window.escapeHtml(v.family_relation || 'غير مربوط بأسرة')}</td></tr>
+        <tr><th>العلامات الحيوية</th><td colspan="3">ضغط: ${v.bp || '-'} | سكر: ${v.sugar || '-'} | حرارة: ${v.temp || '-'} | وزن: ${v.weight || '-'} | حساسية: ${v.allergy || 'لا يوجد'}</td></tr>
+        <tr><th>التشخيص والطبيب</th><td colspan="3">${window.escapeHtml(tk.diagnosis || '-')} (د. ${window.escapeHtml(docName)})</td></tr>
+        <tr><th>التحاليل والأشعة</th><td colspan="3">${window.escapeHtml(tk.lab_rad_results || 'لا يوجد')}</td></tr>
+        <tr><th>الأدوية المنصرفة</th><td colspan="3">${rx.map(r => `${r.drug} (${r.qty} - ${r.dose})`).join(' | ') || 'لا يوجد'}</td></tr>
+        <tr><th>التسوية المالية</th><td colspan="3">الرسوم: ${v.base_fee || tk.fee_amount} ج.م | الخصم: ${v.discount_pct || 0}% | الصافي المسدد: <strong>${tk.fee_amount} ج.م</strong></td></tr></table>${LEGAL_DISCLAIMER_FOOTER}`;
+    };
+    const html = <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${tk.ticket_code}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>;
+const w = window.open('', '_blank', 'width=950,height=1000');
+if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+};
 
   window.printDailyShiftClosing = async function() {
     const today = new Date().toISOString().slice(0, 10);
