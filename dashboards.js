@@ -5046,4 +5046,61 @@ window.renderAdminPartnersAndVolunteersTab();
     else if (tab === 'partners-vol') window.renderAdminPartnersAndVolunteersTab();
     else if (tab === 'backup') window.renderAdminBackupRestoreTab();
   };
+    const origGetRoleAr = window.getRoleLabelAr;
+  window.getRoleLabelAr = function(role) {
+    const medRoles = {
+      med_reception: 'استقبال وخزينة المجمع الطبي',
+      med_nurse: 'تمريض وفرز طبي',
+      med_doctor: 'طبيب معالج',
+      med_lab: 'أخصائي معمل وأشعة',
+      med_pharmacist: 'صيدلي (الصيدلية الداخلية)',
+      med_accountant: 'محاسب طبي ومراجع خصومات ورواتب'
+    };
+    return medRoles[role] || (typeof origGetRoleAr === 'function' ? origGetRoleAr(role) : role);
+  };
+
+  const origRouteUser = window.routeLoggedInUser;
+  window.routeLoggedInUser = function(user) {
+    if (user && ['med_reception', 'med_nurse', 'med_doctor', 'med_lab', 'med_pharmacist', 'med_accountant'].includes(user.role)) {
+      const dash = document.getElementById('dashboard-area');
+      const loginBox = document.getElementById('login-box');
+      if (loginBox) loginBox.classList.add('hidden');
+      if (dash) {
+        dash.classList.remove('hidden');
+        dash.innerHTML = `
+          <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:4px solid #047857;">
+            <div>
+              <h3 style="margin:0; color:#064e3b;">🏥 بوابة الطاقم الطبي والمحاسبي — مرحباً أ/ ${window.escapeHtml(user.name)}</h3>
+              <small style="color:#475569;">الدور الوظيفي: <strong>${window.getRoleLabelAr(user.role)}</strong></small>
+            </div>
+            <button type="button" onclick="logoutUser()" class="nav-btn" style="background:#dc2626; color:#fff;">🚪 تسجيل الخروج</button>
+          </div>
+          <div id="admin-tab-medical"></div>
+          <div id="admin-tab-payroll" style="margin-top:12px;"></div>
+        `;
+        if (typeof window.renderAdminMedicalComplexTab === 'function') {
+          window.renderAdminMedicalComplexTab().then(() => {
+            if (user.role === 'med_pharmacist' && typeof window.switchMedicalSubView === 'function') window.switchMedicalSubView('inventory');
+          });
+        }
+        if (user.role === 'med_accountant' && typeof window.renderAdminPayrollTab === 'function') window.renderAdminPayrollTab();
+      }
+      return;
+    }
+    if (typeof origRouteUser === 'function') origRouteUser(user);
+  };
+
+  setInterval(() => {
+    const sel = document.getElementById('mem-role');
+    if (sel && !sel.querySelector('option[value="med_doctor"]')) {
+      sel.insertAdjacentHTML('beforeend', `
+        <option value="med_reception">موظف استقبال وخزينة (المجمع الطبي)</option>
+        <option value="med_nurse">تمريض وفرز طبي</option>
+        <option value="med_doctor">طبيب معالج (عيادات / عمليات / غسيل / حضّانة)</option>
+        <option value="med_lab">أخصائي معمل تحاليل وأشعة</option>
+        <option value="med_pharmacist">صيدلي (الصيدلية الداخلية)</option>
+        <option value="med_accountant">محاسب طبي ومراجع خصومات ورواتب</option>
+      `);
+    }
+  }, 500);
 })();
