@@ -685,7 +685,14 @@
         d.style.display = 'flex';
       }
     }
+            if (window.location.hash && window.location.hash !== '#home') {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      if (typeof window.showSection === 'function') window.showSection('home');
+    });
 
+       let LAST_RECORDED_HASH = window.location.hash || '';
     setInterval(() => {
       const titlesById = {
         'section-home': ['مؤسسة الحافظ للتنمية والخدمات | إهناسيا - بني سويف', ''],
@@ -708,12 +715,18 @@
       if (visibleSec) {
         const [newTitle, newHash] = titlesById[visibleSec];
         if (document.title !== newTitle) document.title = newTitle;
-        const targetUrl = newHash ? (window.location.pathname + newHash) : window.location.pathname;
-        if (window.location.hash !== newHash && window.history && window.history.replaceState) {
-          window.history.replaceState(null, '', targetUrl);
+        if (LAST_RECORDED_HASH !== newHash && window.history && window.history.pushState) {
+          LAST_RECORDED_HASH = newHash;
+          const targetUrl = newHash ? (window.location.pathname + newHash) : window.location.pathname;
+          window.history.pushState({ sec: visibleSec }, '', targetUrl);
         }
       }
     }, 300);
-  </script>
-</body>
-</html>
+
+    window.addEventListener('popstate', () => {
+      const h = (window.location.hash || '').replace('#', '').trim();
+      LAST_RECORDED_HASH = window.location.hash || '';
+      if (typeof window.showSection === 'function') {
+        window.showSection(h || 'home');
+      }
+    });
