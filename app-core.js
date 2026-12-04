@@ -1082,17 +1082,12 @@
         grvEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 150);
     }
-    if (clean === 'achievements' && typeof window.renderPublicAchievements === 'function') window.renderPublicAchievements();
+       if (clean === 'achievements' && typeof window.renderPublicAchievements === 'function') window.renderPublicAchievements();
     if (clean === 'announcements' && typeof window.renderPublicAnnouncements === 'function') window.renderPublicAnnouncements();
+    if (clean === 'medical' && typeof window.renderPublicMedicalComplex === 'function') window.renderPublicMedicalComplex();
     if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
       window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     }
-     if (clean === 'medical' && typeof window.renderPublicMedicalComplex === 'function') window.renderPublicMedicalComplex();
-    }
     window.toggleMobileMenu(false);
   };
-    if (window.location.hash && window.location.hash !== '#home') {
-    window.history.replaceState(null, '', window.location.pathname);
-  }
-  window.showSection('home');
 })();
