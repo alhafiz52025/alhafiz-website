@@ -1087,6 +1087,8 @@
     if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
       window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
     }
+     if (clean === 'medical' && typeof window.renderPublicMedicalComplex === 'function') window.renderPublicMedicalComplex();
+    }
     window.toggleMobileMenu(false);
   };
     if (window.location.hash && window.location.hash !== '#home') {
