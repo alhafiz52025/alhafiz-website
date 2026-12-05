@@ -301,20 +301,25 @@
   }
 
   // إعداد السيرفر الداخلي (متاح للأدمن فقط)
-  window.configureLocalServerIp = function() {
+   window.configureLocalServerIp = async function() {
     const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
     const role = String(u?.role || '').toLowerCase();
     if (!['admin', 'super_admin', 'مدير', 'أدمن'].includes(role)) {
       return alert('⛔ إعداد السيرفر الداخلي متاح للأدمن فقط.');
     }
-    const cur = (window.HYBRID_SERVER_CONFIG || {}).localServerUrl || 'http://192.168.1.100:8000';
-    const next = prompt('أدخل عنوان السيرفر الداخلي للمجمع الطبي (مثال: http://192.168.1.100:8000):', cur);
-    if (next !== null && next.trim()) {
-      localStorage.setItem('hf_local_server_url', next.trim());
-      if (window.HYBRID_SERVER_CONFIG) window.HYBRID_SERVER_CONFIG.localServerUrl = next.trim();
-      alert('✅ تم حفظ عنوان السيرفر الداخلي وسيتم فحصه فوراً.');
-      checkServersHealth();
+    const cur = (window.HYBRID_SERVER_CONFIG || {}).localServerUrl || '';
+    const next = prompt('أدخل عنوان السيرفر الداخلي للمجمع الطبي ليُطبق على جميع العاملين (اتركه فارغاً لإيقافه):', cur);
+    if (next === null) return;
+
+    const cleanUrl = next.trim();
+    localStorage.setItem('hf_local_server_url', cleanUrl);
+    if (window.HYBRID_SERVER_CONFIG) window.HYBRID_SERVER_CONFIG.localServerUrl = cleanUrl;
+
+    if (window.supabaseClient) {
+      await window.supabaseClient.from('site_settings').update({ local_server_url: cleanUrl }).eq('id', 1);
     }
+    alert(cleanUrl ? '✅ تم حفظ وتفعيل السيرفر الداخلي مركزيّاً لجميع أجهزة المجمع الطبي.' : '✅ تم إيقاف السيرفر الداخلي والاعتماد على السحابة.');
+    checkServersHealth();
   };
 
   window.__hfRenderTopBar = function() {
