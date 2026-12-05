@@ -9,6 +9,22 @@
   window.renderAdvancedMedicalReports = async function(customFrom, customTo) {
     const host = document.getElementById('medical-sub-view-host');
     if (!host) return;
+        // قفل الصلاحيات: متاح للأدمن أو مدير المجمع الطبي / المدير المالي فقط
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    const role = String(u?.role || '').toLowerCase();
+    const job = String(u?.job_title || '').toLowerCase();
+    const perms = Array.isArray(u?.permissions) ? u.permissions : [];
+    const isAllowed = ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role)
+      || job.includes('مدير المجمع') || job.includes('مدير مالي') || job.includes('أمين الصندوق')
+      || perms.includes('medical_reports');
+
+    if (!isAllowed) {
+      host.innerHTML = `<div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:18px; border-radius:12px; font-weight:800; text-align:center;">
+        ⛔ عذراً، الاطلاع على التقارير المالية والإحصائية وطباعتها مقتصر على الإدارة العليا ومدير المجمع الطبي فقط.
+      </div>`;
+      return;
+    }
+    
     const def = getDefaultDateRange();
     const fromDate = customFrom || def.from;
     const toDate = customTo || def.to;
