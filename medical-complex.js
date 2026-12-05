@@ -296,6 +296,7 @@
           ality')" class="nav-btn">🏛️ قاعة الاجتماعات والضيافة</button>
           <button type="button" onclick="switchMedicalSubView('protocols')" class="nav-btn">📜 البروتوكولات الرسمية</button>
           <button type="button" onclick="switchMedicalSubView('sterilization')" class="nav-btn">🧼 التعقيم والنفايات</button>
+          <button type="button" onclick="renderAdvancedMedicalReports()" class="nav-btn" style="background:#0f766e; color:#fff;">📊 التقارير الإحصائية والمالية</button>
         </div>
         <div id="medical-sub-view-host"></div>
       </div>`;
