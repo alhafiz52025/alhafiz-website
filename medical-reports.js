@@ -107,7 +107,7 @@
           <div><label style="font-size:12px; font-weight:700; display:block;">إلى تاريخ:</label><input type="date" id="rep-med-to" value="${r.toDate}" style="padding:6px; border:1px solid #cbd5e1; border-radius:6px;"></div>
           <button type="button" onclick="renderAdvancedMedicalReports(document.getElementById('rep-med-from').value, document.getElementById('rep-med-to').value)" class="action-btn" style="padding:7px 14px;">🔍 تحديث التقرير</button>
           <button type="button" onclick="exportMedicalReportCSV()" class="nav-btn" style="background:#15803d; color:#fff;">📥 تصدير Excel</button>
-          <button type="button" onclick="window.print()" class="nav-btn" style="background:#1e293b; color:#fff;">🖨️ طباعة التقرير</button>
+          <button type="button" onclick="printOfficialMedicalReport()" class="nav-btn" style="background:#1e293b; color:#fff;">🖨️ طباعة التقرير الرسمي</button>
         </div>
 
         <h3 style="margin:0 0 12px; color:#064e3b;">📊 التقرير الإحصائي والمالي للمجمع الطبي (${r.fromDate} إلى ${r.toDate})</h3>
