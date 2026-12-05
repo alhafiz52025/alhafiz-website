@@ -414,5 +414,42 @@
     window.__hfToastTimer = setTimeout(() => { toast.style.display = 'none'; }, 7000);
   };
   });
-})();
+    // التحديث اللحظي الفوري لأرقام الحملة والإنجازات (0ms Cache + Live Sync بدون Forced Reflow)
+  (function enableInstantLiveHomeNumbers() {
+    const LIVE_BC = new BroadcastChannel('alhafiz_live_stats');
 
+    // 1. دالة تحديث أرقام الصفحة الرئيسية بسلاسة دون إجهاد المتصفح
+    function refreshHomeStatsSmoothly() {
+      requestAnimationFrame(() => {
+        if (typeof window.loadSiteSettings === 'function') window.loadSiteSettings();
+        if (typeof window.loadActiveCampaigns === 'function') window.loadActiveCampaigns();
+        if (typeof window.loadPublicContent === 'function') window.loadPublicContent();
+      });
+    }
+
+    // 2. الاستماع الفوري لأي تبرع جديد أو تعديل من الأدمن لتحديث الأرقام لحظياً
+    LIVE_BC.onmessage = (ev) => {
+      if (ev.data === 'REFRESH_HOME_NUMBERS') refreshHomeStatsSmoothly();
+    };
+
+    // 3. إرسال إشارة تحديث لحظي تلقائياً عند اعتماد أي تبرع أو حفظ إعدادات
+    const origFetchRef = window.fetch.bind(window);
+    window.fetch = async function(input, init) {
+      const res = await origFetchRef(input, init);
+      const url = typeof input === 'string' ? input : (input?.url || '');
+      const method = (init?.method || 'GET').toUpperCase();
+      if (method !== 'GET' && (url.includes('/donations') || url.includes('/campaigns') || url.includes('/site_settings'))) {
+        LIVE_BC.postMessage('REFRESH_HOME_NUMBERS');
+        setTimeout(refreshHomeStatsSmoothly, 600);
+      }
+      return res;
+    };
+
+    // 4. مزامنة دورية هادئة كل 12 ثانية طالما الصفحة الرئيسية مفتوحة أمام الزائر
+    setInterval(() => {
+      const homeSec = document.getElementById('home-section') || document.querySelector('main');
+      if (document.visibilityState === 'visible' && homeSec && homeSec.offsetParent !== null) {
+        refreshHomeStatsSmoothly();
+      }
+    }, 12000);
+  })();
