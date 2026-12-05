@@ -144,4 +144,51 @@
     a.download = `تقرير_المجمع_الطبي_${r.fromDate}_الى_${r.toDate}.csv`;
     a.click();
   };
+    // 1. دالة الطباعة الرسمية بترويسة المؤسسة وتوقيعات الاعتماد (للأدمن والمخولين فقط)
+  window.printOfficialMedicalReport = function() {
+    const r = window.__hfLastMedReport;
+    if (!r) return;
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    const headerHtml = `
+      <div id="hf-med-print-header" style="border-bottom:2px solid #064e3b; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong style="font-size:18px; color:#064e3b;">مؤسسة الحافظ للتنمية والخدمات — المجمع الطبي</strong>
+          <div style="font-size:12px; color:#334155;">مشهرة برقم 2202 لسنة 2025 بوزارة التضامن الاجتماعي — منشأة عبد الصمد، مركز إهناسيا، بني سويف</div>
+        </div>
+        <div style="text-align:left; font-size:11px; color:#475569;">
+          <div>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}</div>
+          <div>طُبع بواسطة: ${u?.name || 'الإدارة'}</div>
+        </div>
+      </div>`;
+    const footerHtml = `
+      <div id="hf-med-print-footer" style="margin-top:28px; display:grid; grid-template-columns:repeat(3, 1fr); text-align:center; font-size:13px; font-weight:700;">
+        <div>مدير المجمع الطبي<br><br>......................</div>
+        <div>أمين الصندوق / المدير المالي<br><br>......................</div>
+        <div>يعتمد / رئيس مجلس الأمناء<br><br>......................</div>
+      </div>`;
+
+    const box = document.querySelector('#medical-sub-view-host > div');
+    if (!box) return window.print();
+    box.insertAdjacentHTML('afterbegin', headerHtml);
+    box.insertAdjacentHTML('beforeend', footerHtml);
+    window.print();
+    setTimeout(() => {
+      document.getElementById('hf-med-print-header')?.remove();
+      document.getElementById('hf-med-print-footer')?.remove();
+    }, 500);
+  };
+
+  // 2. حقن خانة صلاحية (تقارير المجمع الطبي) تلقائياً في شاشة صلاحيات الأعضاء لدى الأدمن
+  const permObserver = new MutationObserver(() => {
+    const permGrid = document.querySelector('#admin-user-modal input[type="checkbox"][value="medical_complex"]')?.closest('div');
+    if (permGrid && !document.getElementById('chk-perm-med-reports')) {
+      const label = document.createElement('label');
+      label.id = 'chk-perm-med-reports';
+      label.style.cssText = 'display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#065f46; cursor:pointer;';
+      label.innerHTML = `<input type="checkbox" class="adm-perm-chk" value="medical_reports"> 📊 تقارير المجمع الطبي والمالية`;
+      permGrid.appendChild(label);
+    }
+  });
+  permObserver.observe(document.body, { childList: true, subtree: true });
+
 })();
