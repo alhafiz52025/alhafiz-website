@@ -322,8 +322,27 @@
     checkServersHealth();
   };
 
-  window.__hfRenderTopBar = function() {
+    window.__hfRenderTopBar = function() {
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
     let bar = document.getElementById('hf-hybrid-status-bar');
+
+    // إخفاء الشريط تماماً عن الزوار والعملاء (يظهر فقط بعد دخول الأدمن أو الطاقم الطبي)
+    if (!u || !u.id) {
+      if (bar) bar.remove();
+      return;
+    }
+
+    // سحب إعداد السيرفر الداخلي المركزي الذي حدده الأدمن تلقائياً
+    if (window.supabaseClient && !window.__hfSyncedCentralServer) {
+      window.__hfSyncedCentralServer = true;
+      window.supabaseClient.from('site_settings').select('local_server_url').eq('id', 1).single().then(({ data }) => {
+        if (data && typeof data.local_server_url === 'string') {
+          localStorage.setItem('hf_local_server_url', data.local_server_url);
+          if (window.HYBRID_SERVER_CONFIG) window.HYBRID_SERVER_CONFIG.localServerUrl = data.local_server_url;
+        }
+      });
+    }
+
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'hf-hybrid-status-bar';
@@ -332,9 +351,7 @@
       document.body.prepend(bar);
     }
 
-    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
-    const isAdmin = u && ['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase());
-    const isStaff = Boolean(u);
+    const isAdmin = ['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase());
 
     const styles = {
       cloud: { bg: '#ecfdf5', color: '#065f46', label: '🟢 متصل بالسحابة (مزامنة لحظية نشطة)' },
@@ -349,8 +366,8 @@
     bar.innerHTML = `
       <span>${st.label}</span>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        ${isStaff ? `<button type="button" onclick="enableHybridAudio()" style="background:${audioReady ? '#16a34a' : '#0284c7'}; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:11px; cursor:pointer; font-weight:700;">${audioReady ? '🔊 الصوت مفعّل' : '🔈 تفعيل التنبيه الصوتي'}</button>` : ''}
-        ${isStaff ? `<a href="waiting-screen.html" target="_blank" style="background:#064e3b; color:#fff; text-decoration:none; border-radius:6px; padding:3px 9px; font-size:11px; font-weight:700;">📺 شاشة صالة الانتظار</a>` : ''}
+        <button type="button" onclick="enableHybridAudio()" style="background:${audioReady ? '#16a34a' : '#0284c7'}; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:11px; cursor:pointer; font-weight:700;">${audioReady ? '🔊 الصوت مفعّل' : '🔈 تفعيل التنبيه الصوتي'}</button>
+        <a href="waiting-screen.html" target="_blank" style="background:#064e3b; color:#fff; text-decoration:none; border-radius:6px; padding:3px 9px; font-size:11px; font-weight:700;">📺 شاشة صالة الانتظار</a>
         ${isAdmin ? `<button type="button" onclick="configureLocalServerIp()" style="background:#475569; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">⚙️ السيرفر الداخلي</button>` : ''}
       </div>
     `;
@@ -457,6 +474,25 @@
         refreshHomeStatsSmoothly();
       }
     }, 12000);
+  })();
+    // ربط ظهور وإخفاء الشريط العلوي لحظياً مع دخول وخروج الموظفين والأدمن
+  (function bindTopBarToAuthEvents() {
+    const origRoute = window.routeLoggedInUser;
+    if (typeof origRoute === 'function') {
+      window.routeLoggedInUser = function(user) {
+        origRoute(user);
+        if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+      };
+    }
+
+    const origLogout = window.logoutUser;
+    if (typeof origLogout === 'function') {
+      window.logoutUser = function() {
+        origLogout();
+        const bar = document.getElementById('hf-hybrid-status-bar');
+        if (bar) bar.remove();
+      };
+    }
   })();
    })();
 
