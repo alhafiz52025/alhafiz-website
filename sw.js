@@ -1,8 +1,9 @@
 // sw.js - Service Worker لتشغيل الموقع والمجمع الطبي بدون إنترنت
-const CACHE_NAME = 'alhafiz-offline-v4';
+const CACHE_NAME = 'alhafiz-offline-v8';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './manifest.json',
   './waiting-screen.html',
   './style.css',
   './config.js',
@@ -13,8 +14,10 @@ const CORE_ASSETS = [
   './wizard.js',
   './app-core.js',
   './medical-complex.js',
+  './medical-reports.js',
   './dashboards.js',
   './offline-realtime-engine.js',
+  './security-hardening.js',
   './logo.jpg'
 ];
 
