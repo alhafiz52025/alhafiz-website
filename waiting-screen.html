@@ -91,7 +91,7 @@
       playChimeAndSpeak(call);
     }
 
-    function startWaitingScreen() {
+        function startWaitingScreen() {
       document.getElementById('sound-overlay').style.display = 'none';
       const bc = new BroadcastChannel('alhafiz_waiting_screen');
       bc.onmessage = (ev) => { if (ev.data?.type === 'CALL_PATIENT') renderCallOnScreen(ev.data.payload); };
@@ -101,10 +101,20 @@
         const today = new Date().toISOString().slice(0, 10);
         for (const base of [cfg.cloudUrl, cfg.localServerUrl].filter(Boolean)) {
           try {
-            const res = await fetch(`${base}/rest/v1/medical_tickets?visit_date=eq.${today}&status=eq.in_clinic&order=created_at.desc&limit=5`, { headers: { apikey: cfg.cloudKey } });
+            const res = await fetch(`${base}/rest/v1/medical_tickets?visit_date=eq.${today}&order=created_at.desc&limit=15`, { headers: { apikey: cfg.cloudKey } });
             if (res.ok) {
-              const latest = (await res.json()).find(r => r.vitals_json?.last_called_at);
-              if (latest) renderCallOnScreen({ ticket_code: latest.ticket_code, queue_number: latest.queue_number, patient_name: latest.patient_name, clinic_name: latest.specialty_or_service || 'العيادة', called_at: latest.vitals_json.last_called_at });
+              const rows = (await res.json()).filter(r => r.vitals_json?.last_called_at);
+              rows.sort((a, b) => String(b.vitals_json.last_called_at).localeCompare(String(a.vitals_json.last_called_at)));
+              const latest = rows[0];
+              if (latest) {
+                renderCallOnScreen({
+                  ticket_code: latest.ticket_code,
+                  queue_number: latest.queue_number,
+                  patient_name: latest.patient_name,
+                  clinic_name: latest.vitals_json.last_called_dept || latest.specialty_or_service || 'العيادة',
+                  called_at: latest.vitals_json.last_called_at
+                });
+              }
               break;
             }
           } catch (_) {}
