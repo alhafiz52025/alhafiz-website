@@ -25,25 +25,25 @@
   };
 
   // فتح واتساب ويب على الكمبيوتر أو التطبيق على الموبايل بالرابط الصحيح
-  window.triggerInstantWhatsApp = function(rawPhone, messageText) {
+    window.triggerInstantWhatsApp = function(rawPhone, messageText) {
     const clean = String(rawPhone || '').replace(/\D/g, '');
-    if (!clean) return;
+    if (!clean) return alert('⚠️ لا يوجد رقم هاتف مسجل لهذا الحساب.');
     const intl = clean.startsWith('20') ? clean : ('20' + clean.replace(/^0/, ''));
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const domain = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
-    const fullUrl = 'https://' + domain + '/send?phone=' + intl + '&text=' + encodeURIComponent(messageText || '');
-    window.open(fullUrl, '_blank', 'noopener,noreferrer');
+    const base = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
+    window.open(base + '?phone=' + intl + '&text=' + encodeURIComponent(messageText || ''), '_blank');
   };
 
   window.send2FACodeToWhatsApp = async function() {
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
-    if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
+    if (!email) return alert('⚠️ أدخل البريد الإلكتروني واضغط تسجيل الدخول أولاً.');
     const { data, error } = await window.supabaseClient.rpc('get_staff_otp_wa_link', { p_email: email });
     if (error || !data?.ok) {
-      return alert('❌ ' + (data?.msg || error?.message || 'أعد الضغط على تسجيل الدخول لتوليد رمز جديد.'));
+      return alert('❌ خطأ: ' + (data?.msg || error?.message || 'تأكد من تشغيل دالة get_staff_otp_wa_link في Supabase'));
     }
     window.triggerInstantWhatsApp(data.phone, data.msg);
   };
+
   window.send2FACodeToEmail = async function() {
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
     const driveUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
