@@ -360,7 +360,7 @@
     setupOfflineStaffLogin();
     window.__hfRenderTopBar();
     await checkServersHealth();
-    setInterval(checkServersHealth, 6000);
+    setInterval(checkServersHealth, 20000);
     startLiveClinicSync();
       // دالة النداء وتنبيه الأقسام (تمريض، طبيب، معمل، أشعة، علاج طبيعي، صيدلية)
   window.callPatientToDepartment = async function(ticketId, targetDept) {
