@@ -113,4 +113,27 @@
       alert('✅ تم تحديث وتشفير كلمة المرور بنجاح.');
       if (typeof window.renderMemberPortal === 'function') window.renderMemberPortal(window.currentUser);
     };
+      // 6. إرسال البريد الإلكتروني تلقائياً في الخلفية عبر Google Apps Script بدون فتح نافذة بريد
+    window.sendSystemEmail = async function({ to, subject, text }) {
+      const driveUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
+      if (!driveUrl || !to || !text) return false;
+      try {
+        const formBody = new URLSearchParams();
+        formBody.append('payload', JSON.stringify({
+          action: 'send_email',
+          to: String(to).trim(),
+          subject: subject || 'إشعار من مؤسسة الحافظ للتنمية والخدمات',
+          text: String(text)
+        }));
+        const res = await fetch(driveUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: formBody.toString()
+        });
+        const json = await res.json();
+        return json && json.status === 'success';
+      } catch (_) {
+        return false;
+      }
+    };
 })();
