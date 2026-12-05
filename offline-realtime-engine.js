@@ -494,5 +494,28 @@
       };
     }
   })();
+    // زر تثبيت تطبيق مؤسسة الحافظ على الموبايل والكمبيوتر (PWA Install Prompt)
+  (function setupAppInstallPrompt() {
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (document.getElementById('hf-install-app-btn')) return;
+
+      const btn = document.createElement('button');
+      btn.id = 'hf-install-app-btn';
+      btn.className = 'no-print';
+      btn.textContent = '📲 تثبيت تطبيق مؤسسة الحافظ';
+      btn.style.cssText = 'position:fixed; bottom:16px; right:16px; z-index:9997; background:#064e3b; color:#fff; border:2px solid #facc15; padding:10px 16px; border-radius:30px; font-size:13px; font-weight:800; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,0.3);';
+      btn.onclick = async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') btn.remove();
+        deferredPrompt = null;
+      };
+      document.body.appendChild(btn);
+    });
+  })();
    })();
 
