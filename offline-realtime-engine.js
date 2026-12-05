@@ -96,7 +96,7 @@
       }
     } catch (_) {}
 
-    if (cfg.localServerUrl) {
+        if (cfg.localServerUrl && window.location.protocol === 'http:') {
       try {
         const ctrlL = new AbortController();
         const tL = setTimeout(() => ctrlL.abort(), 1800);
