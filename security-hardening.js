@@ -79,4 +79,38 @@
       };
     }
   });
+      // 5. تأمين تغيير كلمة مرور الأدمن والعضو عبر التشفير في الخادم (bcrypt)
+    window.adminChangeOwnPassword = async function() {
+      const newPass = (document.getElementById('adm-new-pass')?.value || '').trim();
+      const confPass = (document.getElementById('adm-conf-pass')?.value || '').trim();
+      if (newPass.length < 6) return alert('⚠️ كلمة السر الجديدة يجب أن تكون 6 أحرف أو أكثر.');
+      if (newPass !== confPass) return alert('⚠️ تأكيد كلمة السر غير متطابق.');
+      const u = window.currentUser || {};
+      if (!u.id) return alert('⚠️ يرجى إعادة تسجيل الدخول.');
+
+      const { data, error } = await window.supabaseClient.rpc('set_encrypted_staff_password', {
+        p_user_id: u.id, p_new_pass: newPass
+      });
+      if (error || !data?.ok) return alert('❌ تعذر تحديث كلمة السر: ' + (data?.msg || error?.message));
+      document.getElementById('adm-cur-pass').value = '';
+      document.getElementById('adm-new-pass').value = '';
+      document.getElementById('adm-conf-pass').value = '';
+      alert('✅ تم تغيير وتشفير الرقم السري بنجاح.');
+    };
+
+    window.changeMemberOwnPassword = async function() {
+      const newPass = (document.getElementById('mem-new-pass')?.value || '').trim();
+      if (newPass.length < 6) return alert('⚠️ أدخل كلمة سر جديدة لا تقل عن 6 أحرف.');
+      const u = window.currentUser || {};
+      if (!u.id) return alert('⚠️ يرجى إعادة تسجيل الدخول.');
+
+      const { data, error } = await window.supabaseClient.rpc('set_encrypted_staff_password', {
+        p_user_id: u.id, p_new_pass: newPass
+      });
+      if (error || !data?.ok) return alert('❌ تعذر تحديث كلمة المرور: ' + (data?.msg || error?.message));
+      window.currentUser.must_change_password = false;
+      sessionStorage.setItem('hf_current_user', JSON.stringify(window.currentUser));
+      alert('✅ تم تحديث وتشفير كلمة المرور بنجاح.');
+      if (typeof window.renderMemberPortal === 'function') window.renderMemberPortal(window.currentUser);
+    };
 })();
