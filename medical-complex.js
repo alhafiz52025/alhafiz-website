@@ -292,8 +292,7 @@
           <button type="button" onclick="switchMedicalSubView('surgery')" class="nav-btn">🏥 جناح العمليات</button>
           <button type="button" onclick="switchMedicalSubView('wards')" class="nav-btn">🩸 الغسيل والحضّانات</button>
           <button type="button" onclick="switchMedicalSubView('inventory')" class="nav-btn">💊 الصيدلية والمخازن</button>
-          <button type="button" onclick="switchMedicalSubView('hospit
-          ality')" class="nav-btn">🏛️ قاعة الاجتماعات والضيافة</button>
+          <button type="button" onclick="switchMedicalSubView('hospitality')" class="nav-btn">🏛️ قاعة الاجتماعات والضيافة</button>
           <button type="button" onclick="switchMedicalSubView('protocols')" class="nav-btn">📜 البروتوكولات الرسمية</button>
           <button type="button" onclick="switchMedicalSubView('sterilization')" class="nav-btn">🧼 التعقيم والنفايات</button>
           <button type="button" onclick="renderAdvancedMedicalReports()" class="nav-btn" style="background:#0f766e; color:#fff;">📊 التقارير الإحصائية والمالية</button>
