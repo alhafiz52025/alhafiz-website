@@ -374,7 +374,7 @@
   <button type="button" onclick="openMedicalStageModal('${t.id}', 'clinic')" class="nav-btn btn-gold" style="font-size:11px;padding:3px 6px;">2️⃣ طبيب</button>
   <button type="button" onclick="openMedicalStageModal('${t.id}', 'lab')" class="nav-btn" style="background:#0284c7;color:#fff;font-size:11px;padding:3px 6px;">3️⃣ معمل</button>
   <button type="button" onclick="openMedicalStageModal('${t.id}', 'pharmacy')" class="nav-btn" style="background:#047857;color:#fff;font-size:11px;padding:3px 6px;">4️⃣ صيدلية</button>
-  <select data-ticket-id="${t.id}" onchange="if(this.value){ callPatientToDepartment(this.dataset.ticketId, this.value); this.value=''; }" class="nav-btn" style="background:#7c3aed;color:#fff;font-size:11px;padding:3px 5px;margin:0;width:auto;">
+<select data-tid="${t.id}" onchange="if(this.value){callPatientToDepartment(this.dataset.tid,this.value);this.value='';}" class="nav-btn" style="background:#7c3aed;color:#fff;font-size:11px;padding:3px 5px;margin:0;width:auto;">
   <option value="">📢 نداء وتنبيه قسم...</option>
   <option value="التمريض والفرز">🩺 استدعاء للتمريض</option>
   <option value="عيادة الطبيب">👨‍⚕️ استدعاء لعيادة الطبيب</option>
