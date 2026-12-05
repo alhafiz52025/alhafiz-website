@@ -47,7 +47,7 @@
     }
     window.triggerInstantWhatsApp(data.phone, data.msg);
   };
-    window.send2FACodeToEmail = async function() {
+      window.send2FACodeToEmail = async function() {
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
     const driveUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
     if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
@@ -56,8 +56,9 @@
       return alert('❌ ' + (data?.msg || error?.message || 'اضغط تسجيل الدخول أولاً لتوليد الرمز.'));
     }
     try {
-      const res = await fetch(driveUrl, {
+      await fetch(driveUrl, {
         method: 'POST',
+        mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'send_email',
@@ -66,16 +67,12 @@
           text: data.msg
         })
       });
-      const json = await res.json();
-      if (json && json.status === 'success') {
-        alert('✅ تم إرسال رمز التحقق لبريدك بنجاح! راجع مجلد (المرسلة Sent) أو (كل البريد All Mail).');
-      } else {
-        alert('❌ رد السيرفر: ' + JSON.stringify(json));
-      }
+      alert('✅ تم إرسال أمر البريد بنجاح! افتح مجلد (المرسلة Sent) أو (كل البريد All Mail) في Gmail خلال 5 ثوانٍ.');
     } catch (err) {
       alert('❌ خطأ في الاتصال: ' + err.message);
     }
   };
+
 
   window.addEventListener('DOMContentLoaded', () => {
     window.complete2FALogin = async function() {
