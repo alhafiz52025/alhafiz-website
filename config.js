@@ -92,3 +92,12 @@ window.SMALL_PROJECT_TYPES = [
   // خيار الإضافة الحرة في نهاية القائمة
   'إضافة مشروع غير موجود في القائمة'
 ];
+// === إعدادات السيرفر الداخلي ووضع الطوارئ (Offline-First) ===
+window.HYBRID_SERVER_CONFIG = {
+  cloudUrl: window.SB_URL || 'https://supabase.co',
+  cloudKey: window.SB_KEY || 'sb_publishable_6xYRIb6tT-Na8wvnDoGMsQ_EeMfQzdz',
+  localServerUrl: localStorage.getItem('hf_local_server_url') || 'http://192.168.1.100:8000',
+  enableStandaloneOffline: true,
+  enableAudioAlerts: true
+};
+
