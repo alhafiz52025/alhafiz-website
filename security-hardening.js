@@ -47,7 +47,7 @@
     }
     window.triggerInstantWhatsApp(data.phone, data.msg);
   };
-  window.send2FACodeToEmail = async function() {
+    window.send2FACodeToEmail = async function() {
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
     const driveUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
     if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
@@ -55,27 +55,25 @@
     if (error || !data?.ok) {
       return alert('❌ ' + (data?.msg || error?.message || 'اضغط تسجيل الدخول أولاً لتوليد الرمز.'));
     }
-    const formBody = new URLSearchParams();
-    formBody.append('payload', JSON.stringify({
-      action: 'send_email',
-      to: email,
-      subject: 'رمز تأكيد الدخول (OTP) - مؤسسة الحافظ للتنمية والخدمات',
-      text: data.msg
-    }));
     try {
       const res = await fetch(driveUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: formBody.toString()
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'send_email',
+          to: email,
+          subject: 'رمز تأكيد الدخول (OTP) - مؤسسة الحافظ للتنمية والخدمات',
+          text: data.msg
+        })
       });
       const json = await res.json();
       if (json && json.status === 'success') {
-        alert('✅ تم إرسال رمز التحقق بنجاح! افتح مجلد (المرسلة Sent) أو (كل البريد All Mail) في Gmail.');
+        alert('✅ تم إرسال رمز التحقق لبريدك بنجاح! راجع مجلد (المرسلة Sent) أو (كل البريد All Mail).');
       } else {
-        alert('❌ رد سيرفر البريد: ' + (json?.message || JSON.stringify(json)));
+        alert('❌ رد السيرفر: ' + JSON.stringify(json));
       }
     } catch (err) {
-      alert('❌ خطأ في الاتصال بسيرفر البريد: ' + err.message);
+      alert('❌ خطأ في الاتصال: ' + err.message);
     }
   };
 
