@@ -25,15 +25,14 @@
   };
 
   // فتح واتساب ويب على الكمبيوتر أو التطبيق على الموبايل بالرابط الصحيح
-      window.triggerInstantWhatsApp = function(rawPhone, messageText) {
+       window.triggerInstantWhatsApp = function(rawPhone, messageText) {
     const clean = String(rawPhone || '').replace(/\D/g, '');
     if (!clean) return;
     const intl = clean.startsWith('20') ? clean : ('20' + clean.replace(/^0/, ''));
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const u = new URL(isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com');
-    u.searchParams.set('phone', intl);
-    u.searchParams.set('text', messageText || '');
-    window.open(u.toString(), '_blank', 'noopener,noreferrer');
+    const domain = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
+    const baseUrl = ['https:', '', domain, 'send'].join('/');
+    window.open(baseUrl + '?phone=' + intl + '&text=' + encodeURIComponent(messageText || ''), '_blank');
   };
 
   window.send2FACodeToWhatsApp = async function() {
