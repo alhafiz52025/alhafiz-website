@@ -147,7 +147,7 @@
       alert('✅ تم إرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني بنجاح! راجع صندوق الوارد الآن.');
     };
 
-          window.triggerInstantWhatsApp = function(rawPhone, messageText) {
+           window.triggerInstantWhatsApp = function(rawPhone, messageText) {
     const clean = String(rawPhone || '').replace(/\D/g, '');
     if (!clean) return;
     const intl = clean.startsWith('20') ? clean : ('20' + clean.replace(/^0/, ''));
