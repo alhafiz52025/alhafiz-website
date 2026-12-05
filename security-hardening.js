@@ -137,23 +137,46 @@
       }
     };
       // 7. إرسال كود OTP إلى البريد الإلكتروني مباشرة من السيرفر دون كشفه في المتصفح
-    window.send2FACodeToEmail = async function() {
-      const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
-      if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
-      const { data, error } = await window.supabaseClient.rpc('dispatch_staff_otp_email', { p_email: email });
-      if (error || !data?.ok) {
-        return alert('❌ ' + (data?.msg || error?.message || 'تعذر إرسال الرمز، أعد الضغط على تسجيل الدخول.'));
-      }
-      alert('✅ تم إرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني بنجاح! راجع صندوق الوارد الآن.');
-    };
+    w  window.send2FACodeToEmail = async function() {
+    const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
+    const driveUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
+    if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
+    if (!driveUrl) return alert('⚠️ رابط خدمة البريد غير مضبوط في config.js.');
 
-           window.triggerInstantWhatsApp = function(rawPhone, messageText) {
+    const { data, error } = await window.supabaseClient.rpc('get_staff_otp_wa_link', { p_email: email });
+    if (error || !data?.ok) {
+      return alert('❌ ' + (data?.msg || error?.message || 'أعد الضغط على تسجيل الدخول لتوليد رمز جديد.'));
+    }
+
+    const formBody = new URLSearchParams();
+    formBody.append('payload', JSON.stringify({
+      action: 'send_email',
+      to: email,
+      subject: 'رمز تأكيد الدخول (OTP) - مؤسسة الحافظ للتنمية والخدمات',
+      text: data.msg
+    }));
+
+    const res = await fetch(driveUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: formBody.toString()
+    });
+    const json = await res.json();
+    if (json && json.status === 'success') {
+      alert('✅ تم إرسال رمز التحقق بنجاح إلى بريدك الإلكتروني! (راجع الوارد أو الرسائل غير المرغوب فيها Spam).');
+    } else {
+      alert('❌ تعذر إرسال البريد: ' + (json?.message || 'تأكد من نشر التحديث الأخير في Google Apps Script'));
+    }
+  };
+
+      window.triggerInstantWhatsApp = function(rawPhone, messageText) {
     const clean = String(rawPhone || '').replace(/\D/g, '');
     if (!clean) return;
     const intl = clean.startsWith('20') ? clean : ('20' + clean.replace(/^0/, ''));
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const base = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
-    window.open(`${base}?phone=${intl}&text=${encodeURIComponent(messageText || '')}`, '_blank', 'noopener,noreferrer');
+    const host = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
+    const fullUrl = 'https://' + host + '/send?phone=' + intl + '&text=' + encodeURIComponent(messageText || '');
+    window.open(fullUrl, '_blank', 'noopener,noreferrer');
   };
 
   window.send2FACodeToWhatsApp = async function() {
@@ -165,4 +188,5 @@
     }
     window.triggerInstantWhatsApp(data.phone, data.msg);
   };
+
 })();
