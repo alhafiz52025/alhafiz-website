@@ -1,4 +1,4 @@
-// security-hardening.js - طبقة الحماية الشاملة وتشفير الجلسات وواتساب ويب
+// security-hardening.js - النسخة النظيفة النهائية
 (function() {
   const TOKEN_KEY = 'hf_secure_session_token';
   const VAULT_KEY = 'hf_secure_vault_sha256';
@@ -24,15 +24,18 @@
     return origFetch(input, init);
   };
 
-  // فتح واتساب ويب على الكمبيوتر أو التطبيق على الموبايل بالرابط الصحيح
-       window.triggerInstantWhatsApp = function(rawPhone, messageText) {
+  // فتح واتساب ويب للكمبيوتر أو التطبيق للموبايل بدون تكرار https
+  window.triggerInstantWhatsApp = function(rawPhone, messageText) {
     const clean = String(rawPhone || '').replace(/\D/g, '');
     if (!clean) return;
     const intl = clean.startsWith('20') ? clean : ('20' + clean.replace(/^0/, ''));
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const domain = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
-    const baseUrl = ['https:', '', domain, 'send'].join('/');
-    window.open(baseUrl + '?phone=' + intl + '&text=' + encodeURIComponent(messageText || ''), '_blank');
+    const u = new URL('https://whatsapp.com');
+    u.hostname = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
+    u.pathname = '/send';
+    u.searchParams.set('phone', intl);
+    u.searchParams.set('text', messageText || '');
+    window.open(u.toString(), '_blank', 'noopener,noreferrer');
   };
 
   window.send2FACodeToWhatsApp = async function() {
@@ -40,22 +43,18 @@
     if (!email) return alert('⚠️ أدخل البريد الإلكتروني واضغط تسجيل الدخول أولاً.');
     const { data, error } = await window.supabaseClient.rpc('get_staff_otp_wa_link', { p_email: email });
     if (error || !data?.ok) {
-      return alert('❌ خطأ: ' + (data?.msg || error?.message || 'تأكد من تشغيل دالة get_staff_otp_wa_link في Supabase'));
+      return alert('❌ ' + (data?.msg || error?.message || 'اضغط تسجيل الدخول أولاً لتوليد الرمز.'));
     }
     window.triggerInstantWhatsApp(data.phone, data.msg);
   };
-
   window.send2FACodeToEmail = async function() {
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
     const driveUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
     if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
-    if (!driveUrl) return alert('⚠️ رابط خدمة البريد غير مضبوط.');
-
     const { data, error } = await window.supabaseClient.rpc('get_staff_otp_wa_link', { p_email: email });
     if (error || !data?.ok) {
-      return alert('❌ ' + (data?.msg || error?.message || 'أعد الضغط على تسجيل الدخول لتوليد رمز جديد.'));
+      return alert('❌ ' + (data?.msg || error?.message || 'اضغط تسجيل الدخول أولاً لتوليد الرمز.'));
     }
-
     const formBody = new URLSearchParams();
     formBody.append('payload', JSON.stringify({
       action: 'send_email',
@@ -63,17 +62,20 @@
       subject: 'رمز تأكيد الدخول (OTP) - مؤسسة الحافظ للتنمية والخدمات',
       text: data.msg
     }));
-
-    const res = await fetch(driveUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: formBody.toString()
-    });
-    const json = await res.json();
-    if (json && json.status === 'success') {
-      alert('✅ تم إرسال رمز التحقق لبريدك بنجاح! (راجع مجلد المرسلة Sent أو كل البريد All Mail).');
-    } else {
-      alert('❌ تعذر إرسال البريد: ' + (json?.message || 'تأكد من نشر التحديث في Google Apps Script'));
+    try {
+      const res = await fetch(driveUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: formBody.toString()
+      });
+      const json = await res.json();
+      if (json && json.status === 'success') {
+        alert('✅ تم إرسال رمز التحقق بنجاح! افتح مجلد (المرسلة Sent) أو (كل البريد All Mail) في Gmail.');
+      } else {
+        alert('❌ رد سيرفر البريد: ' + (json?.message || JSON.stringify(json)));
+      }
+    } catch (err) {
+      alert('❌ خطأ في الاتصال بسيرفر البريد: ' + err.message);
     }
   };
 
