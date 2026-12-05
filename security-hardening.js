@@ -136,4 +136,19 @@
         return false;
       }
     };
+      // 7. إرسال كود OTP إلى البريد الإلكتروني مباشرة من السيرفر دون كشفه في المتصفح
+    window.send2FACodeToEmail = async function() {
+      const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
+      if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
+      const { data, error } = await window.supabaseClient.rpc('dispatch_staff_otp_email', { p_email: email });
+      if (error || !data?.ok) {
+        return alert('❌ ' + (data?.msg || error?.message || 'تعذر إرسال الرمز، أعد الضغط على تسجيل الدخول.'));
+      }
+      alert('✅ تم إرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني بنجاح! راجع صندوق الوارد الآن.');
+    };
+
+    window.send2FACodeToWhatsApp = function() {
+      alert('ℹ️ لزيادة الأمان ومنع كشف الرمز في المتصفح، يرجى استلام رمز التحقق عبر زر (✉️ إرسال للبريد) ليصلك فوراً من الخادم.');
+    };
+
 })();
