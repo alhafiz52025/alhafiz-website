@@ -1,0 +1,367 @@
+// offline-realtime-engine.js - الجزء الأول (التخزين المحلي والمزامنة وفحص السيرفرات)
+(function() {
+  const DB_NAME = 'AlHafizHybridDB';
+  const DB_VERSION = 1;
+  const OFFLINE_AUTH_KEY = 'hf_offline_staff_vault_v1';
+  let idb = null;
+  let currentMode = 'checking'; // 'cloud' | 'local_server' | 'offline_standalone'
+  let seenClinicTicketIds = new Set();
+  let audioReady = false;
+
+  function initIndexedDB() {
+    return new Promise((resolve) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('sync_queue')) {
+          db.createObjectStore('sync_queue', { keyPath: 'qid', autoIncrement: true });
+        }
+        if (!db.objectStoreNames.contains('local_tables')) {
+          db.createObjectStore('local_tables', { keyPath: 'table_name' });
+        }
+      };
+      req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  async function saveLocalTableCache(tableName, rows) {
+    if (!idb || !Array.isArray(rows)) return;
+    try {
+      const tx = idb.transaction('local_tables', 'readwrite');
+      tx.objectStore('local_tables').put({ table_name: tableName, rows, updated_at: Date.now() });
+    } catch (_) {}
+  }
+
+  async function readLocalTableCache(tableName) {
+    if (!idb) return [];
+    return new Promise((resolve) => {
+      try {
+        const tx = idb.transaction('local_tables', 'readonly');
+        const req = tx.objectStore('local_tables').get(tableName);
+        req.onsuccess = () => resolve(req.result?.rows || []);
+        req.onerror = () => resolve([]);
+      } catch (_) { resolve([]); }
+    });
+  }
+
+  async function enqueueSync(table, action, payload, matchCol, matchVal) {
+    if (!idb) return;
+    const tx = idb.transaction('sync_queue', 'readwrite');
+    tx.objectStore('sync_queue').add({
+      table, action, payload, matchCol, matchVal, created_at: new Date().toISOString()
+    });
+    if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+  }
+
+  async function flushSyncQueue() {
+    if (!idb || currentMode === 'offline_standalone') return;
+    const tx = idb.transaction('sync_queue', 'readonly');
+    const req = tx.objectStore('sync_queue').getAll();
+    req.onsuccess = async () => {
+      const items = req.result || [];
+      for (const item of items) {
+        try {
+          if (item.action === 'insert' && window.rawSupabaseClient) {
+            await window.rawSupabaseClient.from(item.table).insert(item.payload);
+          } else if (item.action === 'update' && window.rawSupabaseClient) {
+            await window.rawSupabaseClient.from(item.table).update(item.payload).eq(item.matchCol, item.matchVal);
+          }
+          const delTx = idb.transaction('sync_queue', 'readwrite');
+          delTx.objectStore('sync_queue').delete(item.qid);
+        } catch (_) {
+          break;
+        }
+      }
+      if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+    };
+  }
+
+  async function checkServersHealth() {
+    const cfg = window.HYBRID_SERVER_CONFIG || {};
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 2500);
+      const res = await fetch(`${cfg.cloudUrl}/rest/v1/site_settings?select=id&limit=1`, {
+        headers: { apikey: cfg.cloudKey }, signal: ctrl.signal
+      });
+      clearTimeout(t);
+      if (res.ok) {
+        if (currentMode !== 'cloud') {
+          currentMode = 'cloud';
+          if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+          flushSyncQueue();
+        }
+        return 'cloud';
+      }
+    } catch (_) {}
+
+    if (cfg.localServerUrl) {
+      try {
+        const ctrlL = new AbortController();
+        const tL = setTimeout(() => ctrlL.abort(), 1800);
+        const resL = await fetch(`${cfg.localServerUrl}/rest/v1/site_settings?select=id&limit=1`, {
+          headers: { apikey: cfg.cloudKey }, signal: ctrlL.signal
+        });
+        clearTimeout(tL);
+        if (resL.ok) {
+          if (currentMode !== 'local_server') {
+            currentMode = 'local_server';
+            if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+            flushSyncQueue();
+          }
+          return 'local_server';
+        }
+      } catch (_) {}
+    }
+
+    if (currentMode !== 'offline_standalone') {
+      currentMode = 'offline_standalone';
+      if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+    }
+    return 'offline_standalone';
+  }
+  // تغليف قاعدة البيانات للعمل بدون نت مع الحفاظ على عمل السحابة الطبيعي 100%
+  function wrapDatabaseClient() {
+    if (!window.supabaseClient || window.supabaseClient.__hybridWrapped) return;
+    window.rawSupabaseClient = window.supabaseClient;
+    const origFrom = window.rawSupabaseClient.from.bind(window.rawSupabaseClient);
+
+    window.supabaseClient.from = function(table) {
+      const q = origFrom(table);
+      const origThen = q.then.bind(q);
+      let op = 'select', payload = null, filters = [];
+
+      const origInsert = q.insert.bind(q);
+      q.insert = function(rows) { op = 'insert'; payload = rows; return origInsert(rows); };
+
+      const origUpdate = q.update.bind(q);
+      q.update = function(patch) { op = 'update'; payload = patch; return origUpdate(patch); };
+
+      const origEq = q.eq.bind(q);
+      q.eq = function(col, val) { filters.push({ col, val }); return origEq(col, val); };
+
+      q.then = async function(resolve, reject) {
+        if (currentMode === 'offline_standalone') {
+          let cached = await readLocalTableCache(table);
+          if (op === 'insert') {
+            const added = (Array.isArray(payload) ? payload : [payload]).map(r => ({
+              id: r.id || ('OFF-' + Date.now() + '-' + Math.floor(Math.random() * 999)),
+              created_at: new Date().toISOString(),
+              ...r
+            }));
+            cached = [...added, ...cached];
+            await saveLocalTableCache(table, cached);
+            await enqueueSync(table, 'insert', added);
+            return resolve({ data: added.length === 1 ? added[0] : added, error: null });
+          }
+          if (op === 'update' && filters.length > 0) {
+            const f = filters[0];
+            cached = cached.map(r => String(r[f.col]) === String(f.val) ? { ...r, ...payload } : r);
+            await saveLocalTableCache(table, cached);
+            await enqueueSync(table, 'update', payload, f.col, f.val);
+            return resolve({ data: cached, error: null });
+          }
+          let out = cached;
+          filters.forEach(f => { out = out.filter(r => String(r[f.col]) === String(f.val)); });
+          return resolve({ data: out, error: null, count: out.length });
+        }
+
+        return origThen(async (res) => {
+          if (!res.error && op === 'select' && Array.isArray(res.data)) {
+            await saveLocalTableCache(table, res.data);
+          }
+          resolve(res);
+        }, reject);
+      };
+      return q;
+    };
+    window.supabaseClient.__hybridWrapped = true;
+  }
+
+  // تسجيل الدخول الذكي في حالة انقطاع الإنترنت (يحفظ بصمة الأدمن والطاقم بعد أول دخول ناجح)
+  function setupOfflineStaffLogin() {
+    const origLogin = window.loginUser;
+    const origComplete2FA = window.complete2FALogin;
+
+    window.complete2FALogin = async function() {
+      const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
+      const pass = (document.getElementById('login-pass')?.value || '').trim();
+      await origComplete2FA();
+      if (window.currentUser && email && pass) {
+        try {
+          const vault = JSON.parse(localStorage.getItem(OFFLINE_AUTH_KEY) || '{}');
+          vault[email] = {
+            passHash: btoa(unescape(encodeURIComponent(pass))),
+            user: window.currentUser,
+            savedAt: Date.now()
+          };
+          localStorage.setItem(OFFLINE_AUTH_KEY, JSON.stringify(vault));
+        } catch (_) {}
+      }
+    };
+
+    window.loginUser = async function() {
+      if (currentMode !== 'offline_standalone' && navigator.onLine) {
+        return origLogin();
+      }
+      const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
+      const pass = (document.getElementById('login-pass')?.value || '').trim();
+      if (!email || !pass) return alert('⚠️ أدخل البريد الإلكتروني وكلمة المرور.');
+
+      try {
+        const vault = JSON.parse(localStorage.getItem(OFFLINE_AUTH_KEY) || '{}');
+        const entry = vault[email];
+        const inputHash = btoa(unescape(encodeURIComponent(pass)));
+        if (entry && entry.passHash === inputHash && entry.user) {
+          window.currentUser = entry.user;
+          sessionStorage.setItem('hf_current_user', JSON.stringify(window.currentUser));
+          alert('🟠 تم تسجيل الدخول بوضع الطوارئ المحلي (بدون إنترنت).');
+          if (typeof window.routeLoggedInUser === 'function') window.routeLoggedInUser(window.currentUser);
+          return;
+        }
+      } catch (_) {}
+      alert('❌ تعذر الاتصال بالإنترنت، ولا توجد جلسة طوارئ محفوظة لهذا الحساب على هذا الجهاز.');
+    };
+  }
+  // التنبيهات الصوتية للطبيب والنداء الآلي لشاشة صالة الانتظار
+  window.enableHybridAudio = function() {
+    audioReady = true;
+    window.playClinicNotificationTone();
+    window.__hfRenderTopBar();
+  };
+
+  window.playClinicNotificationTone = function() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.25, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.55);
+    } catch (_) {}
+  };
+
+  window.callPatientToWaitingScreen = async function(ticketId) {
+    if (!window.supabaseClient) return;
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
+    if (!tk) return;
+
+    const callData = {
+      ticket_code: tk.ticket_code,
+      queue_number: tk.queue_number,
+      patient_name: tk.patient_name,
+      clinic_name: tk.specialty_or_service || 'العيادة',
+      called_at: new Date().toISOString()
+    };
+
+    try {
+      const bc = new BroadcastChannel('alhafiz_waiting_screen');
+      bc.postMessage({ type: 'CALL_PATIENT', payload: callData });
+      localStorage.setItem('hf_latest_patient_call', JSON.stringify(callData));
+    } catch (_) {}
+
+    await window.supabaseClient.from('medical_tickets').update({
+      status: 'in_clinic',
+      vitals_json: { ...(tk.vitals_json || {}), last_called_at: callData.called_at }
+    }).eq('id', ticketId);
+
+    window.playClinicNotificationTone();
+  };
+
+  function startLiveClinicSync() {
+    setInterval(async () => {
+      const host = document.getElementById('medical-sub-view-host');
+      if (!host || host.offsetParent === null || !window.supabaseClient) return;
+
+      const today = new Date().toISOString().slice(0, 10);
+      const { data: tickets } = await window.supabaseClient
+        .from('medical_tickets').select('*').eq('visit_date', today).order('created_at', { ascending: false });
+
+      if (!Array.isArray(tickets)) return;
+      let arrivedForDoc = false;
+      tickets.forEach(t => {
+        if ((t.status === 'in_clinic' || t.status === 'return_to_clinic') && !seenClinicTicketIds.has(t.id)) {
+          seenClinicTicketIds.add(t.id);
+          arrivedForDoc = true;
+        }
+      });
+
+      if (arrivedForDoc) {
+        window.playClinicNotificationTone();
+        if (typeof window.switchMedicalSubView === 'function') window.switchMedicalSubView('tickets');
+      }
+    }, 4000);
+  }
+
+  // إعداد السيرفر الداخلي (متاح للأدمن فقط)
+  window.configureLocalServerIp = function() {
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    const role = String(u?.role || '').toLowerCase();
+    if (!['admin', 'super_admin', 'مدير', 'أدمن'].includes(role)) {
+      return alert('⛔ إعداد السيرفر الداخلي متاح للأدمن فقط.');
+    }
+    const cur = (window.HYBRID_SERVER_CONFIG || {}).localServerUrl || 'http://192.168.1.100:8000';
+    const next = prompt('أدخل عنوان السيرفر الداخلي للمجمع الطبي (مثال: http://192.168.1.100:8000):', cur);
+    if (next !== null && next.trim()) {
+      localStorage.setItem('hf_local_server_url', next.trim());
+      if (window.HYBRID_SERVER_CONFIG) window.HYBRID_SERVER_CONFIG.localServerUrl = next.trim();
+      alert('✅ تم حفظ عنوان السيرفر الداخلي وسيتم فحصه فوراً.');
+      checkServersHealth();
+    }
+  };
+
+  window.__hfRenderTopBar = function() {
+    let bar = document.getElementById('hf-hybrid-status-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'hf-hybrid-status-bar';
+      bar.className = 'no-print';
+      bar.style.cssText = 'position:sticky; top:0; z-index:9998; padding:5px 12px; font-size:12px; font-weight:800; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #cbd5e1;';
+      document.body.prepend(bar);
+    }
+
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    const isAdmin = u && ['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase());
+    const isStaff = Boolean(u);
+
+    const styles = {
+      cloud: { bg: '#ecfdf5', color: '#065f46', label: '🟢 متصل بالسحابة (مزامنة لحظية نشطة)' },
+      local_server: { bg: '#fef3c7', color: '#92400e', label: '🟡 متصل بالسيرفر الداخلي للمجمع الطبي (بدون إنترنت)' },
+      offline_standalone: { bg: '#ffedd5', color: '#9a3412', label: '🟠 وضع الطوارئ المحلي (الحفظ على الجهاز والمزامنة تلقائية)' },
+      checking: { bg: '#f1f5f9', color: '#334155', label: '⏳ جارٍ فحص الاتصال بالسيرفرات...' }
+    };
+    const st = styles[currentMode] || styles.checking;
+    bar.style.background = st.bg;
+    bar.style.color = st.color;
+
+    bar.innerHTML = `
+      <span>${st.label}</span>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        ${isStaff ? `<button type="button" onclick="enableHybridAudio()" style="background:${audioReady ? '#16a34a' : '#0284c7'}; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:11px; cursor:pointer; font-weight:700;">${audioReady ? '🔊 الصوت مفعّل' : '🔈 تفعيل التنبيه الصوتي'}</button>` : ''}
+        ${isStaff ? `<a href="waiting-screen.html" target="_blank" style="background:#064e3b; color:#fff; text-decoration:none; border-radius:6px; padding:3px 9px; font-size:11px; font-weight:700;">📺 شاشة صالة الانتظار</a>` : ''}
+        ${isAdmin ? `<button type="button" onclick="configureLocalServerIp()" style="background:#475569; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">⚙️ السيرفر الداخلي</button>` : ''}
+      </div>
+    `;
+  };
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    await initIndexedDB();
+    wrapDatabaseClient();
+    setupOfflineStaffLogin();
+    window.__hfRenderTopBar();
+    await checkServersHealth();
+    setInterval(checkServersHealth, 6000);
+    startLiveClinicSync();
+  });
+})();
+
