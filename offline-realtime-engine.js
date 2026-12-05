@@ -362,6 +362,57 @@
     await checkServersHealth();
     setInterval(checkServersHealth, 6000);
     startLiveClinicSync();
+      // دالة النداء وتنبيه الأقسام (تمريض، طبيب، معمل، أشعة، علاج طبيعي، صيدلية)
+  window.callPatientToDepartment = async function(ticketId, targetDept) {
+    if (!window.supabaseClient) return;
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
+    if (!tk) return;
+
+    const deptLabel = targetDept === 'عيادة الطبيب'
+      ? `عيادة ${tk.specialty_or_service || 'الطبيب'}`
+      : targetDept;
+
+    const callData = {
+      ticket_code: tk.ticket_code,
+      queue_number: tk.queue_number,
+      patient_name: tk.patient_name,
+      clinic_name: deptLabel,
+      called_at: new Date().toISOString()
+    };
+
+    try {
+      const bc = new BroadcastChannel('alhafiz_waiting_screen');
+      bc.postMessage({ type: 'CALL_PATIENT', payload: callData });
+      localStorage.setItem('hf_latest_patient_call', JSON.stringify(callData));
+    } catch (_) {}
+
+    await window.supabaseClient.from('medical_tickets').update({
+      vitals_json: {
+        ...(tk.vitals_json || {}),
+        last_called_at: callData.called_at,
+        last_called_dept: deptLabel
+      }
+    }).eq('id', ticketId);
+
+    window.playClinicNotificationTone();
+    window.showStaffDepartmentToast(`📢 تم توجيه نداء: ${tk.patient_name} (${tk.ticket_code}) ➔ ${deptLabel}`);
+  };
+
+  // إشعار مرئي وصوتي يظهر للطاقم الطبي عند تحويل أو استدعاء حالة
+  window.showStaffDepartmentToast = function(msg) {
+    let toast = document.getElementById('hf-dept-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'hf-dept-toast';
+      toast.className = 'no-print';
+      toast.style.cssText = 'position:fixed; bottom:18px; left:18px; background:#064e3b; color:#fff; border:2px solid #facc15; padding:12px 18px; border-radius:12px; font-size:13.5px; font-weight:800; z-index:99999; box-shadow:0 10px 25px rgba(0,0,0,0.3);';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
+    toast.style.display = 'block';
+    clearTimeout(window.__hfToastTimer);
+    window.__hfToastTimer = setTimeout(() => { toast.style.display = 'none'; }, 7000);
+  };
   });
 })();
 
