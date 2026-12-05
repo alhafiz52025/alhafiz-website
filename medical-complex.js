@@ -292,7 +292,8 @@
           <button type="button" onclick="switchMedicalSubView('surgery')" class="nav-btn">🏥 جناح العمليات</button>
           <button type="button" onclick="switchMedicalSubView('wards')" class="nav-btn">🩸 الغسيل والحضّانات</button>
           <button type="button" onclick="switchMedicalSubView('inventory')" class="nav-btn">💊 الصيدلية والمخازن</button>
-          <button type="button" onclick="switchMedicalSubView('hospitality')" class="nav-btn">🏛️ قاعة الاجتماعات والضيافة</button>
+          <button type="button" onclick="switchMedicalSubView('hospit
+          ality')" class="nav-btn">🏛️ قاعة الاجتماعات والضيافة</button>
           <button type="button" onclick="switchMedicalSubView('protocols')" class="nav-btn">📜 البروتوكولات الرسمية</button>
           <button type="button" onclick="switchMedicalSubView('sterilization')" class="nav-btn">🧼 التعقيم والنفايات</button>
         </div>
@@ -367,6 +368,21 @@
                     <button type="button" onclick="openMedicalStageModal('${t.id}', 'clinic')" class="nav-btn btn-gold" style="font-size:11px;padding:3px 6px;">2️⃣ طبيب</button>
                     <button type="button" onclick="openMedicalStageModal('${t.id}', 'lab')" class="nav-btn" style="background:#0284c7;color:#fff;font-size:11px;padding:3px 6px;">3️⃣ معمل</button>
                     <button type="button" onclick="openMedicalStageModal('${t.id}', 'pharmacy')" class="nav-btn" style="background:#047857;color:#fff;font-size:11px;padding:3px 6px;">4️⃣ صيدلية</button>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+  <button type="button" onclick="openMedicalStageModal('${t.id}', 'triage')" class="nav-btn" style="font-size:11px;padding:3px 6px;">1️⃣ تمريض</button>
+  <button type="button" onclick="openMedicalStageModal('${t.id}', 'clinic')" class="nav-btn btn-gold" style="font-size:11px;padding:3px 6px;">2️⃣ طبيب</button>
+  <button type="button" onclick="openMedicalStageModal('${t.id}', 'lab')" class="nav-btn" style="background:#0284c7;color:#fff;font-size:11px;padding:3px 6px;">3️⃣ معمل</button>
+  <button type="button" onclick="openMedicalStageModal('${t.id}', 'pharmacy')" class="nav-btn" style="background:#047857;color:#fff;font-size:11px;padding:3px 6px;">4️⃣ صيدلية</button>
+  <select onchange="if(this.value){ callPatientToDepartment('${t.id}', this.value); this.value=''; }" class="nav-btn" style="background:#7c3aed;color:#fff;font-size:11px;padding:3px 5px;margin:0;width:auto;">
+    <option value="">📢 نداء وتنبيه قسم...</option>
+    <option value="التمريض والفرز">🩺 استدعاء للتمريض</option>
+    <option value="عيادة الطبيب">👨‍⚕️ استدعاء لعيادة الطبيب</option>
+    <option value="معمل التحاليل">🔬 استدعاء لمعمل التحاليل</option>
+    <option value="قسم الأشعة">🩻 استدعاء لقسم الأشعة</option>
+    <option value="العلاج الطبيعي">🦴 استدعاء للعلاج الطبيعي</option>
+    <option value="الصيدلية الداخلية">💊 استدعاء للصيدلية</option>
+  </select>
+</div>
                   </div>
                   <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">
                     <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'ticket')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ تذكرة</button>
