@@ -147,16 +147,22 @@
       alert('✅ تم إرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني بنجاح! راجع صندوق الوارد الآن.');
     };
 
-        window.send2FACodeToWhatsApp = async function() {
-      const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
-      if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
-      const { data, error } = await window.supabaseClient.rpc('get_staff_otp_wa_link', { p_email: email });
-      if (error || !data?.ok) {
-        return alert('❌ ' + (data?.msg || error?.message || 'أعد الضغط على تسجيل الدخول لتوليد رمز جديد.'));
-      }
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      const base = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
-      window.open(`${base}?phone=${data.phone}&text=${encodeURIComponent(data.msg)}`, '_blank', 'noopener,noreferrer');
-    };
+          window.triggerInstantWhatsApp = function(rawPhone, messageText) {
+    const clean = String(rawPhone || '').replace(/\D/g, '');
+    if (!clean) return;
+    const intl = clean.startsWith('20') ? clean : ('20' + clean.replace(/^0/, ''));
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const base = isMobile ? 'https://whatsapp.com' : 'https://whatsapp.com';
+    window.open(`${base}?phone=${intl}&text=${encodeURIComponent(messageText || '')}`, '_blank', 'noopener,noreferrer');
+  };
 
+  window.send2FACodeToWhatsApp = async function() {
+    const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
+    if (!email) return alert('⚠️ أدخل البريد الإلكتروني أولاً.');
+    const { data, error } = await window.supabaseClient.rpc('get_staff_otp_wa_link', { p_email: email });
+    if (error || !data?.ok) {
+      return alert('❌ ' + (data?.msg || error?.message || 'أعد الضغط على تسجيل الدخول لتوليد رمز جديد.'));
+    }
+    window.triggerInstantWhatsApp(data.phone, data.msg);
+  };
 })();
