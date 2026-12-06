@@ -545,5 +545,29 @@
     alert('✅ تم تحديث شريط الأخبار لشاشة صالة الانتظار بنجاح.');
   };
   })();
+    window.printComplaintsQrPoster = function() {
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    if (!u || !['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase())) {
+      return alert('⛔ طباعة ملصق الباركود متاحة للأدمن فقط.');
+    }
+    const targetUrl = window.location.origin + '/#grievances';
+    const qrImg = 'https://qrserver.com' + encodeURIComponent(targetUrl);
+    const w = window.open('', '_blank', 'width=650,height=800');
+    w.document.write(`
+      <html lang="ar" dir="rtl"><head><title>ملصق الشكاوى والمقترحات</title></head>
+      <body style="font-family:Tahoma,Arial,sans-serif; text-align:center; padding:30px; border:8px double #064e3b; margin:15px;">
+        <h2 style="color:#064e3b; margin-bottom:4px;">🏛 مؤسسة الحافظ للتنمية والخدمات</h2>
+        <p style="color:#475569; margin-top:0;">المشهرة برقم 2202 لسنة 2025 — مركز إهناسيا، بني سويف</p>
+        <hr style="border:1px solid #cbd5e1; margin:18px 0;">
+        <h1 style="color:#0f172a; font-size:28px;">📢 صوتك مسموع.. شاركنا رأيك أو شكواك</h1>
+        <p style="font-size:17px; color:#334155; line-height:1.7;">لتقديم شكوى، أو مقترح لتطوير الخدمة، أو بلاغ خير عن أسرة متعففة<br>وجّه كاميرا هاتفك نحو الرمز التالي (تُرسل بسرية تامة لمجلس الأمناء):</p>
+        <div style="margin:22px auto; padding:16px; border:3px solid #f59e0b; display:inline-block; border-radius:16px;">
+          <img src="${qrImg}" alt="QR Code" style="width:280px; height:280px;">
+        </div>
+        <div style="font-size:14px; color:#64748b; margin-top:10px;">أو عبر الرابط المباشر: ${targetUrl}</div>
+        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 500); };</script>
+      </body></html>`);
+    w.document.close();
+  };
    })();
 
