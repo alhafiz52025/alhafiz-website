@@ -534,6 +534,15 @@
       document.body.appendChild(box);
     });
   })();
+      window.editWaitingScreenTicker = async function() {
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    if (!u || !['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase())) return;
+    const { data } = await window.supabaseClient.from('site_settings').select('waiting_ticker_text').eq('id', 1).single();
+    const next = prompt('اكتب نص شريط الأخبار والنصائح الطبية لشاشة صالة الانتظار (اتركه فارغاً للنصائح الافتراضية):', data?.waiting_ticker_text || '');
+    if (next === null) return;
+    await window.supabaseClient.from('site_settings').update({ waiting_ticker_text: next.trim() }).eq('id', 1);
+    alert('✅ تم تحديث شريط الأخبار لشاشة صالة الانتظار بنجاح.');
+  };
   })();
    })();
 
