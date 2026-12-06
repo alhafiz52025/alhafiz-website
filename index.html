@@ -6,8 +6,18 @@
 <head>
   <script>
   if (location.pathname.includes('waiting-screen') || location.search.includes('screen=waiting')) {
-    fetch('./waiting-screen.html').then(r => r.text()).then(html => {
-      if (html.includes('startWaitingScreen')) { document.open(); document.write(html); document.close(); }
+    window.addEventListener('DOMContentLoaded', () => {
+      fetch('./waiting-screen.html').then(r => r.text()).then(html => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        document.head.innerHTML = doc.head.innerHTML;
+        document.body.innerHTML = doc.body.innerHTML;
+        doc.querySelectorAll('script').forEach(oldSc => {
+          if (oldSc.src) return;
+          const newSc = document.createElement('script');
+          newSc.textContent = oldSc.textContent;
+          document.body.appendChild(newSc);
+        });
+      });
     });
   }
 </script>
