@@ -278,5 +278,5 @@
       '</body></html>'
     );
     w.document.close();
-  };
+
 })();
