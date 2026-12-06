@@ -55,13 +55,14 @@
       document.getElementById('sound-overlay').style.display = 'none';
       const bc = new BroadcastChannel('alhafiz_waiting_screen');
       bc.onmessage = (ev) => { if (ev.data?.type === 'CALL_PATIENT') renderCall(ev.data.payload); };
-      setInterval(async () => {
+            setInterval(async () => {
         if (!window.supabaseClient) return;
-        const today = new Date().toISOString().slice(0, 10);
-        const { data } = await window.supabaseClient.from('medical_tickets').select('*').eq('visit_date', today).order('created_at', { ascending: false }).limit(15);
-        const rows = (data || []).filter(r => r.vitals_json?.last_called_at).sort((a, b) => String(b.vitals_json.last_called_at).localeCompare(String(a.vitals_json.last_called_at)));
-        if (rows[0]) renderCall({ ticket_code: rows[0].ticket_code, queue_number: rows[0].queue_number, patient_name: rows[0].patient_name, clinic_name: rows[0].vitals_json.last_called_dept || rows[0].specialty_or_service || 'العيادة', called_at: rows[0].vitals_json.last_called_at });
+        const { data } = await window.supabaseClient.rpc('get_public_waiting_calls');
+        if (Array.isArray(data) && data[0]) {
+          renderCall(data[0]);
+        }
       }, 3000);
+
     };
   });
 })();
