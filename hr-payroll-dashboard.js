@@ -61,18 +61,15 @@
     }
 
     // تسمية الخانات الأربع الوسطى بوضوح + إضافة خيار إنستا باي وحساب بنكي وإضافة حساب آخر
+       // ضبط عناوين الخانات الوسطى بالترتيب الصحيح دون إفساد تخطيط الشبكة
     const formGrid = container.querySelector('input[placeholder*="الاسم الكامل"]')?.closest('div')?.parentElement;
     if (formGrid) {
       const numInputs = Array.from(formGrid.querySelectorAll('input[type="number"]'));
       const titles = ['الراتب الأساسي (ج.م)', 'البدلات الثابتة (ج.م)', 'نسبة الطبيب / الصيدلي (%)', 'الأجر التأميني (0 = غير مؤمّن)'];
       numInputs.forEach((inp, i) => {
-        if (titles[i] && !inp.dataset.labeled) {
-          inp.dataset.labeled = '1';
+        if (titles[i]) {
           inp.placeholder = titles[i];
-          const tag = document.createElement('div');
-          tag.style.cssText = 'font-size:11px;font-weight:800;color:#065f46;margin-bottom:2px;';
-          tag.textContent = titles[i];
-          inp.parentElement.insertBefore(tag, inp);
+          inp.title = titles[i];
         }
       });
 
@@ -94,6 +91,7 @@
         accInput.parentElement.appendChild(addAccBtn);
       }
     }
+
     window.__hfRenderEnhancedStaffAndPayroll(container);
   };
   window.__hfRenderEnhancedStaffAndPayroll = async function(container) {
