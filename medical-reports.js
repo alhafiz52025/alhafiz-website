@@ -145,7 +145,7 @@
     a.click();
   };
 
-  window.printOfficialMedicalReport = function() {
+    window.printOfficialMedicalReport = function() {
     const r = window.__hfLastMedReport;
     const box = document.querySelector('#medical-sub-view-host > div');
     if (!r || !box) return;
@@ -153,6 +153,11 @@
 
     const clone = box.cloneNode(true);
     clone.querySelectorAll('.no-print').forEach(el => el.remove());
+
+    // اقتطاع المحتوى ليبدأ مباشرة من عنوان التقرير الإحصائي والمالي
+    const fullHtml = clone.innerHTML;
+    const startIdx = fullHtml.indexOf('📊 التقرير الإحصائي');
+    const cleanReportHtml = startIdx !== -1 ? '<h3 style="margin:0 0 12px;color:#064e3b;">' + fullHtml.slice(startIdx) : fullHtml;
 
     const w = window.open('', '_blank', 'width=900,height=750');
     w.document.write(
@@ -163,7 +168,7 @@
           '<div><strong style="font-size:19px;color:#064e3b;">🏛 مؤسسة الحافظ للتنمية والخدمات — المجمع الطبي</strong><div style="font-size:12px;color:#334155;">مشهرة برقم 2202 لسنة 2025 بوزارة التضامن الاجتماعي — منشأة عبد الصمد، مركز إهناسيا، بني سويف</div></div>' +
           '<div style="text-align:left;font-size:11px;color:#475569;"><div>تاريخ الطباعة: ' + new Date().toLocaleDateString('ar-EG') + '</div><div>طُبع بواسطة: ' + (u?.name || 'الإدارة') + '</div></div>' +
         '</div>' +
-        clone.innerHTML +
+        cleanReportHtml +
         '<div style="margin-top:32px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:13px;font-weight:700;">' +
           '<div>مدير المجمع الطبي<br><br>......................</div>' +
           '<div>أمين الصندوق / المدير المالي<br><br>......................</div>' +
