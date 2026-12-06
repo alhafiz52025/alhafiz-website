@@ -4,23 +4,7 @@
 <meta name="theme-color" content="#064e3b">
 <link rel="apple-touch-icon" href="logo.jpg">
 <head>
-  <script>
-  if (location.pathname.includes('waiting-screen') || location.search.includes('screen=waiting')) {
-    window.addEventListener('DOMContentLoaded', () => {
-      fetch('./waiting-screen.html').then(r => r.text()).then(html => {
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        document.head.innerHTML = doc.head.innerHTML;
-        document.body.innerHTML = doc.body.innerHTML;
-        doc.querySelectorAll('script').forEach(oldSc => {
-          if (oldSc.src) return;
-          const newSc = document.createElement('script');
-          newSc.textContent = oldSc.textContent;
-          document.body.appendChild(newSc);
-        });
-      });
-    });
-  }
-</script>
+ 
   <meta name="google-site-verification" content="STtYmqNW3STd8ADTApu_nEtoncSW9tr44hJT4sdYZis" />
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
