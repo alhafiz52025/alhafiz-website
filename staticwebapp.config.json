@@ -1,10 +1,18 @@
 {
   "routes": [
     {
+      "route": "/waiting-screen.html",
+      "allowedRoles": ["anonymous"]
+    },
+    {
       "route": "/waiting-screen",
       "rewrite": "/waiting-screen.html"
     }
   ],
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/waiting-screen.html", "/waiting-screen", "*.js", "*.css", "*.jpg"]
+  },
   "globalHeaders": {
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
