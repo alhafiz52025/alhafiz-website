@@ -133,7 +133,7 @@
       </div>`;
   };
 
-  window.exportMedicalReportCSV = function() {
+   window.exportMedicalReportCSV = function() {
     const r = window.__hfLastMedReport;
     if (!r) return;
     let csv = '\uFEFFالقسم,إجمالي الحالات,الحالات المجانية,الإيراد\n';
@@ -144,8 +144,8 @@
     a.download = `تقرير_المجمع_الطبي_${r.fromDate}_الى_${r.toDate}.csv`;
     a.click();
   };
-    // 1. دالة الطباعة الرسمية بترويسة المؤسسة وتوقيعات الاعتماد (للأدمن والمخولين فقط)
-    window.printOfficialMedicalReport = function() {
+
+  window.printOfficialMedicalReport = function() {
     const r = window.__hfLastMedReport;
     const box = document.querySelector('#medical-sub-view-host > div');
     if (!r || !box) return;
@@ -155,58 +155,35 @@
     clone.querySelectorAll('.no-print').forEach(el => el.remove());
 
     const w = window.open('', '_blank', 'width=900,height=750');
-    w.document.write(`
-      <html lang="ar" dir="rtl"><head><title>تقرير المجمع الطبي - مؤسسة الحافظ</title>
-      <style>
-        body { font-family: Tahoma, Arial, sans-serif; padding: 20px; color: #0f172a; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-        th, td { border: 1px solid #94a3b8; padding: 8px; text-align: center; }
-        th { background: #064e3b !important; color: #fff !important; -webkit-print-color-adjust: exact; }
-      </style></head>
-      <body>
-        <div style="border-bottom:3px solid #064e3b; padding-bottom:10px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <strong style="font-size:19px; color:#064e3b;">🏛 مؤسسة الحافظ للتنمية والخدمات — المجمع الطبي</strong>
-            <div style="font-size:12px; color:#334155;">مشهرة برقم 2202 لسنة 2025 بوزارة التضامن الاجتماعي — منشأة عبد الصمد، مركز إهناسيا، بني سويف</div>
-          </div>
-          <div style="text-align:left; font-size:11px; color:#475569;">
-            <div>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}</div>
-            <div>طُبع بواسطة: ${u?.name || 'الإدارة'}</div>
-          </div>
-        </div>
-        ${clone.innerHTML}
-        <div style="margin-top:32px; display:grid; grid-template-columns:repeat(3, 1fr); text-align:center; font-size:13px; font-weight:700;">
-          <div>مدير المجمع الطبي<br><br>......................</div>
-          <div>أمين الصندوق / المدير المالي<br><br>......................</div>
-          <div>يعتمد / رئيس مجلس الأمناء<br><br>......................</div>
-        </div>
-        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 400); };</script>
-      </body></html>`);
+    w.document.write(
+      '<html lang="ar" dir="rtl"><head><title>تقرير المجمع الطبي - مؤسسة الحافظ</title>' +
+      '<style>body{font-family:Tahoma,Arial,sans-serif;padding:20px;color:#0f172a;}table{width:100%;border-collapse:collapse;margin-bottom:16px;}th,td{border:1px solid #94a3b8;padding:8px;text-align:center;}th{background:#064e3b!important;color:#fff!important;-webkit-print-color-adjust:exact;}</style></head>' +
+      '<body>' +
+        '<div style="border-bottom:3px solid #064e3b;padding-bottom:10px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">' +
+          '<div><strong style="font-size:19px;color:#064e3b;">🏛 مؤسسة الحافظ للتنمية والخدمات — المجمع الطبي</strong><div style="font-size:12px;color:#334155;">مشهرة برقم 2202 لسنة 2025 بوزارة التضامن الاجتماعي — منشأة عبد الصمد، مركز إهناسيا، بني سويف</div></div>' +
+          '<div style="text-align:left;font-size:11px;color:#475569;"><div>تاريخ الطباعة: ' + new Date().toLocaleDateString('ar-EG') + '</div><div>طُبع بواسطة: ' + (u?.name || 'الإدارة') + '</div></div>' +
+        '</div>' +
+        clone.innerHTML +
+        '<div style="margin-top:32px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:13px;font-weight:700;">' +
+          '<div>مدير المجمع الطبي<br><br>......................</div>' +
+          '<div>أمين الصندوق / المدير المالي<br><br>......................</div>' +
+          '<div>يعتمد / رئيس مجلس الأمناء<br><br>......................</div>' +
+        '</div>' +
+        '<script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script>' +
+      '</body></html>'
+    );
     w.document.close();
   };
 
-    const box = document.querySelector('#medical-sub-view-host > div');
-    if (!box) return window.print();
-    box.insertAdjacentHTML('afterbegin', headerHtml);
-    box.insertAdjacentHTML('beforeend', footerHtml);
-    window.print();
-    setTimeout(() => {
-      document.getElementById('hf-med-print-header')?.remove();
-      document.getElementById('hf-med-print-footer')?.remove();
-    }, 500);
-  };
-
-  // 2. حقن خانة صلاحية (تقارير المجمع الطبي) تلقائياً في شاشة صلاحيات الأعضاء لدى الأدمن
   const permObserver = new MutationObserver(() => {
     const permGrid = document.querySelector('#admin-user-modal input[type="checkbox"][value="medical_complex"]')?.closest('div');
     if (permGrid && !document.getElementById('chk-perm-med-reports')) {
       const label = document.createElement('label');
       label.id = 'chk-perm-med-reports';
-      label.style.cssText = 'display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#065f46; cursor:pointer;';
-      label.innerHTML = `<input type="checkbox" class="adm-perm-chk" value="medical_reports"> 📊 تقارير المجمع الطبي والمالية`;
+      label.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#065f46;cursor:pointer;';
+      label.innerHTML = '<input type="checkbox" class="adm-perm-chk" value="medical_reports"> 📊 تقارير المجمع الطبي والمالية';
       permGrid.appendChild(label);
     }
   });
   permObserver.observe(document.body, { childList: true, subtree: true });
-
 })();
