@@ -31,6 +31,14 @@
 
     setInterval(() => { document.getElementById('ws-clock').textContent = new Date().toLocaleTimeString('ar-EG'); }, 1000);
     let recentCalls = [], lastSpokenAt = '';
+        if (window.supabaseClient) {
+      window.supabaseClient.from('site_settings').select('waiting_ticker_text').eq('id', 1).single().then(({ data }) => {
+        const el = document.getElementById('ws-ticker-text');
+        if (el && data?.waiting_ticker_text && data.waiting_ticker_text.trim()) {
+          el.textContent = data.waiting_ticker_text.trim();
+        }
+      });
+    }
 
     function renderCall(call) {
       if (!call || call.called_at === lastSpokenAt) return;
