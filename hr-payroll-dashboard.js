@@ -8,23 +8,41 @@
     return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role) || perms.includes('hr_payroll');
   }
 
+    let isApplyingHRPatch = false;
   const mainObserver = new MutationObserver(() => {
-    // 1. حقن صلاحيات المجمع الطبي والتقارير والرواتب في تبويب الأعضاء
-    const permBox = Array.from(document.querySelectorAll('div')).find(d => d.textContent.includes('صلاحيات لوحة الإدارة (للإداريين فقط)'));
-    const grid = permBox ? permBox.querySelector('div[style*="grid"], div') : null;
-    if (grid && !document.getElementById('chk-perm-med-complex')) {
-      [
-        { val: 'medical_complex', label: '🏥 المجمع الطبي والمراكز' },
-        { val: 'medical_reports', label: '📊 تقارير المجمع الطبي والمالية' },
-        { val: 'hr_payroll', label: '💳 الموارد البشرية والرواتب' }
-      ].forEach(item => {
-        const lbl = document.createElement('label');
-        lbl.id = 'chk-perm-' + item.val.replace('_', '-');
-        lbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#064e3b;cursor:pointer;';
-        lbl.innerHTML = `<input type="checkbox" class="adm-perm-chk" value="${item.val}"> ${item.label}`;
-        grid.appendChild(lbl);
-      });
-    }
+    if (isApplyingHRPatch) return;
+    isApplyingHRPatch = true;
+    setTimeout(() => {
+      try {
+        // 1. حقن صلاحيات المجمع الطبي والرواتب في تبويب الأعضاء
+        const permBox = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('صلاحيات لوحة الإدارة (للإداريين فقط)'));
+        const grid = permBox ? permBox.querySelector('div') : null;
+        if (grid && !document.getElementById('chk-perm-med-complex')) {
+          [
+            { val: 'medical_complex', label: '🏥 المجمع الطبي والمراكز' },
+            { val: 'medical_reports', label: '📊 تقارير المجمع الطبي والمالية' },
+            { val: 'hr_payroll', label: '💳 الموارد البشرية والرواتب' }
+          ].forEach(item => {
+            const lbl = document.createElement('label');
+            lbl.id = 'chk-perm-' + item.val.replace('_', '-');
+            lbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#064e3b;cursor:pointer;';
+            lbl.innerHTML = `<input type="checkbox" class="adm-perm-chk" value="${item.val}"> ${item.label}`;
+            grid.appendChild(lbl);
+          });
+        }
+
+        // 2. ترقية شاشة الموارد البشرية والرواتب
+        const hrHeader = Array.from(document.querySelectorAll('h2, h3, h4')).find(el => el.textContent && el.textContent.includes('الموارد البشرية والرواتب'));
+        if (hrHeader && !document.getElementById('hf-hr-enhanced-panel')) {
+          window.__hfEnhanceExistingHRScreen(hrHeader.parentElement);
+        }
+      } finally {
+        isApplyingHRPatch = false;
+      }
+    }, 120);
+  });
+  mainObserver.observe(document.body, { childList: true, subtree: true });
+
 
     // 2. حقن أزرار (🔑 رمز مؤقت) و (📋 حالاته) في جدول الأعضاء الموجود
     document.querySelectorAll('button[onclick*="toggleUserStatus"]').forEach(btn => {
