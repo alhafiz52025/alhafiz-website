@@ -1,4 +1,10 @@
 {
+  "routes": [
+    {
+      "route": "/waiting-screen",
+      "rewrite": "/waiting-screen.html"
+    }
+  ],
   "globalHeaders": {
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
