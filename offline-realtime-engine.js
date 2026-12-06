@@ -369,6 +369,7 @@
         <button type="button" onclick="enableHybridAudio()" style="background:${audioReady ? '#16a34a' : '#0284c7'}; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:11px; cursor:pointer; font-weight:700;">${audioReady ? '🔊 الصوت مفعّل' : '🔈 تفعيل التنبيه الصوتي'}</button>
         <a href="waiting-screen.html" target="_blank" style="background:#064e3b; color:#fff; text-decoration:none; border-radius:6px; padding:3px 9px; font-size:11px; font-weight:700;">📺 شاشة صالة الانتظار</a>
         ${isAdmin ? `<button type="button" onclick="configureLocalServerIp()" style="background:#475569; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">⚙️ السيرفر الداخلي</button>` : ''}
+        ${isAdmin ? `<button type="button" onclick="editWaitingScreenTicker()" style="background:#0f766e; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">📝 شريط الصالة</button>` : ''}
       </div>
     `;
   };
