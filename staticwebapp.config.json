@@ -1,17 +1,14 @@
 {
+  "trailingSlash": "never",
   "routes": [
     {
-      "route": "/waiting-screen.html",
-      "allowedRoles": ["anonymous"]
-    },
-    {
       "route": "/waiting-screen",
-      "rewrite": "/waiting-screen.html"
+      "allowedRoles": ["anonymous"]
     }
   ],
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/waiting-screen.html", "/waiting-screen", "*.js", "*.css", "*.jpg"]
+    "exclude": ["/waiting-screen", "/waiting-screen.html", "*.{js,css,jpg,png,json,svg,ico}"]
   },
   "globalHeaders": {
     "X-Frame-Options": "DENY",
