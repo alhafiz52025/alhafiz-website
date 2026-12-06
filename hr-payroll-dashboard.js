@@ -1,4 +1,4 @@
-// hr-payroll-dashboard.js - الإدارة الشاملة للطاقم، تعدد الحسابات، الرمز المؤقت، وسجل الحالات المطبوع
+// hr-payroll-dashboard.js - النسخة الكاملة الشاملة لإدارة الطاقم والرواتب والرمز المؤقت وسجل الحالات
 (function() {
   function canManageHR() {
     const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
@@ -8,8 +8,8 @@
     return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role) || perms.includes('hr_payroll');
   }
 
-  // 1. حقن صلاحيات المجمع الطبي والرواتب في تبويب الأعضاء + أزرار الرمز المؤقت وسجل الحالات
   const mainObserver = new MutationObserver(() => {
+    // 1. حقن صلاحيات المجمع الطبي والتقارير والرواتب في تبويب الأعضاء
     const permBox = Array.from(document.querySelectorAll('div')).find(d => d.textContent.includes('صلاحيات لوحة الإدارة (للإداريين فقط)'));
     const grid = permBox ? permBox.querySelector('div[style*="grid"], div') : null;
     if (grid && !document.getElementById('chk-perm-med-complex')) {
@@ -26,7 +26,7 @@
       });
     }
 
-    // حقن زر (🔑 رمز مؤقت) و (📋 سجل الحالات) في جدول الأعضاء الموجود
+    // 2. حقن أزرار (🔑 رمز مؤقت) و (📋 حالاته) في جدول الأعضاء الموجود
     document.querySelectorAll('button[onclick*="toggleUserStatus"]').forEach(btn => {
       const tr = btn.closest('tr');
       if (!tr || tr.dataset.hrActionsAdded) return;
@@ -34,14 +34,13 @@
       if (!m || !m[1]) return;
       tr.dataset.hrActionsAdded = '1';
       const uid = m[1];
-      const cell = btn.parentElement;
-      cell.insertAdjacentHTML('beforeend',
-        ` <button type="button" onclick="issueTempResetCode('${uid}')" class="nav-btn" style="background:#d97706;color:#fff;font-size:11px;padding:3px 6px;" title="إصدار رمز دخول مؤقت عند النسيان">🔑 رمز مؤقت</button>` +
-        ` <button type="button" onclick="viewStaffActivityReport('${uid}')" class="nav-btn" style="background:#0f766e;color:#fff;font-size:11px;padding:3px 6px;" title="مراجعة وطباعة الحالات التي تمت من خلاله">📋 حالاته</button>`
+      btn.parentElement.insertAdjacentHTML('beforeend',
+        ` <button type="button" onclick="issueTempResetCode('${uid}')" class="nav-btn" style="background:#d97706;color:#fff;font-size:11px;padding:3px 6px;">🔑 رمز مؤقت</button>` +
+        ` <button type="button" onclick="viewStaffActivityReport('${uid}')" class="nav-btn" style="background:#0f766e;color:#fff;font-size:11px;padding:3px 6px;">📋 حالاته</button>`
       );
     });
 
-    // ترقية شاشة الموارد البشرية والرواتب
+    // 3. ترقية شاشة الموارد البشرية والرواتب
     const hrHeader = Array.from(document.querySelectorAll('h2, h3, h4')).find(el => el.textContent.includes('الموارد البشرية والرواتب'));
     if (hrHeader && !document.getElementById('hf-hr-enhanced-panel')) {
       window.__hfEnhanceExistingHRScreen(hrHeader.parentElement);
@@ -60,17 +59,12 @@
       return;
     }
 
-    // تسمية الخانات الأربع الوسطى بوضوح + إضافة خيار إنستا باي وحساب بنكي وإضافة حساب آخر
-       // ضبط عناوين الخانات الوسطى بالترتيب الصحيح دون إفساد تخطيط الشبكة
     const formGrid = container.querySelector('input[placeholder*="الاسم الكامل"]')?.closest('div')?.parentElement;
     if (formGrid) {
-      const numInputs = Array.from(formGrid.querySelectorAll('input[type="number"]'));
+      const emptyInputs = Array.from(formGrid.querySelectorAll('input')).filter(inp => !inp.placeholder || inp.placeholder === '.');
       const titles = ['الراتب الأساسي (ج.م)', 'البدلات الثابتة (ج.م)', 'نسبة الطبيب / الصيدلي (%)', 'الأجر التأميني (0 = غير مؤمّن)'];
-      numInputs.forEach((inp, i) => {
-        if (titles[i]) {
-          inp.placeholder = titles[i];
-          inp.title = titles[i];
-        }
+      emptyInputs.forEach((inp, i) => {
+        if (titles[i]) { inp.placeholder = titles[i]; inp.title = titles[i]; }
       });
 
       const paySelect = Array.from(formGrid.querySelectorAll('select')).find(s => s.innerHTML.includes('محفظة'));
@@ -91,7 +85,6 @@
         accInput.parentElement.appendChild(addAccBtn);
       }
     }
-
     window.__hfRenderEnhancedStaffAndPayroll(container);
   };
   window.__hfRenderEnhancedStaffAndPayroll = async function(container) {
@@ -103,6 +96,9 @@
       const base = Number(s.base_salary || 0), allow = Number(s.allowances || 0);
       const ins = s.is_insured ? Math.round(Number(s.insured_salary || 0) * 0.11) : 0;
       const insTag = s.is_insured ? `<span style="color:#15803d;font-weight:700;">مؤمّن (${ins} ج)</span>` : '<span style="color:#b45309;">غير مؤمّن</span>';
+      const safeName = String(s.staff_name || '').replace(/'/g, '');
+      const safeJob = String(s.job_title || '').replace(/'/g, '');
+      const safeAcc = String(s.account_or_wallet_no || '-').replace(/'/g, '');
       return `<tr id="hr-row-${s.id}">
         <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${s.staff_name}</strong><br><small>${s.job_title || ''} (${s.department || ''})</small></td>
         <td style="padding:7px;border:1px solid #cbd5e1;">${base + allow} ج.م<br><small>${insTag}</small></td>
@@ -111,9 +107,10 @@
         <td style="padding:7px;border:1px solid #cbd5e1;"><input type="number" id="hr-ded-${s.id}" value="0" min="0" style="width:70px;margin:0;padding:4px;" oninput="recalcHRRowNet('${s.id}',${base + allow - ins})"></td>
         <td style="padding:7px;border:1px solid #cbd5e1;"><input type="number" id="hr-bon-${s.id}" value="0" min="0" style="width:70px;margin:0;padding:4px;" oninput="recalcHRRowNet('${s.id}',${base + allow - ins})"></td>
         <td style="padding:7px;border:1px solid #cbd5e1;font-weight:900;color:#065f46;" id="hr-net-${s.id}">${base + allow - ins} ج.م</td>
-        <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">
-          <button type="button" onclick="editHRProfileModal('${s.id}')" class="nav-btn" style="font-size:11px;padding:3px 6px;">✏️</button>
-          <button type="button" onclick="deleteHRProfile('${s.id}')" class="nav-btn" style="background:#dc2626;color:#fff;font-size:11px;padding:3px 6px;">🗑️</button>
+        <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;white-space:nowrap;">
+          <button type="button" onclick="editHRProfileModal('${s.id}')" class="nav-btn" style="font-size:11px;padding:3px 6px;" title="تعديل كافة البيانات">✏️</button>
+          <button type="button" onclick="printStaffPayslip('${s.id}','${safeName}','${safeJob}',${base + allow},${ins},'${safeAcc}')" class="nav-btn" style="background:#0369a1;color:#fff;font-size:11px;padding:3px 6px;" title="طباعة مفردات المرتب">🖨️</button>
+          <button type="button" onclick="deleteHRProfile('${s.id}')" class="nav-btn" style="background:#dc2626;color:#fff;font-size:11px;padding:3px 6px;" title="حذف">🗑️</button>
         </td>
       </tr>`;
     }).join('') || '<tr><td colspan="8" style="text-align:center;padding:12px;">لا يوجد عاملون مسجلون</td></tr>';
@@ -123,7 +120,7 @@
     box.innerHTML = `
       <h4 style="margin:0 0 10px;color:#064e3b;">⚙️ إدارة الطاقم، الغياب، الخصومات، والمكافآت (${monthStr})</h4>
       <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;">
-        <thead><tr style="background:#0f766e;color:#fff;"><th style="padding:7px;">الموظف / الطبيب</th><th>الراتب والتأمين</th><th>وسيلة التحويل</th><th>أيام غياب</th><th>خصم / سلفة</th><th>مكافأة / نسبة</th><th>الصافي المستحق</th><th>تعديل / حذف</th></tr></thead>
+        <thead><tr style="background:#0f766e;color:#fff;"><th style="padding:7px;">الموظف / الطبيب</th><th>الراتب والتأمين</th><th>وسيلة التحويل</th><th>أيام غياب</th><th>خصم / سلفة</th><th>مكافأة / نسبة</th><th>الصافي المستحق</th><th>إجراءات</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table></div>`;
     container.appendChild(box);
@@ -206,19 +203,39 @@
     alert('✅ تم حذف السجل بنجاح.');
   };
 
-  // إصدار رمز دخول مؤقت (OTP/Temp Code) في حالة نسيان كلمة المرور
+  window.printStaffPayslip = function(id, staffName, jobTitle, baseTotal, insAmount, accInfo) {
+    const abs = Number(document.getElementById('hr-abs-' + id)?.value || 0);
+    const ded = Number(document.getElementById('hr-ded-' + id)?.value || 0);
+    const bon = Number(document.getElementById('hr-bon-' + id)?.value || 0);
+    const netText = document.getElementById('hr-net-' + id)?.textContent || (baseTotal + ' ج.م');
+    const w = window.open('', '_blank', 'width=650,height=650');
+    w.document.write(
+      '<html lang="ar" dir="rtl"><head><title>مفردات مرتب - ' + staffName + '</title></head>' +
+      '<body style="font-family:Tahoma,Arial,sans-serif;padding:24px;border:2px solid #064e3b;margin:12px;">' +
+      '<h3 style="text-align:center;color:#064e3b;margin:0;">🏛 مؤسسة الحافظ للتنمية والخدمات</h3>' +
+      '<p style="text-align:center;font-size:12px;color:#475569;">إيصال استلام راتب / مستحقات شهر (' + new Date().toISOString().slice(0, 7) + ')</p><hr>' +
+      '<p><strong>الاسم:</strong> ' + staffName + ' &nbsp;|&nbsp; <strong>الوظيفة:</strong> ' + jobTitle + '</p>' +
+      '<p><strong>وسيلة التحويل:</strong> ' + accInfo + '</p>' +
+      '<table border="1" cellpadding="8" style="width:100%;border-collapse:collapse;text-align:center;margin:14px 0;font-size:13px;">' +
+      '<tr style="background:#064e3b;color:#fff;"><th>الأساسي والبدلات</th><th>استقطاع التأمينات</th><th>أيام الغياب</th><th>الخصومات / السلف</th><th>المكافآت / النسبة</th><th>صافي المستحق</th></tr>' +
+      '<tr><td>' + baseTotal + ' ج.م</td><td>' + insAmount + ' ج.م</td><td>' + abs + ' يوم</td><td>' + ded + ' ج.م</td><td>' + bon + ' ج.م</td><td><strong>' + netText + '</strong></td></tr></table>' +
+      '<div style="display:flex;justify-content:space-between;margin-top:36px;font-weight:700;"><div>توقيع المستلم: .................</div><div>اعتماد أمين الصندوق: .................</div></div>' +
+      '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>'
+    );
+    w.document.close();
+  };
+
   window.issueTempResetCode = async function(userId) {
     const { data: u } = await window.supabaseClient.from('users_profiles').select('*').eq('id', userId).single();
     if (!u) return;
     const tempCode = String(Math.floor(100000 + Math.random() * 900000));
     await window.supabaseClient.from('users_profiles').update({ temp_code: tempCode, must_change_password: true }).eq('id', userId);
-    alert(`🔑 تم إصدار رمز الدخول المؤقت بنجاح!\n\nالعضو: ${u.full_name}\nالرمز المؤقت: ${tempCode}\n\n(سيُطلب منه تعيين كلمة مرور جديدة مشفرة فور دخوله بهذا الرمز)`);
+    alert(`🔑 تم إصدار رمز الدخول المؤقت بنجاح!\n\nالعضو: ${u.full_name}\nالرمز المؤقت: ${tempCode}\n\n(سيُطلب منه تعيين كلمة مرور جديدة فور دخوله)`);
     if (u.phone && typeof window.triggerInstantWhatsApp === 'function') {
-      window.triggerInstantWhatsApp(u.phone, `مرحباً أ/ ${u.full_name}\nتم إصدار رمز دخول مؤقت لك في منصة مؤسسة الحافظ: ${tempCode}\nيرجى تسجيل الدخول به وتعيين كلمة مرور جديدة.`);
+      window.triggerInstantWhatsApp(u.phone, `مرحباً أ/ ${u.full_name}\nرمز الدخول المؤقت الخاص بك في منصة مؤسسة الحافظ: ${tempCode}\nيرجى تسجيل الدخول به وتعيين كلمة مرور جديدة.`);
     }
   };
 
-  // تقرير مراجعة وطباعة جميع الحالات التي تمت من خلال الموظف / الباحث / الطبيب
   window.viewStaffActivityReport = async function(userId) {
     const { data: u } = await window.supabaseClient.from('users_profiles').select('*').eq('id', userId).single();
     if (!u) return;
@@ -226,16 +243,15 @@
       window.supabaseClient.from('families').select('tracking_code, applicant_name, village_hamlet, status, created_at').eq('assigned_researcher_id', userId).order('created_at', { ascending: false }),
       window.supabaseClient.from('medical_tickets').select('ticket_code, patient_name, specialty_or_service, visit_date, status').ilike('doctor_name', `%${u.full_name}%`).order('created_at', { ascending: false }).limit(60)
     ]);
-
     const famRows = (fams || []).map(f => `<tr><td>${f.tracking_code}</td><td>${f.applicant_name || '-'}</td><td>${f.village_hamlet || '-'}</td><td>${f.status}</td><td>${(f.created_at || '').slice(0, 10)}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد حالات أسر مسجلة باسمه</td></tr>';
     const tkRows = (tks || []).map(t => `<tr><td>${t.ticket_code}</td><td>${t.patient_name}</td><td>${t.specialty_or_service || '-'}</td><td>${t.visit_date || '-'}</td></tr>`).join('') || '<tr><td colspan="4">لا توجد تذاكر طبية مسجلة باسمه</td></tr>';
 
     const w = window.open('', '_blank', 'width=850,height=750');
     w.document.write(
-      '<html lang="ar" dir="rtl"><head><title>سجل إنجازات ومراجعة - ' + u.full_name + '</title>' +
+      '<html lang="ar" dir="rtl"><head><title>سجل مراجعة - ' + u.full_name + '</title>' +
       '<style>body{font-family:Tahoma,Arial,sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px;}th,td{border:1px solid #94a3b8;padding:7px;text-align:center;}th{background:#064e3b;color:#fff;}</style></head>' +
       '<body><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #064e3b;padding-bottom:10px;margin-bottom:14px;">' +
-      '<div><strong style="font-size:18px;color:#064e3b;">📋 كشف مراجعة الحالات والأعمال المنفذة</strong><div>العضو: <b>' + u.full_name + '</b> (' + (u.job_title || u.role) + ')</div></div>' +
+      '<div><strong style="font-size:18px;color:#064e3b;">🏛 مؤسسة الحافظ للتنمية والخدمات — كشف مراجعة الحالات والأعمال</strong><div>العضو: <b>' + u.full_name + '</b> (' + (u.job_title || u.role) + ')</div></div>' +
       '<button onclick="window.print()" style="background:#064e3b;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:700;">🖨️ طباعة الكشف</button></div>' +
       '<h4>1️⃣ الحالات الاجتماعية والأبحاث الميدانية (' + (fams || []).length + ' حالة)</h4>' +
       '<table><thead><tr><th>كود الحالة</th><th>اسم المستفيد</th><th>القرية</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>' + famRows + '</tbody></table>' +
