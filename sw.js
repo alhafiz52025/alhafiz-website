@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alhafiz-offline-v13';
+const CACHE_NAME = 'alhafiz-offline-v15';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const CORE_ASSETS = [
   './offline-realtime-engine.js',
   './security-hardening.js',
   './waiting-screen-ui.js',
+  './hr-payroll-dashboard.js',
   './logo.jpg'
 ];
 
