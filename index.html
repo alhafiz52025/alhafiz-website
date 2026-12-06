@@ -4,6 +4,13 @@
 <meta name="theme-color" content="#064e3b">
 <link rel="apple-touch-icon" href="logo.jpg">
 <head>
+  <script>
+  if (location.pathname.includes('waiting-screen') || location.search.includes('screen=waiting')) {
+    fetch('./waiting-screen.html').then(r => r.text()).then(html => {
+      if (html.includes('startWaitingScreen')) { document.open(); document.write(html); document.close(); }
+    });
+  }
+</script>
   <meta name="google-site-verification" content="STtYmqNW3STd8ADTApu_nEtoncSW9tr44hJT4sdYZis" />
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
