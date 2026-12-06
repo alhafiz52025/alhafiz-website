@@ -1,4 +1,4 @@
-// hr-payroll-dashboard.js - النسخة الكاملة الشاملة لإدارة الطاقم والرواتب والرمز المؤقت وسجل الحالات
+// hr-payroll-dashboard.js - إدارة طاقم المجمع الطبي والمؤسسة والرواتب والتأمينات وسجل الأعمال
 (function() {
   function canManageHR() {
     const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
@@ -8,66 +8,22 @@
     return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role) || perms.includes('hr_payroll');
   }
 
-    let isApplyingHRPatch = false;
-  const mainObserver = new MutationObserver(() => {
-    if (isApplyingHRPatch) return;
-    isApplyingHRPatch = true;
-    setTimeout(() => {
-      try {
-        // 1. حقن صلاحيات المجمع الطبي والرواتب في تبويب الأعضاء
-        const permBox = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('صلاحيات لوحة الإدارة (للإداريين فقط)'));
-        const grid = permBox ? permBox.querySelector('div') : null;
-        if (grid && !document.getElementById('chk-perm-med-complex')) {
-          [
-            { val: 'medical_complex', label: '🏥 المجمع الطبي والمراكز' },
-            { val: 'medical_reports', label: '📊 تقارير المجمع الطبي والمالية' },
-            { val: 'hr_payroll', label: '💳 الموارد البشرية والرواتب' }
-          ].forEach(item => {
-            const lbl = document.createElement('label');
-            lbl.id = 'chk-perm-' + item.val.replace('_', '-');
-            lbl.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#064e3b;cursor:pointer;';
-            lbl.innerHTML = `<input type="checkbox" class="adm-perm-chk" value="${item.val}"> ${item.label}`;
-            grid.appendChild(lbl);
-          });
-        }
-
-        // 2. ترقية شاشة الموارد البشرية والرواتب
-        const hrHeader = Array.from(document.querySelectorAll('h2, h3, h4')).find(el => el.textContent && el.textContent.includes('الموارد البشرية والرواتب'));
-        if (hrHeader && !document.getElementById('hf-hr-enhanced-panel')) {
-          window.__hfEnhanceExistingHRScreen(hrHeader.parentElement);
-        }
-      } finally {
-        isApplyingHRPatch = false;
+  // مراقب خفيف وآمن لشاشة الموارد البشرية فقط (لا يلمس تبويب الأعضاء نهائياً)
+  let hrTimer = null;
+  const hrObserver = new MutationObserver(() => {
+    if (hrTimer) return;
+    hrTimer = setTimeout(() => {
+      hrTimer = null;
+      const hrHeader = Array.from(document.querySelectorAll('h2, h3, h4')).find(el => el.textContent && el.textContent.includes('الموارد البشرية والرواتب'));
+      if (hrHeader && !document.getElementById('hf-hr-enhanced-panel')) {
+        window.__hfEnhanceExistingHRScreen(hrHeader.parentElement);
       }
-    }, 120);
+    }, 150);
   });
-  mainObserver.observe(document.body, { childList: true, subtree: true });
-
-
-    // 2. حقن أزرار (🔑 رمز مؤقت) و (📋 حالاته) في جدول الأعضاء الموجود
-    document.querySelectorAll('button[onclick*="toggleUserStatus"]').forEach(btn => {
-      const tr = btn.closest('tr');
-      if (!tr || tr.dataset.hrActionsAdded) return;
-      const m = btn.getAttribute('onclick').match(/['"]([^'"]+)['"]/);
-      if (!m || !m[1]) return;
-      tr.dataset.hrActionsAdded = '1';
-      const uid = m[1];
-      btn.parentElement.insertAdjacentHTML('beforeend',
-        ` <button type="button" onclick="issueTempResetCode('${uid}')" class="nav-btn" style="background:#d97706;color:#fff;font-size:11px;padding:3px 6px;">🔑 رمز مؤقت</button>` +
-        ` <button type="button" onclick="viewStaffActivityReport('${uid}')" class="nav-btn" style="background:#0f766e;color:#fff;font-size:11px;padding:3px 6px;">📋 حالاته</button>`
-      );
-    });
-
-    // 3. ترقية شاشة الموارد البشرية والرواتب
-    const hrHeader = Array.from(document.querySelectorAll('h2, h3, h4')).find(el => el.textContent.includes('الموارد البشرية والرواتب'));
-    if (hrHeader && !document.getElementById('hf-hr-enhanced-panel')) {
-      window.__hfEnhanceExistingHRScreen(hrHeader.parentElement);
-    }
-  });
-  mainObserver.observe(document.body, { childList: true, subtree: true });
+  hrObserver.observe(document.body, { childList: true, subtree: true });
 
   window.__hfEnhanceExistingHRScreen = async function(container) {
-    if (!container) return;
+    if (!container || document.getElementById('hf-hr-enhanced-panel')) return;
     const marker = document.createElement('div');
     marker.id = 'hf-hr-enhanced-panel';
     container.prepend(marker);
@@ -79,10 +35,16 @@
 
     const formGrid = container.querySelector('input[placeholder*="الاسم الكامل"]')?.closest('div')?.parentElement;
     if (formGrid) {
-      const emptyInputs = Array.from(formGrid.querySelectorAll('input')).filter(inp => !inp.placeholder || inp.placeholder === '.');
+      const midInputs = Array.from(formGrid.querySelectorAll('input')).filter(inp => inp.type === 'number' || inp.value === '0' || !inp.placeholder);
       const titles = ['الراتب الأساسي (ج.م)', 'البدلات الثابتة (ج.م)', 'نسبة الطبيب / الصيدلي (%)', 'الأجر التأميني (0 = غير مؤمّن)'];
-      emptyInputs.forEach((inp, i) => {
-        if (titles[i]) { inp.placeholder = titles[i]; inp.title = titles[i]; }
+      midInputs.slice(0, 4).forEach((inp, i) => {
+        if (!inp.dataset.titled) {
+          inp.dataset.titled = '1';
+          const lbl = document.createElement('span');
+          lbl.style.cssText = 'display:block;font-size:10.5px;font-weight:800;color:#065f46;margin-bottom:2px;';
+          lbl.textContent = titles[i];
+          inp.parentElement.insertBefore(lbl, inp);
+        }
       });
 
       const paySelect = Array.from(formGrid.querySelectorAll('select')).find(s => s.innerHTML.includes('محفظة'));
@@ -106,17 +68,25 @@
     window.__hfRenderEnhancedStaffAndPayroll(container);
   };
   window.__hfRenderEnhancedStaffAndPayroll = async function(container) {
-    const { data: staff } = await window.supabaseClient.from('staff_payroll_profiles').select('*').order('created_at', { ascending: false });
+    const { data: staff } = await window.supabaseClient
+      .from('staff_payroll_profiles')
+      .select('*')
+      .order('created_at', { ascending: false });
     const list = Array.isArray(staff) ? staff : [];
     const monthStr = new Date().toISOString().slice(0, 7);
 
     const rowsHtml = list.map(s => {
-      const base = Number(s.base_salary || 0), allow = Number(s.allowances || 0);
+      const base = Number(s.base_salary || 0);
+      const allow = Number(s.allowances || 0);
       const ins = s.is_insured ? Math.round(Number(s.insured_salary || 0) * 0.11) : 0;
-      const insTag = s.is_insured ? `<span style="color:#15803d;font-weight:700;">مؤمّن (${ins} ج)</span>` : '<span style="color:#b45309;">غير مؤمّن</span>';
+      const insTag = s.is_insured
+        ? `<span style="color:#15803d;font-weight:700;">مؤمّن (${ins} ج)</span>`
+        : '<span style="color:#b45309;">غير مؤمّن</span>';
       const safeName = String(s.staff_name || '').replace(/'/g, '');
       const safeJob = String(s.job_title || '').replace(/'/g, '');
       const safeAcc = String(s.account_or_wallet_no || '-').replace(/'/g, '');
+      const safeNid = String(s.national_id || '').replace(/'/g, '');
+
       return `<tr id="hr-row-${s.id}">
         <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${s.staff_name}</strong><br><small>${s.job_title || ''} (${s.department || ''})</small></td>
         <td style="padding:7px;border:1px solid #cbd5e1;">${base + allow} ج.م<br><small>${insTag}</small></td>
@@ -126,8 +96,10 @@
         <td style="padding:7px;border:1px solid #cbd5e1;"><input type="number" id="hr-bon-${s.id}" value="0" min="0" style="width:70px;margin:0;padding:4px;" oninput="recalcHRRowNet('${s.id}',${base + allow - ins})"></td>
         <td style="padding:7px;border:1px solid #cbd5e1;font-weight:900;color:#065f46;" id="hr-net-${s.id}">${base + allow - ins} ج.م</td>
         <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;white-space:nowrap;">
-          <button type="button" onclick="editHRProfileModal('${s.id}')" class="nav-btn" style="font-size:11px;padding:3px 6px;" title="تعديل كافة البيانات">✏️</button>
-          <button type="button" onclick="printStaffPayslip('${s.id}','${safeName}','${safeJob}',${base + allow},${ins},'${safeAcc}')" class="nav-btn" style="background:#0369a1;color:#fff;font-size:11px;padding:3px 6px;" title="طباعة مفردات المرتب">🖨️</button>
+          <button type="button" onclick="editHRProfileModal('${s.id}')" class="nav-btn" style="font-size:11px;padding:3px 6px;" title="تعديل">✏️</button>
+          <button type="button" onclick="printStaffPayslip('${s.id}','${safeName}','${safeJob}',${base + allow},${ins},'${safeAcc}')" class="nav-btn" style="background:#0369a1;color:#fff;font-size:11px;padding:3px 6px;" title="مفردات مرتب">🖨️</button>
+          <button type="button" onclick="openStaffCasesByName('${safeName}','${safeNid}')" class="nav-btn" style="background:#0f766e;color:#fff;font-size:11px;padding:3px 6px;" title="حالاته">📋</button>
+          <button type="button" onclick="issueTempResetByName('${safeName}','${safeNid}')" class="nav-btn" style="background:#d97706;color:#fff;font-size:11px;padding:3px 6px;" title="رمز مؤقت">🔑</button>
           <button type="button" onclick="deleteHRProfile('${s.id}')" class="nav-btn" style="background:#dc2626;color:#fff;font-size:11px;padding:3px 6px;" title="حذف">🗑️</button>
         </td>
       </tr>`;
@@ -135,70 +107,64 @@
 
     const box = document.createElement('div');
     box.style.cssText = 'margin-top:16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:14px;';
-    box.innerHTML = `
-      <h4 style="margin:0 0 10px;color:#064e3b;">⚙️ إدارة الطاقم، الغياب، الخصومات، والمكافآت (${monthStr})</h4>
+    box.innerHTML = `<h4 style="margin:0 0 10px;color:#064e3b;">⚙️ إدارة الطاقم، الغياب، الخصم، والمكافآت (${monthStr})</h4>
       <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;">
-        <thead><tr style="background:#0f766e;color:#fff;"><th style="padding:7px;">الموظف / الطبيب</th><th>الراتب والتأمين</th><th>وسيلة التحويل</th><th>أيام غياب</th><th>خصم / سلفة</th><th>مكافأة / نسبة</th><th>الصافي المستحق</th><th>إجراءات</th></tr></thead>
-        <tbody>${rowsHtml}</tbody>
-      </table></div>`;
+      <thead><tr style="background:#0f766e;color:#fff;"><th style="padding:7px;">الموظف / الطبيب</th><th>الراتب والتأمين</th><th>وسيلة التحويل</th><th>غياب</th><th>خصم</th><th>مكافأة</th><th>الصافي</th><th>إجراءات</th></tr></thead>
+      <tbody>${rowsHtml}</tbody></table></div>`;
     container.appendChild(box);
   };
 
   window.recalcHRRowNet = function(id, baseAfterIns) {
-    const absDays = Number(document.getElementById('hr-abs-' + id)?.value || 0);
+    const abs = Number(document.getElementById('hr-abs-' + id)?.value || 0);
     const ded = Number(document.getElementById('hr-ded-' + id)?.value || 0);
     const bon = Number(document.getElementById('hr-bon-' + id)?.value || 0);
     const dayRate = baseAfterIns > 0 ? (baseAfterIns / 30) : 0;
-    const net = Math.max(0, Math.round(baseAfterIns - (absDays * dayRate) - ded + bon));
     const el = document.getElementById('hr-net-' + id);
-    if (el) el.textContent = net + ' ج.م';
+    if (el) el.textContent = Math.max(0, Math.round(baseAfterIns - (abs * dayRate) - ded + bon)) + ' ج.م';
   };
-
   window.editHRProfileModal = async function(id) {
     const { data: s } = await window.supabaseClient.from('staff_payroll_profiles').select('*').eq('id', id).single();
     if (!s) return;
     document.getElementById('hf-hr-edit-modal')?.remove();
-
-    const modal = document.createElement('div');
-    modal.id = 'hf-hr-edit-modal';
-    modal.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
-    modal.innerHTML = `
-      <div style="background:#fff;border-radius:16px;max-width:650px;width:100%;padding:20px;max-height:90vh;overflow-y:auto;">
-        <h3 style="margin:0 0 12px;color:#064e3b;">✏️ تعديل كافة بيانات الموظف / الطبيب</h3>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
-          <div><label style="font-size:11px;font-weight:700;">الاسم الكامل *</label><input id="ed-hr-name" value="${s.staff_name || ''}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">الرقم القومي</label><input id="ed-hr-nid" maxlength="14" value="${s.national_id || ''}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">الهاتف</label><input id="ed-hr-phone" maxlength="11" value="${s.phone || ''}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">المسمى الوظيفي</label><input id="ed-hr-job" value="${s.job_title || ''}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">القسم</label><input id="ed-hr-dept" value="${s.department || ''}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">نظام التعاقد</label><select id="ed-hr-ctype" style="margin:0;"><option value="fixed" ${s.contract_type==='fixed'?'selected':''}>أجر شهري ثابت</option><option value="percentage" ${s.contract_type==='percentage'?'selected':''}>نسبة فقط</option><option value="mixed" ${s.contract_type==='mixed'?'selected':''}>أساسي + نسبة</option></select></div>
-          <div><label style="font-size:11px;font-weight:700;">الراتب الأساسي (ج.م)</label><input id="ed-hr-base" type="number" value="${s.base_salary || 0}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">البدلات الثابتة (ج.م)</label><input id="ed-hr-allow" type="number" value="${s.allowances || 0}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">نسبة الطبيب / الصيدلي (%)</label><input id="ed-hr-rate" type="number" value="${s.percentage_rate || 0}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">حالة التأمينات</label><select id="ed-hr-ins" style="margin:0;"><option value="false" ${!s.is_insured?'selected':''}>❌ غير مؤمّن عليه</option><option value="true" ${s.is_insured?'selected':''}>✅ مؤمّن عليه</option></select></div>
-          <div><label style="font-size:11px;font-weight:700;">الأجر التأميني (ج.م)</label><input id="ed-hr-inssal" type="number" value="${s.insured_salary || 0}" style="margin:0;"></div>
-          <div><label style="font-size:11px;font-weight:700;">وسيلة الصرف الرئيسية</label><select id="ed-hr-pay" style="margin:0;"><option value="instapay" ${s.payout_method==='instapay'?'selected':''}>⚡ إنستا باي</option><option value="bank" ${s.payout_method==='bank'?'selected':''}>🏦 حساب بنكي</option><option value="wallet" ${s.payout_method==='wallet'?'selected':''}>📱 محفظة</option><option value="cash" ${s.payout_method==='cash'?'selected':''}>💵 نقدي</option></select></div>
-          <div><label style="font-size:11px;font-weight:700;">اسم البنك (إن وجد)</label><input id="ed-hr-bank" value="${s.bank_name || ''}" style="margin:0;"></div>
-          <div style="grid-column:1/-1;"><label style="font-size:11px;font-weight:700;">الحسابات المسجلة (بنك / إنستا باي / محفظة)</label>
-            <div style="display:flex;gap:6px;"><input id="ed-hr-acc" value="${s.account_or_wallet_no || ''}" style="margin:0;flex:1;">
-            <button type="button" onclick="const v=prompt('أضف حساباً إضافياً:');if(v){const el=document.getElementById('ed-hr-acc');el.value=(el.value?el.value+' | ':'')+v.trim();}" class="nav-btn" style="background:#e0f2fe;color:#0369a1;margin:0;font-size:11px;">➕ حساب آخر</button></div>
-          </div>
-        </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
-          <button type="button" onclick="document.getElementById('hf-hr-edit-modal').remove()" class="nav-btn">إلغاء</button>
-          <button type="button" onclick="saveFullHRProfileEdit('${s.id}')" class="action-btn" style="margin:0;">💾 حفظ كافة التعديلات</button>
-        </div>
-      </div>`;
-    document.body.appendChild(modal);
+    const m = document.createElement('div');
+    m.id = 'hf-hr-edit-modal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML =
+      '<div style="background:#fff;border-radius:16px;max-width:620px;width:100%;padding:20px;max-height:90vh;overflow-y:auto;">' +
+        '<h3 style="margin:0 0 12px;color:#064e3b;">✏️ تعديل كافة بيانات الموظف / الطبيب</h3>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">' +
+          '<div><label style="font-size:11px;font-weight:700;">الاسم الكامل</label><input id="ed-hr-name" value="' + (s.staff_name || '') + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">الرقم القومي</label><input id="ed-hr-nid" maxlength="14" value="' + (s.national_id || '') + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">الهاتف</label><input id="ed-hr-phone" maxlength="11" value="' + (s.phone || '') + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">المسمى الوظيفي</label><input id="ed-hr-job" value="' + (s.job_title || '') + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">القسم</label><input id="ed-hr-dept" value="' + (s.department || '') + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">الراتب الأساسي</label><input id="ed-hr-base" type="number" value="' + (s.base_salary || 0) + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">البدلات الثابتة</label><input id="ed-hr-allow" type="number" value="' + (s.allowances || 0) + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">نسبة الطبيب (%)</label><input id="ed-hr-rate" type="number" value="' + (s.percentage_rate || 0) + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">التأمينات</label><select id="ed-hr-ins" style="margin:0;"><option value="false"' + (!s.is_insured ? ' selected' : '') + '>❌ غير مؤمّن</option><option value="true"' + (s.is_insured ? ' selected' : '') + '>✅ مؤمّن عليه</option></select></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">الأجر التأميني</label><input id="ed-hr-inssal" type="number" value="' + (s.insured_salary || 0) + '" style="margin:0;"></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">وسيلة الصرف</label><select id="ed-hr-pay" style="margin:0;"><option value="instapay"' + (s.payout_method === 'instapay' ? ' selected' : '') + '>⚡ إنستا باي</option><option value="bank"' + (s.payout_method === 'bank' ? ' selected' : '') + '>🏦 حساب بنكي</option><option value="wallet"' + (s.payout_method === 'wallet' ? ' selected' : '') + '>📱 محفظة</option><option value="cash"' + (s.payout_method === 'cash' ? ' selected' : '') + '>💵 نقدي</option></select></div>' +
+          '<div><label style="font-size:11px;font-weight:700;">اسم البنك</label><input id="ed-hr-bank" value="' + (s.bank_name || '') + '" style="margin:0;"></div>' +
+          '<div style="grid-column:1/-1;"><label style="font-size:11px;font-weight:700;">الحسابات (بنك / إنستا / محفظة)</label>' +
+            '<div style="display:flex;gap:6px;"><input id="ed-hr-acc" value="' + (s.account_or_wallet_no || '') + '" style="margin:0;flex:1;">' +
+            '<button type="button" onclick="const v=prompt(\'أضف حساباً إضافياً:\');if(v){const e=document.getElementById(\'ed-hr-acc\');e.value=(e.value?e.value+\' | \':\'\')+v.trim();}" class="nav-btn" style="background:#e0f2fe;color:#0369a1;margin:0;font-size:11px;">➕ حساب آخر</button></div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">' +
+          '<button type="button" onclick="document.getElementById(\'hf-hr-edit-modal\').remove()" class="nav-btn">إلغاء</button>' +
+          '<button type="button" onclick="saveFullHRProfileEdit(\'' + s.id + '\')" class="action-btn" style="margin:0;">💾 حفظ التعديلات</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
   };
+
   window.saveFullHRProfileEdit = async function(id) {
-    const payload = {
+    await window.supabaseClient.from('staff_payroll_profiles').update({
       staff_name: document.getElementById('ed-hr-name').value.trim(),
       national_id: document.getElementById('ed-hr-nid').value.trim(),
       phone: document.getElementById('ed-hr-phone').value.trim(),
       job_title: document.getElementById('ed-hr-job').value.trim(),
       department: document.getElementById('ed-hr-dept').value.trim(),
-      contract_type: document.getElementById('ed-hr-ctype').value,
       base_salary: Number(document.getElementById('ed-hr-base').value || 0),
       allowances: Number(document.getElementById('ed-hr-allow').value || 0),
       percentage_rate: Number(document.getElementById('ed-hr-rate').value || 0),
@@ -207,8 +173,7 @@
       payout_method: document.getElementById('ed-hr-pay').value,
       bank_name: document.getElementById('ed-hr-bank').value.trim(),
       account_or_wallet_no: document.getElementById('ed-hr-acc').value.trim()
-    };
-    await window.supabaseClient.from('staff_payroll_profiles').update(payload).eq('id', id);
+    }).eq('id', id);
     document.getElementById('hf-hr-edit-modal')?.remove();
     document.getElementById('hf-hr-enhanced-panel')?.remove();
     alert('✅ تم تحديث كافة بيانات الموظف بنجاح.');
@@ -218,9 +183,7 @@
     if (!confirm('⚠️ هل أنت متأكد من حذف هذا الموظف نهائياً من سجل الرواتب؟')) return;
     await window.supabaseClient.from('staff_payroll_profiles').delete().eq('id', id);
     document.getElementById('hr-row-' + id)?.remove();
-    alert('✅ تم حذف السجل بنجاح.');
   };
-
   window.printStaffPayslip = function(id, staffName, jobTitle, baseTotal, insAmount, accInfo) {
     const abs = Number(document.getElementById('hr-abs-' + id)?.value || 0);
     const ded = Number(document.getElementById('hr-ded-' + id)?.value || 0);
@@ -231,52 +194,56 @@
       '<html lang="ar" dir="rtl"><head><title>مفردات مرتب - ' + staffName + '</title></head>' +
       '<body style="font-family:Tahoma,Arial,sans-serif;padding:24px;border:2px solid #064e3b;margin:12px;">' +
       '<h3 style="text-align:center;color:#064e3b;margin:0;">🏛 مؤسسة الحافظ للتنمية والخدمات</h3>' +
-      '<p style="text-align:center;font-size:12px;color:#475569;">إيصال استلام راتب / مستحقات شهر (' + new Date().toISOString().slice(0, 7) + ')</p><hr>' +
-      '<p><strong>الاسم:</strong> ' + staffName + ' &nbsp;|&nbsp; <strong>الوظيفة:</strong> ' + jobTitle + '</p>' +
+      '<p style="text-align:center;font-size:12px;color:#475569;">إيصال استلام راتب شهر (' + new Date().toISOString().slice(0, 7) + ')</p><hr>' +
+      '<p><strong>الاسم:</strong> ' + staffName + ' | <strong>الوظيفة:</strong> ' + jobTitle + '</p>' +
       '<p><strong>وسيلة التحويل:</strong> ' + accInfo + '</p>' +
       '<table border="1" cellpadding="8" style="width:100%;border-collapse:collapse;text-align:center;margin:14px 0;font-size:13px;">' +
-      '<tr style="background:#064e3b;color:#fff;"><th>الأساسي والبدلات</th><th>استقطاع التأمينات</th><th>أيام الغياب</th><th>الخصومات / السلف</th><th>المكافآت / النسبة</th><th>صافي المستحق</th></tr>' +
-      '<tr><td>' + baseTotal + ' ج.م</td><td>' + insAmount + ' ج.م</td><td>' + abs + ' يوم</td><td>' + ded + ' ج.م</td><td>' + bon + ' ج.م</td><td><strong>' + netText + '</strong></td></tr></table>' +
+      '<tr style="background:#064e3b;color:#fff;"><th>الأساسي والبدلات</th><th>التأمينات</th><th>الغياب</th><th>الخصومات</th><th>المكافآت</th><th>الصافي</th></tr>' +
+      '<tr><td>' + baseTotal + ' ج</td><td>' + insAmount + ' ج</td><td>' + abs + ' يوم</td><td>' + ded + ' ج</td><td>' + bon + ' ج</td><td><strong>' + netText + '</strong></td></tr></table>' +
       '<div style="display:flex;justify-content:space-between;margin-top:36px;font-weight:700;"><div>توقيع المستلم: .................</div><div>اعتماد أمين الصندوق: .................</div></div>' +
       '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>'
     );
     w.document.close();
   };
 
-  window.issueTempResetCode = async function(userId) {
-    const { data: u } = await window.supabaseClient.from('users_profiles').select('*').eq('id', userId).single();
-    if (!u) return;
-    const tempCode = String(Math.floor(100000 + Math.random() * 900000));
-    await window.supabaseClient.from('users_profiles').update({ temp_code: tempCode, must_change_password: true }).eq('id', userId);
-    alert(`🔑 تم إصدار رمز الدخول المؤقت بنجاح!\n\nالعضو: ${u.full_name}\nالرمز المؤقت: ${tempCode}\n\n(سيُطلب منه تعيين كلمة مرور جديدة فور دخوله)`);
-    if (u.phone && typeof window.triggerInstantWhatsApp === 'function') {
-      window.triggerInstantWhatsApp(u.phone, `مرحباً أ/ ${u.full_name}\nرمز الدخول المؤقت الخاص بك في منصة مؤسسة الحافظ: ${tempCode}\nيرجى تسجيل الدخول به وتعيين كلمة مرور جديدة.`);
-    }
-  };
-
-  window.viewStaffActivityReport = async function(userId) {
-    const { data: u } = await window.supabaseClient.from('users_profiles').select('*').eq('id', userId).single();
-    if (!u) return;
+  window.openStaffCasesByName = async function(staffName, nid) {
+    let q = window.supabaseClient.from('users_profiles').select('*').limit(1);
+    q = nid ? q.eq('national_id', nid) : q.ilike('full_name', '%' + staffName + '%');
+    const { data } = await q;
+    const u = data && data[0];
+    if (!u) return alert('⚠️ هذا الموظف مسجل في الرواتب فقط وليس له حساب دخول في الأعضاء.');
     const [{ data: fams }, { data: tks }] = await Promise.all([
-      window.supabaseClient.from('families').select('tracking_code, applicant_name, village_hamlet, status, created_at').eq('assigned_researcher_id', userId).order('created_at', { ascending: false }),
-      window.supabaseClient.from('medical_tickets').select('ticket_code, patient_name, specialty_or_service, visit_date, status').ilike('doctor_name', `%${u.full_name}%`).order('created_at', { ascending: false }).limit(60)
+      window.supabaseClient.from('families').select('tracking_code, applicant_name, village_hamlet, status, created_at').eq('assigned_researcher_id', u.id).order('created_at', { ascending: false }),
+      window.supabaseClient.from('medical_tickets').select('ticket_code, patient_name, specialty_or_service, visit_date').ilike('doctor_name', '%' + u.full_name + '%').order('created_at', { ascending: false }).limit(60)
     ]);
-    const famRows = (fams || []).map(f => `<tr><td>${f.tracking_code}</td><td>${f.applicant_name || '-'}</td><td>${f.village_hamlet || '-'}</td><td>${f.status}</td><td>${(f.created_at || '').slice(0, 10)}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد حالات أسر مسجلة باسمه</td></tr>';
-    const tkRows = (tks || []).map(t => `<tr><td>${t.ticket_code}</td><td>${t.patient_name}</td><td>${t.specialty_or_service || '-'}</td><td>${t.visit_date || '-'}</td></tr>`).join('') || '<tr><td colspan="4">لا توجد تذاكر طبية مسجلة باسمه</td></tr>';
-
+    const famRows = (fams || []).map(f => '<tr><td>' + f.tracking_code + '</td><td>' + (f.applicant_name || '-') + '</td><td>' + (f.village_hamlet || '-') + '</td><td>' + f.status + '</td><td>' + (f.created_at || '').slice(0, 10) + '</td></tr>').join('') || '<tr><td colspan="5">لا توجد حالات أسر مسجلة باسمه</td></tr>';
+    const tkRows = (tks || []).map(t => '<tr><td>' + t.ticket_code + '</td><td>' + t.patient_name + '</td><td>' + (t.specialty_or_service || '-') + '</td><td>' + (t.visit_date || '-') + '</td></tr>').join('') || '<tr><td colspan="4">لا توجد تذاكر طبية مسجلة باسمه</td></tr>';
     const w = window.open('', '_blank', 'width=850,height=750');
     w.document.write(
       '<html lang="ar" dir="rtl"><head><title>سجل مراجعة - ' + u.full_name + '</title>' +
       '<style>body{font-family:Tahoma,Arial,sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px;}th,td{border:1px solid #94a3b8;padding:7px;text-align:center;}th{background:#064e3b;color:#fff;}</style></head>' +
       '<body><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #064e3b;padding-bottom:10px;margin-bottom:14px;">' +
-      '<div><strong style="font-size:18px;color:#064e3b;">🏛 مؤسسة الحافظ للتنمية والخدمات — كشف مراجعة الحالات والأعمال</strong><div>العضو: <b>' + u.full_name + '</b> (' + (u.job_title || u.role) + ')</div></div>' +
+      '<div><strong style="font-size:18px;color:#064e3b;">🏛 مؤسسة الحافظ — كشف مراجعة الحالات والأعمال</strong><div>العضو: <b>' + u.full_name + '</b></div></div>' +
       '<button onclick="window.print()" style="background:#064e3b;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:700;">🖨️ طباعة الكشف</button></div>' +
-      '<h4>1️⃣ الحالات الاجتماعية والأبحاث الميدانية (' + (fams || []).length + ' حالة)</h4>' +
-      '<table><thead><tr><th>كود الحالة</th><th>اسم المستفيد</th><th>القرية</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>' + famRows + '</tbody></table>' +
-      '<h4>2️⃣ الحالات الطبية والكشوفات (' + (tks || []).length + ' تذكرة)</h4>' +
-      '<table><thead><tr><th>كود التذكرة</th><th>اسم المريض</th><th>التخصص / الخدمة</th><th>تاريخ الزيارة</th></tr></thead><tbody>' + tkRows + '</tbody></table>' +
-      '</body></html>'
+      '<h4>1️⃣ الحالات الاجتماعية (' + (fams || []).length + ')</h4>' +
+      '<table><thead><tr><th>الكود</th><th>المستفيد</th><th>القرية</th><th>الحالة</th><th>التاريخ</th></tr></thead><tbody>' + famRows + '</tbody></table>' +
+      '<h4>2️⃣ الحالات الطبية (' + (tks || []).length + ')</h4>' +
+      '<table><thead><tr><th>التذكرة</th><th>المريض</th><th>التخصص</th><th>التاريخ</th></tr></thead><tbody>' + tkRows + '</tbody></table></body></html>'
     );
     w.document.close();
+  };
 
+  window.issueTempResetByName = async function(staffName, nid) {
+    let q = window.supabaseClient.from('users_profiles').select('*').limit(1);
+    q = nid ? q.eq('national_id', nid) : q.ilike('full_name', '%' + staffName + '%');
+    const { data } = await q;
+    const u = data && data[0];
+    if (!u) return alert('⚠️ هذا الموظف ليس له حساب دخول في الأعضاء.');
+    const tempCode = String(Math.floor(100000 + Math.random() * 900000));
+    await window.supabaseClient.from('users_profiles').update({ temp_code: tempCode, must_change_password: true }).eq('id', u.id);
+    alert('🔑 تم إصدار رمز الدخول المؤقت لـ (' + u.full_name + '): ' + tempCode);
+    if (u.phone && typeof window.triggerInstantWhatsApp === 'function') {
+      window.triggerInstantWhatsApp(u.phone, 'مرحباً أ/ ' + u.full_name + '\nرمز الدخول المؤقت الخاص بك في مؤسسة الحافظ: ' + tempCode);
+    }
+  };
 })();
