@@ -28,20 +28,20 @@
           <div id="history-list"></div>
         </div>
       </div>
-      <div style="background:#064e3b;border-top:3px solid #f59e0b;padding:10px 0;overflow:hidden;white-space:nowrap;font-size:20px;font-weight:800;color:#fef08a;flex-shrink:0;">
-        <div id="ws-ticker-text" style="display:inline-block;padding-left:100%;animation:wsTickerMove 35s linear infinite;">
-          🏥 أهلاً بكم في المجمع الطبي لمؤسسة الحافظ للتنمية والخدمات بإهناسيا • 🩺 الكشف مجاني تماماً للأسر المسجلة والأولى بالرعاية • 💧 احرص على شرب كميات كافية من المياه يومياً • 💊 لا تتناول أي مضاد حيوي دون استشارة الطبيب المختص.
+            <div style="background:#064e3b;border-top:3px solid #f59e0b;padding:10px 0;overflow:hidden;white-space:nowrap;font-size:20px;font-weight:800;color:#fef08a;flex-shrink:0;direction:ltr;">
+        <div id="ws-ticker-track" style="display:inline-flex;width:max-content;animation:wsContinuousTicker 28s linear infinite;">
+          <span class="ws-ticker-copy" style="direction:rtl;padding:0 40px;">🏥 أهلاً بكم في المجمع الطبي لمؤسسة الحافظ للتنمية والخدمات بإهناسيا • 🩺 الكشف مجاني تماماً للأسر المسجلة والأولى بالرعاية • 💧 احرص على شرب كميات كافية من المياه يومياً • 💊 لا تتناول أي مضاد حيوي دون استشارة الطبيب المختص.</span>
+          <span class="ws-ticker-copy" style="direction:rtl;padding:0 40px;">🏥 أهلاً بكم في المجمع الطبي لمؤسسة الحافظ للتنمية والخدمات بإهناسيا • 🩺 الكشف مجاني تماماً للأسر المسجلة والأولى بالرعاية • 💧 احرص على شرب كميات كافية من المياه يومياً • 💊 لا تتناول أي مضاد حيوي دون استشارة الطبيب المختص.</span>
         </div>
       </div>
-      <style>@keyframes wsTickerMove { 0% { transform: translateX(0); } 100% { transform: translateX(100%); } }</style>`;
-
+      <style>@keyframes wsContinuousTicker { 0% { transform: translateX(-50%); } 100% { transform: translateX(0%); } }</style>
     setInterval(() => { document.getElementById('ws-clock').textContent = new Date().toLocaleTimeString('ar-EG'); }, 1000);
     let recentCalls = [], lastSpokenAt = '';
-        if (window.supabaseClient) {
+           if (window.supabaseClient) {
       window.supabaseClient.from('site_settings').select('waiting_ticker_text').eq('id', 1).single().then(({ data }) => {
-        const el = document.getElementById('ws-ticker-text');
-        if (el && data?.waiting_ticker_text && data.waiting_ticker_text.trim()) {
-          el.textContent = data.waiting_ticker_text.trim();
+        if (data?.waiting_ticker_text && data.waiting_ticker_text.trim()) {
+          const txt = data.waiting_ticker_text.trim();
+          document.querySelectorAll('.ws-ticker-copy').forEach(el => { el.textContent = txt; });
         }
       });
     }
