@@ -516,6 +516,24 @@
       };
       document.body.appendChild(btn);
     });
+      // دعم إرشاد تثبيت التطبيق لمستخدمي هواتف الآيفون (iOS Safari)
+  (function setupIosInstallHint() {
+    const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if (!isIos || isStandalone || localStorage.getItem('hf_ios_hint_dismissed')) return;
+
+    window.addEventListener('load', () => {
+      const box = document.createElement('div');
+      box.id = 'hf-ios-install-hint';
+      box.className = 'no-print';
+      box.style.cssText = 'position:fixed; bottom:14px; left:14px; right:14px; z-index:9997; background:#064e3b; color:#fff; border:2px solid #facc15; padding:12px 14px; border-radius:14px; font-size:12.5px; font-weight:700; display:flex; justify-content:space-between; align-items:center; gap:10px; box-shadow:0 8px 25px rgba(0,0,0,0.35);';
+      box.innerHTML = `
+        <span>📲 لتثبيت تطبيق <b>مؤسسة الحافظ</b> على الآيفون: اضغط زر المشاركة <b>(⬆️)</b> بالأسفل ثم اختر <b>"إضافة إلى الصفحة الرئيسية"</b>.</span>
+        <button type="button" onclick="localStorage.setItem('hf_ios_hint_dismissed','1'); this.parentElement.remove();" style="background:#facc15; color:#064e3b; border:none; border-radius:8px; padding:4px 10px; font-weight:800; cursor:pointer;">إغلاق</button>
+      `;
+      document.body.appendChild(box);
+    });
+  })();
   })();
    })();
 
