@@ -1045,6 +1045,7 @@
           '<button type="button" onclick="submitPublicDocRequest()" class="action-btn" style="margin:0;background:#4338ca;">📩 إرسال طلب للإدارة</button>' +
         '</div>' +
       '</div>'
-    );
+       );
   });
+}
 })();
