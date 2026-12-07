@@ -2495,138 +2495,175 @@ window.hasStaffPermission = function(permKey) {
   };
 
    STAFF_PERMISSIONS_CATALOG
-  window.renderAdminMembersSection = async function() {
-  const box = document.getElementById('admin-tab-members');
-  if (!box) return;
-  const { data } = await window.supabaseClient
-    .from('users_profiles')
-    .select('*')
-    .order('created_at', { ascending: false });
-  const users = data || [];
-  window.ALL_ADMIN_USERS = users;
-  window.refreshAdminSummaryCards();
-
   const FOUNDATION_PERMISSIONS_CATALOG = [
-  { key: 'cases_view', label: '📁 الاطلاع على طلبات الأسر' },
-  { key: 'cases_edit', label: '✏️ تعديل حالات المؤسسة (تاريخ/بيانات)' },
-  { key: 'cases_approve', label: '✅ اعتماد الحالات وتحديد الاستحقاق' },
-  { key: 'shared_cases', label: '🔗 الحالات المشتركة (المؤسسة ↔ المجمع)' },
-  { key: 'donations_manage', label: '💚 إدارة التبرعات البنكية والعينية' },
-  { key: 'finance_manage', label: '💰 الخزينة والميزانية والمصروفات' },
-  { key: 'payroll_manage', label: '💳 الموارد البشرية والرواتب والأجور' },
-  { key: 'minutes_archive', label: '📜 محاضر مجلس الأمناء والأرشيف' },
-  { key: 'site_content', label: '🌐 إدارة الموقع والحملات والشركاء' }
-];
+    { key: 'cases_view', label: '📁 الاطلاع على طلبات الأسر' },
+    { key: 'cases_edit', label: '✏️ تعديل حالات المؤسسة (تاريخ/بيانات)' },
+    { key: 'cases_approve', label: '✅ اعتماد الحالات وتحديد الاستحقاق' },
+    { key: 'shared_cases', label: '🔗 الحالات المشتركة (المؤسسة ↔ المجمع)' },
+    { key: 'donations_manage', label: '💚 إدارة التبرعات البنكية والعينية' },
+    { key: 'finance_manage', label: '💰 الخزينة والميزانية والمصروفات' },
+    { key: 'payroll_manage', label: '💳 الموارد البشرية والرواتب والأجور' },
+    { key: 'minutes_archive', label: '📜 محاضر مجلس الأمناء والأرشيف' },
+    { key: 'site_content', label: '🌐 إدارة الموقع والحملات والشركاء' }
+  ];
 
-const MEDICAL_PERMISSIONS_CATALOG = [
-  { key: 'med_reception', label: '🎫 الاستقبال وحجز التذاكر والخزينة' },
-  { key: 'med_triage', label: '🩺 التمريض والفرز والعلامات الحيوية' },
-  { key: 'med_clinic', label: '👨‍⚕️ العيادات وكتابة الروشتات' },
-  { key: 'med_lab_rad', label: '🔬 المعمل والأشعة ورفع النتائج' },
-  { key: 'med_pharmacy', label: '💊 الصيدلية وصرف الأدوية والمخازن' },
-  { key: 'med_surgery_wards', label: '🏥 العمليات والغسيل والحضّانات' },
-  { key: 'med_view_history', label: '📋 السجل المرضي السابق (قراءة فقط)' },
-  { key: 'med_edit_tickets', label: '✏️ تعديل تذاكر المجمع (تاريخ/خصم)' },
-  { key: 'med_waiting_screen', label: '📺 تشغيل شاشة صالة الانتظار والنداء' },
-  { key: 'med_local_server', label: '⚙️ ضبط السيرفر الداخلي للمجمع' },
-  { key: 'med_doc_requests', label: '📩 اعتماد طلبات ملفات المرضى' },
-  { key: 'med_reports', label: '📊 التقارير المالية والإحصائية للمجمع' }
-];
+  const MEDICAL_PERMISSIONS_CATALOG = [
+    { key: 'med_reception', label: '🎫 الاستقبال وحجز التذاكر والخزينة' },
+    { key: 'med_triage', label: '🩺 التمريض والفرز والعلامات الحيوية' },
+    { key: 'med_clinic', label: '👨‍⚕️ العيادات وكتابة الروشتات' },
+    { key: 'med_lab_rad', label: '🔬 المعمل والأشعة ورفع النتائج' },
+    { key: 'med_pharmacy', label: '💊 الصيدلية وصرف الأدوية والمخازن' },
+    { key: 'med_surgery_wards', label: '🏥 العمليات والغسيل والحضّانات' },
+    { key: 'med_view_history', label: '📋 السجل المرضي السابق (قراءة فقط)' },
+    { key: 'med_edit_tickets', label: '✏️ تعديل تذاكر المجمع (تاريخ/خصم)' },
+    { key: 'med_waiting_screen', label: '📺 تشغيل شاشة صالة الانتظار والنداء' },
+    { key: 'med_local_server', label: '⚙️ ضبط السيرفر الداخلي للمجمع' },
+    { key: 'med_doc_requests', label: '📩 اعتماد طلبات ملفات المرضى' },
+    { key: 'med_reports', label: '📊 التقارير المالية والإحصائية للمجمع' }
+  ];
 
-const STAFF_PERMISSIONS_CATALOG = [
-  ...FOUNDATION_PERMISSIONS_CATALOG,
-  ...MEDICAL_PERMISSIONS_CATALOG
-];
+  window.applyQuickPermissionPreset = function(preset) {
+    const fKeys = FOUNDATION_PERMISSIONS_CATALOG.map(p => p.key);
+    const mKeys = MEDICAL_PERMISSIONS_CATALOG.map(p => p.key);
+    let target = [];
+    if (preset === 'deputy_all') target = [...fKeys, ...mKeys];
+    else if (preset === 'med_director') target = [...mKeys, 'shared_cases'];
+    else if (preset === 'charity_director') target = [...fKeys];
 
-// أزرار التفويض السريع لنائب الأدمن أو مدير المجمع أو مدير العمل الخيري
-window.applyQuickPermissionPreset = function(preset) {
-  const fKeys = FOUNDATION_PERMISSIONS_CATALOG.map(p => p.key);
-  const mKeys = MEDICAL_PERMISSIONS_CATALOG.map(p => p.key);
-  let target = [];
-  if (preset === 'deputy_all') target = [...fKeys, ...mKeys];
-  else if (preset === 'med_director') target = [...mKeys, 'shared_cases'];
-  else if (preset === 'charity_director') target = [...fKeys];
+    document.querySelectorAll('.chk-u-perm').forEach(chk => {
+      chk.checked = target.includes(chk.value);
+    });
+  };
+ window.renderAdminMembersSection = async function() {
+    const box = document.getElementById('admin-tab-members');
+    if (!box) return;
+    const { data } = await window.supabaseClient
+      .from('users_profiles')
+      .select('*')
+      .order('created_at', { ascending: false });
+    const users = data || [];
+    window.ALL_ADMIN_USERS = users;
+    window.refreshAdminSummaryCards();
 
-  document.querySelectorAll('.chk-u-perm').forEach(chk => {
-    chk.checked = target.includes(chk.value);
-  });
-};
+    const roleNames = {
+      admin: 'أدمن كامل (صلاحيات مطلقة)',
+      board_staff: 'عضو مجلس / إداري',
+      researcher: 'باحث ميداني',
+      volunteer: 'متطوع',
+      partner: 'جهة شريكة',
+      donor: 'جهة مانحة',
+      med_reception: 'استقبال وخزينة المجمع',
+      med_nurse: 'تمريض وفرز طبي',
+      med_doctor: 'طبيب معالج',
+      med_lab: 'معمل تحاليل وأشعة',
+      med_pharmacist: 'صيدلي',
+      med_accountant: 'محاسب طبي ورواتب',
+      srv_security: 'أمن وحراسة',
+      srv_cleaner: 'عامل نظافة وتعقيم',
+      srv_buffet: 'عامل بوفيه وضيافة',
+      srv_driver: 'سائق / مندوب تحصيل',
+      srv_maintenance: 'فني صيانة وتشغيل'
+    };
 
-  const rowsHtml = users.map(u => {
-    const photo = u.photo_url
-      ? (window.normalizeDriveImageUrl ? window.normalizeDriveImageUrl(u.photo_url) : u.photo_url)
-      : '';
-    const nextSt = u.account_status === 'active' ? 'suspended' : 'active';
-    const stLabel = u.account_status === 'active' ? 'إيقاف' : 'تفعيل';
-    const uid = escapeAttr(u.id);
-    const uEmail = escapeAttr(u.email || '');
-    const uName = escapeAttr(u.full_name || '');
-    const uPhone = escapeAttr(u.phone || '');
+    const renderPermChecks = (list) => list.map(p => [
+      '<label style="display:flex;align-items:center;gap:4px;font-size:11px;margin:0;cursor:pointer;">',
+      `<input type="checkbox" class="chk-u-perm" value="${p.key}" style="width:auto;margin:0;">`,
+      `${p.label}</label>`
+    ].join('')).join('');
 
-    return [
-      '<tr>',
-      `<td>${photo ? `<img src="${escapeAttr(photo)}" style="width:36px;height:36px;object-fit:cover;border-radius:50%;">` : '👤'}</td>`,
-      `<td><strong>${window.escapeHtml(u.full_name || '')}</strong> `,
-      u.member_code ? `<span style="background:#e0f2fe;color:#0369a1;padding:1px 5px;border-radius:4px;font-size:11px;">${window.escapeHtml(u.member_code)}</span>` : '',
-      '</td>',
-      `<td>${window.escapeHtml(u.email || '')}<br><small>${window.escapeHtml(u.phone || '')}</small></td>`,
-      `<td>${window.escapeHtml(roleNames[u.role] || u.role)}<br><small>${window.escapeHtml(u.job_title || '')}</small></td>`,
-      `<td>${u.account_status === 'active' ? '✅ نشط' : '⛔ موقوف'}</td>`,
-      '<td style="display:flex;gap:4px;flex-wrap:wrap;">',
-      `<button type="button" onclick="printStaffIdCard('${uid}')" class="nav-btn" style="background:#0f766e;color:#fff;padding:3px 6px;font-size:11px;">🪪</button>`,
-      `<button type="button" onclick="adminEditUserAccount('${uid}')" class="nav-btn" style="background:#4f46e5;color:#fff;padding:3px 6px;font-size:11px;">✏️</button>`,
-      `<button type="button" onclick="adminToggleUserStatus('${uid}','${nextSt}')" class="nav-btn" style="background:#64748b;color:#fff;padding:3px 6px;font-size:11px;">${stLabel}</button>`,
-      `<button type="button" onclick="adminIssueMemberTempCode('${uid}','${uEmail}','${uName}','${uPhone}')" class="nav-btn btn-gold" style="padding:3px 6px;font-size:11px;">🔑</button>`,
-      `<button type="button" onclick="adminDeleteUserAccount('${uid}','${uName}')" class="nav-btn" style="background:#dc2626;color:#fff;padding:3px 6px;font-size:11px;">🗑️</button>`,
-      '</td></tr>'
+    const rowsHtml = users.map(u => {
+      const photo = u.photo_url
+        ? (window.normalizeDriveImageUrl ? window.normalizeDriveImageUrl(u.photo_url) : u.photo_url)
+        : '';
+      const nextSt = u.account_status === 'active' ? 'suspended' : 'active';
+      const stLabel = u.account_status === 'active' ? 'إيقاف' : 'تفعيل';
+      const uid = escapeAttr(u.id);
+      const uEmail = escapeAttr(u.email || '');
+      const uName = escapeAttr(u.full_name || '');
+      const uPhone = escapeAttr(u.phone || '');
+
+      return [
+        '<tr>',
+        `<td>${photo ? `<img src="${escapeAttr(photo)}" style="width:36px;height:36px;object-fit:cover;border-radius:50%;">` : '👤'}</td>`,
+        `<td><strong>${window.escapeHtml(u.full_name || '')}</strong> `,
+        u.member_code ? `<span style="background:#e0f2fe;color:#0369a1;padding:1px 5px;border-radius:4px;font-size:11px;">${window.escapeHtml(u.member_code)}</span>` : '',
+        '</td>',
+        `<td>${window.escapeHtml(u.email || '')}<br><small>${window.escapeHtml(u.phone || '')}</small></td>`,
+        `<td>${window.escapeHtml(roleNames[u.role] || u.role)}<br><small>${window.escapeHtml(u.job_title || '')}</small></td>`,
+        `<td>${u.account_status === 'active' ? '✅ نشط' : '⛔ موقوف'}</td>`,
+        '<td style="display:flex;gap:4px;flex-wrap:wrap;">',
+        `<button type="button" onclick="printStaffIdCard('${uid}')" class="nav-btn" style="background:#0f766e;color:#fff;padding:3px 6px;font-size:11px;">🪪</button>`,
+        `<button type="button" onclick="adminEditUserAccount('${uid}')" class="nav-btn" style="background:#4f46e5;color:#fff;padding:3px 6px;font-size:11px;">✏️</button>`,
+        `<button type="button" onclick="adminToggleUserStatus('${uid}','${nextSt}')" class="nav-btn" style="background:#64748b;color:#fff;padding:3px 6px;font-size:11px;">${stLabel}</button>`,
+        `<button type="button" onclick="adminIssueMemberTempCode('${uid}','${uEmail}','${uName}','${uPhone}')" class="nav-btn btn-gold" style="padding:3px 6px;font-size:11px;">🔑</button>`,
+        `<button type="button" onclick="adminDeleteUserAccount('${uid}','${uName}')" class="nav-btn" style="background:#dc2626;color:#fff;padding:3px 6px;font-size:11px;">🗑️</button>`,
+        '</td></tr>'
+      ].join('');
+    }).join('');
+
+    box.innerHTML = [
+      '<div style="background:var(--bg-color);padding:12px;border-radius:10px;border:1px solid var(--border);margin-bottom:12px;">',
+      '<h4 id="member-form-title" style="margin:0 0 8px;color:var(--primary-dark);">➕ إضافة / تعديل عضو أو عامل بالمؤسسة أو المجمع الطبي</h4>',
+      '<input type="hidden" id="edit-u-id" value="">',
+      '<div class="grid-4">',
+      '<input id="new-u-name" placeholder="الاسم الكامل *" style="margin:0;">',
+      '<input id="new-u-email" placeholder="البريد الإلكتروني *" style="margin:0;">',
+      '<input id="new-u-phone" placeholder="الهاتف / واتساب *" style="margin:0;">',
+      '<select id="new-u-role" style="margin:0;">',
+      '<optgroup label="🏛️ إدارة المؤسسة والعمل الخيري">',
+      '<option value="board_staff">عضو مجلس / إداري</option>',
+      '<option value="researcher">باحث ميداني</option>',
+      '<option value="volunteer">متطوع</option>',
+      '<option value="partner">جهة شريكة</option>',
+      '<option value="donor">جهة مانحة</option>',
+      '<option value="admin">أدمن كامل (صلاحيات مطلقة)</option>',
+      '</optgroup>',
+      '<optgroup label="🏥 الطاقم الطبي والفني">',
+      '<option value="med_doctor">طبيب معالج</option>',
+      '<option value="med_nurse">تمريض وفرز طبي</option>',
+      '<option value="med_reception">موظف استقبال وخزينة</option>',
+      '<option value="med_lab">أخصائي معمل وأشعة</option>',
+      '<option value="med_pharmacist">صيدلي</option>',
+      '<option value="med_accountant">محاسب طبي ورواتب</option>',
+      '</optgroup>',
+      '<optgroup label="🛠️ الخدمات المعاونة والتشغيل">',
+      '<option value="srv_security">أمن وحراسة</option>',
+      '<option value="srv_cleaner">عامل نظافة وتعقيم</option>',
+      '<option value="srv_buffet">عامل بوفيه وضيافة</option>',
+      '<option value="srv_driver">سائق / مندوب تحصيل</option>',
+      '<option value="srv_maintenance">فني صيانة وتشغيل</option>',
+      '</optgroup></select></div>',
+      '<div class="grid-3" style="margin-top:8px;">',
+      '<input id="new-u-job" placeholder="المسمى الوظيفي / القسم" style="margin:0;">',
+      '<input id="new-u-pass" placeholder="كلمة السر (افتراضي 123456)" style="margin:0;">',
+      '<div style="display:flex;align-items:center;gap:6px;">',
+      '<input type="file" id="new-u-photo" accept="image/*" onchange="previewAndCompressImage(this,\'prev-u-photo\')" style="margin:0;flex:1;">',
+      '<img id="prev-u-photo" class="hidden" style="width:38px;height:38px;object-fit:cover;border-radius:50%;">',
+      '</div></div>',
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">',
+      '<button type="button" onclick="applyQuickPermissionPreset(\'deputy_all\')" class="nav-btn btn-gold" style="font-size:11px;padding:4px 8px;">⚡ تفويض نائب أدمن (كافة الصلاحيات)</button>',
+      '<button type="button" onclick="applyQuickPermissionPreset(\'med_director\')" class="nav-btn" style="background:#047857;color:#fff;font-size:11px;padding:4px 8px;">🏥 صلاحيات مدير المجمع الطبي</button>',
+      '<button type="button" onclick="applyQuickPermissionPreset(\'charity_director\')" class="nav-btn" style="background:#1e3a8a;color:#fff;font-size:11px;padding:4px 8px;">🏛️ صلاحيات مدير العمل الخيري</button>',
+      '<button type="button" onclick="applyQuickPermissionPreset(\'none\')" class="nav-btn" style="font-size:11px;padding:4px 8px;">🧹 مسح التحديد</button>',
+      '</div>',
+      '<div class="grid-2" style="gap:8px;margin-top:8px;">',
+      '<div style="background:#fff;border:1.5px solid #93c5fd;border-radius:8px;padding:8px;">',
+      '<strong style="font-size:12px;color:#1e3a8a;display:block;margin-bottom:6px;">🏛️ صلاحيات المؤسسة الخيرية والبحث:</strong>',
+      `<div style="display:grid;grid-template-columns:1fr;gap:4px;">${renderPermChecks(FOUNDATION_PERMISSIONS_CATALOG)}</div></div>`,
+      '<div style="background:#fff;border:1.5px solid #6ee7b7;border-radius:8px;padding:8px;">',
+      '<strong style="font-size:12px;color:#065f46;display:block;margin-bottom:6px;">🏥 صلاحيات المجمع الطبي وشاشة الانتظار:</strong>',
+      `<div style="display:grid;grid-template-columns:1fr;gap:4px;">${renderPermChecks(MEDICAL_PERMISSIONS_CATALOG)}</div></div>`,
+      '</div>',
+      '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">',
+      '<label style="font-size:12px;margin:0;"><input type="checkbox" id="new-u-notify" checked style="width:auto;margin:0;"> إشعار بالكود</label>',
+      '<button type="button" id="btn-save-user" onclick="adminSaveOrCreateUserAccount()" class="action-btn" style="margin:0;">💾 حفظ وترحيل تلقائي للرواتب</button>',
+      '<button type="button" onclick="resetAdminUserForm()" class="nav-btn" style="margin:0;">➕ جديد</button>',
+      '</div></div>',
+      '<div style="overflow-x:auto;"><table>',
+      '<thead><tr><th>الصورة</th><th>الاسم والكود</th><th>البريد والهاتف</th><th>الصفة</th><th>الحالة</th><th>إجراءات</th></tr></thead>',
+      `<tbody>${rowsHtml}</tbody></table></div>`
     ].join('');
-  }).join('');
-
-  box.innerHTML = [
-    '<div style="background:var(--bg-color);padding:12px;border-radius:10px;border:1px solid var(--border);margin-bottom:12px;">',
-    '<h4 id="member-form-title" style="margin:0 0 8px;color:var(--primary-dark);">➕ إضافة / تعديل عضو أو طاقم طبي</h4>',
-    '<input type="hidden" id="edit-u-id" value="">',
-    '<div class="grid-4">',
-    '<input id="new-u-name" placeholder="الاسم الكامل *" style="margin:0;">',
-    '<input id="new-u-email" placeholder="البريد الإلكتروني *" style="margin:0;">',
-    '<input id="new-u-phone" placeholder="الهاتف / واتساب *" style="margin:0;">',
-    '<select id="new-u-role" style="margin:0;">',
-    '<optgroup label="🏛️ الإدارة والعمل الميداني">',
-    '<option value="board_staff">عضو مجلس / إداري</option>',
-    '<option value="researcher">باحث ميداني</option>',
-    '<option value="volunteer">متطوع</option>',
-    '<option value="partner">جهة شريكة</option>',
-    '<option value="donor">جهة مانحة</option>',
-    '<option value="admin">أدمن كامل</option>',
-    '</optgroup>',
-    '<optgroup label="🏥 الطاقم الطبي والمحاسبي">',
-    '<option value="med_doctor">طبيب معالج</option>',
-    '<option value="med_nurse">تمريض وفرز طبي</option>',
-    '<option value="med_reception">موظف استقبال وخزينة</option>',
-    '<option value="med_lab">أخصائي معمل وأشعة</option>',
-    '<option value="med_pharmacist">صيدلي</option>',
-    '<option value="med_accountant">محاسب طبي ورواتب</option>',
-    '</optgroup></select></div>',
-    '<div class="grid-3" style="margin-top:8px;">',
-    '<input id="new-u-job" placeholder="المسمى الوظيفي / التخصص" style="margin:0;">',
-    '<input id="new-u-pass" placeholder="كلمة السر (افتراضي 123456)" style="margin:0;">',
-    '<div style="display:flex;align-items:center;gap:6px;">',
-    '<input type="file" id="new-u-photo" accept="image/*" onchange="previewAndCompressImage(this,\'prev-u-photo\')" style="margin:0;flex:1;">',
-    '<img id="prev-u-photo" class="hidden" style="width:38px;height:38px;object-fit:cover;border-radius:50%;">',
-    '</div></div>',
-    '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-top:8px;">',
-    '<strong style="font-size:12px;color:#064e3b;">🔐 الصلاحيات الإضافية:</strong>',
-    `<div class="grid-3" style="gap:4px;margin-top:6px;">${permsHtml}</div></div>`,
-    '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">',
-    '<label style="font-size:12px;margin:0;"><input type="checkbox" id="new-u-notify" checked style="width:auto;margin:0;"> إشعار بالكود</label>',
-    '<button type="button" id="btn-save-user" onclick="adminSaveOrCreateUserAccount()" class="action-btn" style="margin:0;">💾 حفظ وترحيل للرواتب</button>',
-    '<button type="button" onclick="resetAdminUserForm()" class="nav-btn" style="margin:0;">➕ جديد</button>',
-    '</div></div>',
-    '<div style="overflow-x:auto;"><table>',
-    '<thead><tr><th>الصورة</th><th>الاسم والكود</th><th>البريد والهاتف</th><th>الصفة</th><th>الحالة</th><th>إجراءات</th></tr></thead>',
-    `<tbody>${rowsHtml}</tbody></table></div>`
-  ].join('');
-};
+  };
 
      window.resetAdminUserForm = function() {
     document.getElementById('edit-u-id').value = '';
@@ -2658,121 +2695,127 @@ window.applyQuickPermissionPreset = function(preset) {
   };
 
   window.adminSaveOrCreateUserAccount = async function() {
-  const editId = (document.getElementById('edit-u-id')?.value || '').trim();
-  const full_name = (document.getElementById('new-u-name')?.value || '').trim();
-  const email = (document.getElementById('new-u-email')?.value || '').trim().toLowerCase();
-  const phone = (document.getElementById('new-u-phone')?.value || '').trim();
-  const role = document.getElementById('new-u-role')?.value || 'researcher';
-  const job_title = (document.getElementById('new-u-job')?.value || '').trim();
-  const rawPass = (document.getElementById('new-u-pass')?.value || '').trim();
-  const permissions = Array.from(document.querySelectorAll('.chk-u-perm:checked')).map(el => el.value);
-  const photoFile = document.getElementById('new-u-photo')?.files?.item(0);
-  const notify = Boolean(document.getElementById('new-u-notify')?.checked);
+    const editId = (document.getElementById('edit-u-id')?.value || '').trim();
+    const full_name = (document.getElementById('new-u-name')?.value || '').trim();
+    const email = (document.getElementById('new-u-email')?.value || '').trim().toLowerCase();
+    const phone = (document.getElementById('new-u-phone')?.value || '').trim();
+    const role = document.getElementById('new-u-role')?.value || 'researcher';
+    const job_title = (document.getElementById('new-u-job')?.value || '').trim();
+    const rawPass = (document.getElementById('new-u-pass')?.value || '').trim();
+    const permissions = Array.from(document.querySelectorAll('.chk-u-perm:checked')).map(el => el.value);
+    const photoFile = document.getElementById('new-u-photo')?.files?.item(0);
+    const notify = Boolean(document.getElementById('new-u-notify')?.checked);
 
-  if (!full_name || !email) {
-    return alert('⚠️ أدخل الاسم الكامل والبريد الإلكتروني.');
-  }
-  const btn = document.getElementById('btn-save-user');
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ جارٍ الحفظ...';
-  }
-
-  try {
-    let photo_url = '';
-    if (photoFile && typeof window.uploadPublicDisplayImage === 'function') {
-      photo_url = await window.uploadPublicDisplayImage(photoFile, 'staff_photos');
+    if (!full_name || !email) {
+      return alert('⚠️ أدخل الاسم الكامل والبريد الإلكتروني.');
     }
-    const prefixMap = {
-      admin: 'ADM', board_staff: 'STF', volunteer: 'VOL', partner: 'PRT',
-      donor: 'DNR', researcher: 'RES', med_doctor: 'DOC', med_nurse: 'NRS',
-      med_reception: 'REC', med_lab: 'LAB', med_pharmacist: 'PHM', med_accountant: 'ACC'
-    };
-    const generatedCode = (prefixMap[role] || 'RES') + '-' + Math.floor(100 + Math.random() * 899);
-
-    const payload = { full_name, email, phone, role, job_title, permissions };
-    if (photo_url) payload.photo_url = photo_url;
-    if (!editId) {
-      payload.member_code = generatedCode;
-      payload.password_hash = rawPass || '123456';
-      payload.account_status = 'active';
-    } else if (rawPass) {
-      payload.password_hash = rawPass;
-    }
-
-    const { error } = editId
-      ? await window.supabaseClient.from('users_profiles').update(payload).eq('id', editId)
-      : await window.supabaseClient.from('users_profiles').insert([payload]);
-    if (error) throw error;
-
-    // ترحيل أوتوماتيكي فوري لكشف الرواتب والأجور
-    if (!editId && !['donor', 'partner'].includes(role)) {
-      const deptMap = {
-        med_doctor: 'العيادات',
-        med_nurse: 'التمريض',
-        med_reception: 'الاستقبال والخزينة',
-        med_lab: 'المعمل والأشعة',
-        med_pharmacist: 'الصيدلية',
-        med_accountant: 'المالية والرواتب'
-      };
-      const autoContract = role === 'volunteer'
-        ? 'volunteer'
-        : (role === 'med_doctor' ? 'percentage' : 'monthly');
-
-      await window.supabaseClient.from('staff_payroll_profiles').insert([{
-        staff_name: full_name,
-        phone: phone || '',
-        job_title: job_title || role,
-        department: deptMap[role] || 'إدارة المؤسسة',
-        contract_type: autoContract,
-        base_salary: 0,
-        allowances: 0,
-        percentage_rate: 0,
-        insured_salary: 0,
-        is_insured: false,
-        payout_method: 'wallet',
-        account_or_wallet_no: phone || '',
-        is_active: true
-      }]);
-    }
-
-    await window.logAdminAudit(
-      editId ? 'تعديل عضو' : 'إضافة وترحيل للرواتب',
-      `${full_name} (${role})`
-    );
-    await window.renderAdminMembersSection();
-    alert(
-      editId
-        ? '✅ تم التحديث.'
-        : `✅ تم الإنشاء بالكود (${generatedCode}) والترحيل التلقائي للرواتب.`
-    );
-
-    if (!editId && notify) {
-      const msg = [
-        'مؤسسة الحافظ للتنمية والخدمات',
-        `مرحباً أ/ ${full_name}`,
-        `الكود الوظيفي: ${generatedCode}`,
-        `البريد: ${email}`,
-        `كلمة المرور: ${payload.password_hash}`
-      ].join('\n');
-
-      showQuickMessageSendModal({
-        title: `بيانات الدخول (${full_name})`,
-        phone,
-        email,
-        subject: 'بيانات الدخول - مؤسسة الحافظ',
-        defaultMessage: msg
-      });
-    }
-  } catch (err) {
-    alert('❌ خطأ: ' + (err.message || err));
+    const btn = document.getElementById('btn-save-user');
     if (btn) {
-      btn.disabled = false;
-      btn.textContent = '💾 حفظ وترحيل للرواتب';
+      btn.disabled = true;
+      btn.textContent = '⏳ جارٍ الحفظ...';
     }
-  }
-};
 
+    try {
+      let photo_url = '';
+      if (photoFile && typeof window.uploadPublicDisplayImage === 'function') {
+        photo_url = await window.uploadPublicDisplayImage(photoFile, 'staff_photos');
+      }
+      const prefixMap = {
+        admin: 'ADM', board_staff: 'STF', volunteer: 'VOL', partner: 'PRT',
+        donor: 'DNR', researcher: 'RES', med_doctor: 'DOC', med_nurse: 'NRS',
+        med_reception: 'REC', med_lab: 'LAB', med_pharmacist: 'PHM', med_accountant: 'ACC',
+        srv_security: 'SEC', srv_cleaner: 'CLN', srv_buffet: 'BUF',
+        srv_driver: 'DRV', srv_maintenance: 'MNT'
+      };
+      const generatedCode = (prefixMap[role] || 'RES') + '-' + Math.floor(100 + Math.random() * 899);
+
+      const payload = { full_name, email, phone, role, job_title, permissions };
+      if (photo_url) payload.photo_url = photo_url;
+      if (!editId) {
+        payload.member_code = generatedCode;
+        payload.password_hash = rawPass || '123456';
+        payload.account_status = 'active';
+      } else if (rawPass) {
+        payload.password_hash = rawPass;
+      }
+
+      const { error } = editId
+        ? await window.supabaseClient.from('users_profiles').update(payload).eq('id', editId)
+        : await window.supabaseClient.from('users_profiles').insert([payload]);
+      if (error) throw error;
+
+      // ترحيل أوتوماتيكي فوري لكشف الرواتب والأجور
+      if (!editId && !['donor', 'partner'].includes(role)) {
+        const deptMap = {
+          med_doctor: 'العيادات',
+          med_nurse: 'التمريض',
+          med_reception: 'الاستقبال والخزينة',
+          med_lab: 'المعمل والأشعة',
+          med_pharmacist: 'الصيدلية',
+          med_accountant: 'المالية والرواتب',
+          srv_security: 'الأمن والحراسة',
+          srv_cleaner: 'النظافة والتعقيم',
+          srv_buffet: 'البوفيه والضيافة',
+          srv_driver: 'الحركة والنقل',
+          srv_maintenance: 'الصيانة والتشغيل'
+        };
+        const autoContract = role === 'volunteer'
+          ? 'volunteer'
+          : (role === 'med_doctor' ? 'percentage' : 'monthly');
+
+        await window.supabaseClient.from('staff_payroll_profiles').insert([{
+          staff_name: full_name,
+          phone: phone || '',
+          job_title: job_title || role,
+          department: deptMap[role] || 'إدارة المؤسسة',
+          contract_type: autoContract,
+          base_salary: 0,
+          allowances: 0,
+          percentage_rate: 0,
+          insured_salary: 0,
+          is_insured: false,
+          payout_method: 'wallet',
+          account_or_wallet_no: phone || '',
+          is_active: true
+        }]);
+      }
+
+      await window.logAdminAudit(
+        editId ? 'تعديل عضو' : 'إضافة وترحيل للرواتب',
+        `${full_name} (${role})`
+      );
+      await window.renderAdminMembersSection();
+      alert(
+        editId
+          ? '✅ تم التحديث.'
+          : `✅ تم الإنشاء بالكود (${generatedCode}) والترحيل التلقائي للرواتب.`
+      );
+
+      if (!editId && notify) {
+        const msg = [
+          'مؤسسة الحافظ للتنمية والخدمات',
+          `مرحباً أ/ ${full_name}`,
+          `الكود الوظيفي: ${generatedCode}`,
+          `البريد: ${email}`,
+          `كلمة المرور: ${payload.password_hash}`
+        ].join('\n');
+
+        showQuickMessageSendModal({
+          title: `بيانات الدخول (${full_name})`,
+          phone,
+          email,
+          subject: 'بيانات الدخول - مؤسسة الحافظ',
+          defaultMessage: msg
+        });
+      }
+    } catch (err) {
+      alert('❌ خطأ: ' + (err.message || err));
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '💾 حفظ وترحيل للرواتب';
+      }
+    }
+  };
   window.printStaffIdCard = async function(userId) {
     const u = (window.ALL_ADMIN_USERS || []).find(x => String(x.id) === String(userId));
     if (!u) return;
@@ -5157,61 +5200,67 @@ window.renderAdminPartnersAndVolunteersTab();
     else if (tab === 'partners-vol') window.renderAdminPartnersAndVolunteersTab();
     else if (tab === 'backup') window.renderAdminBackupRestoreTab();
   };
-    const origGetRoleAr = window.getRoleLabelAr;
+   const origGetRoleAr = window.getRoleLabelAr;
   window.getRoleLabelAr = function(role) {
-    const medRoles = {
+    const extraRoles = {
       med_reception: 'استقبال وخزينة المجمع الطبي',
       med_nurse: 'تمريض وفرز طبي',
       med_doctor: 'طبيب معالج',
       med_lab: 'أخصائي معمل وأشعة',
       med_pharmacist: 'صيدلي (الصيدلية الداخلية)',
-      med_accountant: 'محاسب طبي ومراجع خصومات ورواتب'
+      med_accountant: 'محاسب طبي ومراجع خصومات ورواتب',
+      srv_security: 'أمن وحراسة',
+      srv_cleaner: 'عامل نظافة وتعقيم',
+      srv_buffet: 'عامل بوفيه وضيافة',
+      srv_driver: 'سائق / مندوب تحصيل',
+      srv_maintenance: 'فني صيانة وتشغيل'
     };
-    return medRoles[role] || (typeof origGetRoleAr === 'function' ? origGetRoleAr(role) : role);
+    return extraRoles[role] || (typeof origGetRoleAr === 'function' ? origGetRoleAr(role) : role);
   };
 
   const origRouteUser = window.routeLoggedInUser;
   window.routeLoggedInUser = function(user) {
-    if (user && ['med_reception', 'med_nurse', 'med_doctor', 'med_lab', 'med_pharmacist', 'med_accountant'].includes(user.role)) {
+    const medAndSrvRoles = [
+      'med_reception', 'med_nurse', 'med_doctor', 'med_lab', 'med_pharmacist', 'med_accountant',
+      'srv_security', 'srv_cleaner', 'srv_buffet', 'srv_driver', 'srv_maintenance'
+    ];
+    if (user && medAndSrvRoles.includes(user.role)) {
       const dash = document.getElementById('dashboard-area');
-      const loginBox = document.getElementById('login-box');
-      if (loginBox) loginBox.classList.add('hidden');
+      document.getElementById('login-box')?.classList.add('hidden');
       if (dash) {
+        const isServiceOnly = String(user.role).startsWith('srv_') && (!Array.isArray(user.permissions) || user.permissions.length === 0);
         dash.classList.remove('hidden');
-        dash.innerHTML = `
-          <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:4px solid #047857;">
-            <div>
-              <h3 style="margin:0; color:#064e3b;">🏥 بوابة الطاقم الطبي والمحاسبي — مرحباً أ/ ${window.escapeHtml(user.name)}</h3>
-              <small style="color:#475569;">الدور الوظيفي: <strong>${window.getRoleLabelAr(user.role)}</strong></small>
-            </div>
-            <button type="button" onclick="logoutUser()" class="nav-btn" style="background:#dc2626; color:#fff;">🚪 تسجيل الخروج</button>
-          </div>
-          <div id="admin-tab-medical"></div>
-          <div id="admin-tab-payroll" style="margin-top:12px;"></div>
-        `;
-        if (typeof window.renderAdminMedicalComplexTab === 'function') {
+        dash.innerHTML = [
+          '<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:4px solid #047857;">',
+          `<div><h3 style="margin:0;color:#064e3b;">🏥 بوابة العاملين والطاقم الطبي — مرحباً أ/ ${window.escapeHtml(user.name)}</h3>`,
+          `<small style="color:#475569;">الدور الوظيفي: <strong>${window.getRoleLabelAr(user.role)}</strong> | ${window.escapeHtml(user.email)}</small></div>`,
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
+          '<button type="button" onclick="document.getElementById(\'med-pass-box\')?.classList.toggle(\'hidden\')" class="nav-btn btn-gold">🔑 تغيير كلمة المرور</button>',
+          '<button type="button" onclick="logoutUser()" class="nav-btn" style="background:#dc2626;color:#fff;">🚪 تسجيل الخروج</button>',
+          '</div></div>',
+          `<div id="med-pass-box" class="card no-print ${user.must_change_password ? '' : 'hidden'}" style="background:#f8fafc;margin-top:10px;">`,
+          '<h4 style="margin:0 0 8px;color:#064e3b;">🔑 تغيير كلمة المرور الخاصة بك</h4>',
+          '<form onsubmit="event.preventDefault(); changeMemberOwnPassword();" class="grid-3">',
+          '<input id="mem-temp-or-old" type="password" placeholder="الرمز المؤقت أو كلمة السر الحالية" style="margin:0;">',
+          '<input id="mem-new-pass" type="password" placeholder="كلمة السر الجديدة (6 أحرف+)" style="margin:0;">',
+          '<button type="submit" class="action-btn" style="margin:0;">💾 حفظ</button></form></div>',
+          isServiceOnly ? '<div class="card" style="text-align:center;color:#064e3b;"><strong>✅ حسابك الوظيفي نشط ومُدرج في كشف الرواتب والأجور بالمؤسسة.</strong></div>' : '<div id="admin-tab-medical"></div>',
+          '<div id="admin-tab-payroll" style="margin-top:12px;"></div>'
+        ].join('');
+
+        if (!isServiceOnly && typeof window.renderAdminMedicalComplexTab === 'function') {
           window.renderAdminMedicalComplexTab().then(() => {
-            if (user.role === 'med_pharmacist' && typeof window.switchMedicalSubView === 'function') window.switchMedicalSubView('inventory');
+            if (user.role === 'med_pharmacist' && typeof window.switchMedicalSubView === 'function') {
+              window.switchMedicalSubView('inventory');
+            }
           });
         }
-        if (user.role === 'med_accountant' && typeof window.renderAdminPayrollTab === 'function') window.renderAdminPayrollTab();
+        if (user.role === 'med_accountant' && typeof window.renderAdminPayrollTab === 'function') {
+          window.renderAdminPayrollTab();
+        }
       }
       return;
     }
     if (typeof origRouteUser === 'function') origRouteUser(user);
   };
-
-  setInterval(() => {
-    const sel = document.getElementById('mem-role');
-    if (sel && !sel.querySelector('option[value="med_doctor"]')) {
-      sel.insertAdjacentHTML('beforeend', `
-        <option value="med_reception">موظف استقبال وخزينة (المجمع الطبي)</option>
-        <option value="med_nurse">تمريض وفرز طبي</option>
-        <option value="med_doctor">طبيب معالج (عيادات / عمليات / غسيل / حضّانة)</option>
-        <option value="med_lab">أخصائي معمل تحاليل وأشعة</option>
-        <option value="med_pharmacist">صيدلي (الصيدلية الداخلية)</option>
-        <option value="med_accountant">محاسب طبي ومراجع خصومات ورواتب</option>
-      `);
-    }
-  }, 500);
 })();
