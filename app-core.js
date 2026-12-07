@@ -287,42 +287,60 @@
       });
 
       const campBox = document.getElementById('live-campaign-section');
-      if (campBox && hasDbClient()) {
-        const { data: camps, error } = await window.supabaseClient
-          .from('campaigns').select('*').eq('is_active', true).order('created_at', { ascending: false });
-
-        if (!error && Array.isArray(camps)) {
-          if (camps.length === 0) {
+      if (campBox) {
+        const renderCampaignsList = (campsList) => {
+          if (!Array.isArray(campsList) || campsList.length === 0) {
             campBox.classList.add('hidden');
-          } else {
-            campBox.classList.remove('hidden');
-            campBox.style.background = 'transparent';
-            campBox.style.border = 'none';
-            campBox.style.padding = '0';
-            campBox.innerHTML = camps.map(c => {
-              const target = Math.max(1, Number(c.target_amount) || 500);
-              const current = Math.max(0, Number(c.current_amount) || 0);
-              const pct = Math.min(100, Math.round((current / target) * 100));
-              const rem = Math.max(0, target - current);
-              const unit = (c.unit || 'وحدة').trim();
-              const img = c.image_url ? window.normalizeDriveImageUrl(c.image_url) : '';
-              const hasImg = img && img !== 'logo.jpg';
-              return `
-                <div class="campaign-tracker-card ${hasImg ? 'side-media-card' : ''}" style="margin-bottom:0;">
-                  <div>
-                    <span style="background:#047857; color:#fff; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800;">🎯 حملة ميدانية جارية</span>
-                    <h3 style="color:#064e3b; margin:6px 0 4px; font-size:18px;">${window.escapeHtml(c.title)}</h3>
-                    <p style="font-size:13px; color:#334155; margin:4px 0 8px;">${window.escapeHtml(c.description || '')}</p>
-                    <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-                    <div style="font-size:12.5px; color:#064e3b; margin-bottom:10px;">تم تحقيق: <strong>${current.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> (${pct}%) من <strong>${target.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> — المتبقي: <strong>${rem.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong></div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                      <button type="button" onclick="openDonateForCampaign('${window.escapeHtml(c.id)}')" class="action-btn" style="background:#b45309; padding:7px 14px; font-size:12px;">💚 ساهم في إكمال المتبقي</button>
-                      <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(c.title)}')" class="nav-btn" style="padding:7px 12px; font-size:12px;">📤 مشاركة</button>
-                    </div>
+            return;
+          }
+          campBox.classList.remove('hidden');
+          campBox.style.background = 'transparent';
+          campBox.style.border = 'none';
+          campBox.style.padding = '0';
+          campBox.innerHTML = campsList.map(c => {
+            const target = Math.max(1, Number(c.target_amount) || 500);
+            const current = Math.max(0, Number(c.current_amount) || 0);
+            const pct = Math.min(100, Math.round((current / target) * 100));
+            const rem = Math.max(0, target - current);
+            const unit = (c.unit || 'وحدة').trim();
+            const img = c.image_url ? window.normalizeDriveImageUrl(c.image_url) : '';
+            const hasImg = img && img !== 'logo.jpg';
+            return `
+              <div class="campaign-tracker-card ${hasImg ? 'side-media-card' : ''}" style="margin-bottom:10px;">
+                <div>
+                  <span style="background:#047857; color:#fff; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800;">🎯 حملة ميدانية جارية</span>
+                  <h3 style="color:#064e3b; margin:6px 0 4px; font-size:18px;">${window.escapeHtml(c.title)}</h3>
+                  <p style="font-size:13px; color:#334155; margin:4px 0 8px;">${window.escapeHtml(c.description || '')}</p>
+                  <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+                  <div style="font-size:12.5px; color:#064e3b; margin-bottom:10px;">تم تحقيق: <strong>${current.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> (${pct}%) من <strong>${target.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> — المتبقي: <strong>${rem.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong></div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button type="button" onclick="openDonateForCampaign('${window.escapeHtml(c.id)}')" class="action-btn" style="background:#b45309; padding:7px 14px; font-size:12px;">💚 ساهم في إكمال المتبقي</button>
+                    <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(c.title)}')" class="nav-btn" style="padding:7px 12px; font-size:12px;">📤 مشاركة</button>
                   </div>
-                  ${hasImg ? `<div><img src="${window.escapeHtml(img)}" alt="${window.escapeHtml(c.title)}" onerror="this.style.display='none'"></div>` : ''}
-                </div>`;
-            }).join('');
+                </div>
+                ${hasImg ? `<div><img loading="lazy" src="${window.escapeHtml(img)}" alt="${window.escapeHtml(c.title)}" onerror="this.style.display='none'"></div>` : ''}
+              </div>`;
+          }).join('');
+        };
+
+        // 1. العرض الفوري من الكاش (0 ثانية انتظار)
+        try {
+          const cachedList = JSON.parse(localStorage.getItem('hf_active_campaigns_cache') || 'null');
+          if (Array.isArray(cachedList) && cachedList.length > 0) renderCampaignsList(cachedList);
+        } catch (_) {}
+
+        // 2. جلب أحدث البيانات وتحديث الكاش
+        if (hasDbClient()) {
+          const { data: camps, error } = await window.supabaseClient
+            .from('campaigns')
+            .select('id, title, description, unit, target_amount, current_amount, image_url, is_active, created_at')
+            .eq('is_active', true)
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+          if (!error && Array.isArray(camps)) {
+            renderCampaignsList(camps);
+            try { localStorage.setItem('hf_active_campaigns_cache', JSON.stringify(camps)); } catch (_) {}
           }
         }
       }
