@@ -4579,7 +4579,7 @@ window.hasStaffPermission = function(permKey) {
 
       // 1. تحديث ذاكرة الصفحة الرئيسية الفورية (0 ثانية انتظار)
       try {
-        localStorage.setItem('hf_last_campaign_cache', JSON.stringify(payload));
+        localStorage.removeItem('hf_active_campaigns_cache');
         const pct = Math.min(100, Math.round((current_amount / (target_amount || 1)) * 100));
         const rem = Math.max(0, target_amount - current_amount);
         if (document.getElementById('camp-title')) document.getElementById('camp-title').textContent = title;
