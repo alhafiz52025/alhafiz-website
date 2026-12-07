@@ -257,6 +257,21 @@
         <div class="progress-track"><div id="camp-progress-fill" class="progress-fill" style="width:65%;"></div></div>
         <div id="camp-stats" style="font-size:13px; color:#064e3b;">تم تحقيق: <strong>325 بطانية</strong> (65%) من إجمالي <strong>500 بطانية</strong> — المتبقي: <strong>175 بطانية</strong></div>
       </div>
+      <script>
+  (function() {
+    try {
+      const cached = JSON.parse(localStorage.getItem('hf_last_campaign_cache') || 'null');
+      if (cached && cached.title) {
+        const pct = Math.min(100, Math.round(((cached.current_amount || 0) / (cached.target_amount || 1)) * 100));
+        const rem = Math.max(0, (cached.target_amount || 0) - (cached.current_amount || 0));
+        document.getElementById('camp-title').textContent = cached.title;
+        document.getElementById('camp-desc').textContent = cached.description || '';
+        document.getElementById('camp-progress-fill').style.width = pct + '%';
+        document.getElementById('camp-stats').innerHTML = `تم تحقيق: <strong>${cached.current_amount} ${cached.unit || ''}</strong> (${pct}%) من إجمالي <strong>${cached.target_amount} ${cached.unit || ''}</strong> — المتبقي: <strong>${rem} ${cached.unit || ''}</strong>`;
+      }
+    } catch (_) {}
+  })();
+</script>
 
            <!-- لوحتا الأثر الميداني (أرشيف 2025/2026 + العام الحالي المباشر) -->
       <div id="dynamic-impact-boards" style="margin-top:16px;"></div>
