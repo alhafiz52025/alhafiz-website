@@ -17,18 +17,30 @@
     return window.supabaseClient;
   };
   window.getSupabase();
-    // محرك اتصال احتياطي مباشر بقاعدة بيانات Supabase REST في حال تعثر تحميل CDN
-    // محرك اتصال احتياطي مباشر بقاعدة بيانات Supabase REST في حال تعثر تحميل CDN
+
+  // محرك اتصال احتياطي مباشر بقاعدة بيانات Supabase REST في حال تعثر تحميل CDN
   if (!window.supabaseClient) {
-    const baseUrl = (window.SB_URL || 'https://supabase.co').replace(/\/+$/, '') + '/rest/v1';
+    const baseUrl = (window.SB_URL || 'https://fwyacpvbhwdlivzeiper.supabase.co').replace(/\/+$/, '') + '/rest/v1';
     const apiKey = window.SB_KEY || 'sb_publishable_6xYRIb6tT-Na8wvnDoGMsQ_EeMfQzdz';
 
     window.supabaseClient = {
       from(table) {
-        let method = 'GET', bodyData = null, filters = [], orderStr = '', singleMode = false, upsertConflict = '';
-        const reqHeaders = { 'apikey': apiKey, 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
+        let method = 'GET', bodyData = null, filters = [], orderStr = '', singleMode = false, upsertConflict = '', headOnly = false, exactCount = false;
+        const reqHeaders = {
+          'apikey': apiKey,
+          'Authorization': 'Bearer ' + apiKey,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation'
+        };
         const q = {
-          select() { return q; },
+          select(_cols = '*', opt = {}) {
+            if (opt && opt.head) headOnly = true;
+            if (opt && opt.count === 'exact') {
+              exactCount = true;
+              reqHeaders['Prefer'] = headOnly ? 'count=exact' : 'count=exact,return=representation';
+            }
+            return q;
+          },
           eq(col, val) { filters.push(`${col}=eq.${encodeURIComponent(val)}`); return q; },
           neq(col, val) { filters.push(`${col}=neq.${encodeURIComponent(val)}`); return q; },
           gt(col, val) { filters.push(`${col}=gt.${encodeURIComponent(val)}`); return q; },
@@ -52,18 +64,33 @@
             return q;
           },
           delete() { method = 'DELETE'; return q; },
-          async then(resolve) {
-            try {
+          then(resolve, reject) {
+            const run = async () => {
               const qs = [upsertConflict, ...filters, orderStr].filter(Boolean).join('&');
-              const res = await fetch(`${baseUrl}/${table}${qs ? '?' + qs : ''}`, { method, headers: reqHeaders, body: bodyData });
-              const json = res.status === 204 ? [] : await res.json();
-              if (!res.ok) return resolve({ data: null, error: { message: json.message || res.statusText } });
+              const res = await fetch(`${baseUrl}/${table}${qs ? '?' + qs : ''}`, {
+                method: headOnly ? 'HEAD' : method,
+                headers: reqHeaders,
+                body: headOnly ? null : bodyData
+              });
+              let count = null;
+              if (exactCount) {
+                const cr = res.headers.get('content-range') || '';
+                const parts = cr.split('/');
+                if (parts[1] && parts[1] !== '*') count = Number(parts[1]);
+              }
+              if (headOnly || res.status === 204) {
+                if (!res.ok) return { data: null, count, error: { message: res.statusText } };
+                return { data: [], count, error: null };
+              }
+              const json = await res.json();
+              if (!res.ok) return { data: null, count, error: { message: json.message || res.statusText } };
               const out = singleMode ? (Array.isArray(json) ? (json.at(0) || null) : json) : json;
-              resolve({ data: out, error: null });
-            } catch (e) { resolve({ data: null, error: { message: e.message } }); }
+              return { data: out, count, error: null };
+            };
+            return run().then(resolve, reject);
           }
         };
-                return q;
+        return q;
       },
       async rpc(fnName, params = {}) {
         try {
@@ -82,6 +109,10 @@
     };
   }
 
+  function hasDbClient() {
+    return !!(window.supabaseClient && typeof window.supabaseClient.from === 'function');
+  }
+
   window.escapeHtml = function(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -98,25 +129,25 @@
       .replace(/[\/?#&].*$/, '')
       .trim();
     if (/^[a-zA-Z0-9_-]{20,}$/.test(cleanId)) {
-      return ['https:/', '://google.com', 'thumbnail?id=' + cleanId + '&sz=w1000'].join('/');
+      return `https://drive.google.com/thumbnail?id=${encodeURIComponent(cleanId)}&sz=w1000`;
     }
     return s;
   };
 
-    window.triggerInstantWhatsApp = function(rawPhone, messageText) {
+  window.triggerInstantWhatsApp = function(rawPhone, messageText) {
     const clean = String(rawPhone || '').replace(/\D/g, '');
     if (!clean) return;
     const intl = clean.startsWith('20') ? clean : ('20' + clean.replace(/^0/, ''));
-    const waUrl = 'https://whatsapp.com' + intl + '&text=' + encodeURIComponent(messageText || '');
+    const waUrl = `https://wa.me/${intl}?text=${encodeURIComponent(messageText || '')}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
-    window.isValidEgyptPhone = function(rawPhone) {
+  window.isValidEgyptPhone = function(rawPhone) {
     const clean = String(rawPhone || '').replace(/\D/g, '');
     return clean.length === 11 && (clean.startsWith('010') || clean.startsWith('011') || clean.startsWith('012') || clean.startsWith('015'));
   };
 
-       window.openFoundationWhatsApp = function(customText) {
+  window.openFoundationWhatsApp = function(customText) {
     const cfg = window.SITE_CONFIG_CACHE || {};
     const raw = String(cfg.phone_whatsapp || '01000880156').replace(/\D/g, '');
     const intl = raw.startsWith('20') ? raw : ('20' + raw.replace(/^0/, ''));
@@ -163,7 +194,7 @@
         const json = await res.json();
         if (json && json.status === 'success') {
           const fid = String(json.fileId || '').trim();
-          const thumbUrl = fid ? ['https:/', '://google.com', 'thumbnail?id=' + fid + '&sz=w1000'].join('/') : (json.fileUrl || '');
+          const thumbUrl = fid ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(fid)}&sz=w1000` : (json.fileUrl || '');
           return {
             name: payload.fileName,
             fileName: payload.fileName,
@@ -198,6 +229,7 @@
     }
     return { name: file?.name || 'file', uploaded: false, uploadError: 'تعذر رفع الملف' };
   };
+
   window.getFoundationSettings = async function() {
     const defaults = {
       org_name: 'مؤسسة الحافظ للتنمية والخدمات',
@@ -220,176 +252,189 @@
       campaign_target: 500,
       campaign_current: 325
     };
-    if (window.supabaseClient) {
+    if (hasDbClient()) {
       try {
         const { data } = await window.supabaseClient.from('site_settings').select('*').eq('id', 1).maybeSingle();
-        if (data) return { ...defaults, ...data };
-      } catch (e) {}
+        if (data && typeof data === 'object') return { ...defaults, ...data };
+      } catch (_) {}
     }
     return defaults;
   };
 
   async function applyDynamicSiteSettings() {
+    try {
       const savedLoginId = localStorage.getItem('hf_remembered_login_id');
-    const loginInp = document.getElementById('login-email');
-    if (savedLoginId && loginInp && !loginInp.value) loginInp.value = savedLoginId;
+      const loginInp = document.getElementById('login-email');
+      if (savedLoginId && loginInp && !loginInp.value) loginInp.value = savedLoginId;
 
-    const cfg = await window.getFoundationSettings();
-    window.SITE_CONFIG_CACHE = cfg;
-    window.ACTIVE_AID_TYPES = (Array.isArray(cfg.active_aid_types) && cfg.active_aid_types.length > 0)
-      ? cfg.active_aid_types : (window.AID_TYPES || []);
+      const cfg = await window.getFoundationSettings();
+      window.SITE_CONFIG_CACHE = cfg;
+      window.ACTIVE_AID_TYPES = (Array.isArray(cfg.active_aid_types) && cfg.active_aid_types.length > 0)
+        ? cfg.active_aid_types : (window.AID_TYPES || []);
 
-    const map = {
-      'stat-food': cfg.stat_food_bags,
-      'stat-cash': cfg.stat_cash_aid,
-      'stat-blankets': cfg.stat_blankets,
-      'stat-villages': cfg.stat_villages,
-      'disp-bank-title': cfg.bank_account_title,
-      'disp-bank-num': cfg.bank_account_number,
-      'disp-hq-address': cfg.hq_address
-    };
-    Object.keys(map).forEach(id => {
-      const el = document.getElementById(id);
-      if (el && map[id]) el.textContent = map[id];
-    });
+      const map = {
+        'stat-food': cfg.stat_food_bags,
+        'stat-cash': cfg.stat_cash_aid,
+        'stat-blankets': cfg.stat_blankets,
+        'stat-villages': cfg.stat_villages,
+        'disp-bank-title': cfg.bank_account_title,
+        'disp-bank-num': cfg.bank_account_number,
+        'disp-hq-address': cfg.hq_address
+      };
+      Object.keys(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el && map[id]) el.textContent = map[id];
+      });
 
-        const campBox = document.getElementById('live-campaign-section');
-    if (campBox && window.supabaseClient) {
-      const { data: camps } = await window.supabaseClient
-        .from('campaigns').select('*').eq('is_active', true).order('created_at', { ascending: false });
+      const campBox = document.getElementById('live-campaign-section');
+      if (campBox && hasDbClient()) {
+        const { data: camps, error } = await window.supabaseClient
+          .from('campaigns').select('*').eq('is_active', true).order('created_at', { ascending: false });
 
-      if (!camps || camps.length === 0) {
-        campBox.classList.add('hidden');
-      } else {
-        campBox.classList.remove('hidden');
-        campBox.style.background = 'transparent';
-        campBox.style.border = 'none';
-        campBox.style.padding = '0';
-                campBox.innerHTML = camps.map(c => {
-          const target = Math.max(1, Number(c.target_amount) || 500);
-          const current = Math.max(0, Number(c.current_amount) || 0);
-          const pct = Math.min(100, Math.round((current / target) * 100));
-          const rem = Math.max(0, target - current);
-          const unit = (c.unit || 'وحدة').trim();
-          const img = c.image_url ? window.normalizeDriveImageUrl(c.image_url) : '';
-          const hasImg = img && img !== 'logo.jpg';
-          return `
-            <div class="campaign-tracker-card ${hasImg ? 'side-media-card' : ''}" style="margin-bottom:0;">
-              <div>
-                <span style="background:#047857; color:#fff; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800;">🎯 حملة ميدانية جارية</span>
-                <h3 style="color:#064e3b; margin:6px 0 4px; font-size:18px;">${window.escapeHtml(c.title)}</h3>
-                <p style="font-size:13px; color:#334155; margin:4px 0 8px;">${window.escapeHtml(c.description || '')}</p>
-                <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-                <div style="font-size:12.5px; color:#064e3b; margin-bottom:10px;">تم تحقيق: <strong>${current.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> (${pct}%) من <strong>${target.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> — المتبقي: <strong>${rem.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong></div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" onclick="openDonateForCampaign('${window.escapeHtml(c.id)}')" class="action-btn" style="background:#b45309; padding:7px 14px; font-size:12px;">💚 ساهم في إكمال المتبقي</button>
-                  <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(c.title)}')" class="nav-btn" style="padding:7px 12px; font-size:12px;">📤 مشاركة</button>
-                </div>
-              </div>
-              ${hasImg ? `<div><img src="${window.escapeHtml(img)}" alt="${window.escapeHtml(c.title)}" onerror="this.style.display='none'"></div>` : ''}
-            </div>`;
-        }).join('');
+        if (!error && Array.isArray(camps)) {
+          if (camps.length === 0) {
+            campBox.classList.add('hidden');
+          } else {
+            campBox.classList.remove('hidden');
+            campBox.style.background = 'transparent';
+            campBox.style.border = 'none';
+            campBox.style.padding = '0';
+            campBox.innerHTML = camps.map(c => {
+              const target = Math.max(1, Number(c.target_amount) || 500);
+              const current = Math.max(0, Number(c.current_amount) || 0);
+              const pct = Math.min(100, Math.round((current / target) * 100));
+              const rem = Math.max(0, target - current);
+              const unit = (c.unit || 'وحدة').trim();
+              const img = c.image_url ? window.normalizeDriveImageUrl(c.image_url) : '';
+              const hasImg = img && img !== 'logo.jpg';
+              return `
+                <div class="campaign-tracker-card ${hasImg ? 'side-media-card' : ''}" style="margin-bottom:0;">
+                  <div>
+                    <span style="background:#047857; color:#fff; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:800;">🎯 حملة ميدانية جارية</span>
+                    <h3 style="color:#064e3b; margin:6px 0 4px; font-size:18px;">${window.escapeHtml(c.title)}</h3>
+                    <p style="font-size:13px; color:#334155; margin:4px 0 8px;">${window.escapeHtml(c.description || '')}</p>
+                    <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+                    <div style="font-size:12.5px; color:#064e3b; margin-bottom:10px;">تم تحقيق: <strong>${current.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> (${pct}%) من <strong>${target.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong> — المتبقي: <strong>${rem.toLocaleString('ar-EG')} ${window.escapeHtml(unit)}</strong></div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button type="button" onclick="openDonateForCampaign('${window.escapeHtml(c.id)}')" class="action-btn" style="background:#b45309; padding:7px 14px; font-size:12px;">💚 ساهم في إكمال المتبقي</button>
+                      <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(c.title)}')" class="nav-btn" style="padding:7px 12px; font-size:12px;">📤 مشاركة</button>
+                    </div>
+                  </div>
+                  ${hasImg ? `<div><img src="${window.escapeHtml(img)}" alt="${window.escapeHtml(c.title)}" onerror="this.style.display='none'"></div>` : ''}
+                </div>`;
+            }).join('');
+          }
+        }
       }
-    }
+    } catch (_) {}
   }
 
   window.renderPublicAnnouncements = async function() {
     const box = document.getElementById('public-announcements-container');
-    if (!box || !window.supabaseClient) return;
-    const { data } = await window.supabaseClient.from('announcements').select('*').eq('is_active', true).order('created_at', { ascending: false });
-    if (!data || data.length === 0) {
-      box.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#64748b;">لا توجد منح أو مبادرات مفتوحة حالياً.</p>';
-      return;
-    }
-    box.className = 'grid-2';
-    box.innerHTML = data.map(item => {
-      const imgUrl = window.normalizeDriveImageUrl(item.image_url);
-      const hasImg = imgUrl && imgUrl !== 'logo.jpg';
-      return `
-        <div class="${hasImg ? 'side-media-card' : ''}" style="background:var(--bg-color); border:1px solid #f59e0b; border-radius:12px; padding:14px;">
-          <div>
-            <span style="background:#fef3c7; color:#92400e; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700;">${window.escapeHtml(item.category || 'مبادرة مفتوحة')}</span>
-            <h4 style="color:var(--primary-dark); margin:8px 0 6px;">${window.escapeHtml(item.title)}</h4>
-            <p style="font-size:13px; margin:0 0 10px;">${window.escapeHtml(item.description || item.body || '')}</p>
-            <div style="display:flex; gap:6px;">
-              <button type="button" onclick="showSection('apply')" class="action-btn" style="font-size:12px;">+ التقديم الآن</button>
-              <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(item.title)}')" class="nav-btn" style="font-size:12px;">📤 مشاركة</button>
+    if (!box || !hasDbClient()) return;
+    try {
+      const { data } = await window.supabaseClient.from('announcements').select('*').eq('is_active', true).order('created_at', { ascending: false });
+      if (!data || data.length === 0) {
+        box.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#64748b;">لا توجد منح أو مبادرات مفتوحة حالياً.</p>';
+        return;
+      }
+      box.className = 'grid-2';
+      box.innerHTML = data.map(item => {
+        const imgUrl = window.normalizeDriveImageUrl(item.image_url);
+        const hasImg = imgUrl && imgUrl !== 'logo.jpg';
+        return `
+          <div class="${hasImg ? 'side-media-card' : ''}" style="background:var(--bg-color); border:1px solid #f59e0b; border-radius:12px; padding:14px;">
+            <div>
+              <span style="background:#fef3c7; color:#92400e; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700;">${window.escapeHtml(item.category || 'مبادرة مفتوحة')}</span>
+              <h4 style="color:var(--primary-dark); margin:8px 0 6px;">${window.escapeHtml(item.title)}</h4>
+              <p style="font-size:13px; margin:0 0 10px;">${window.escapeHtml(item.description || item.body || '')}</p>
+              <div style="display:flex; gap:6px;">
+                <button type="button" onclick="showSection('apply')" class="action-btn" style="font-size:12px;">+ التقديم الآن</button>
+                <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(item.title)}')" class="nav-btn" style="font-size:12px;">📤 مشاركة</button>
+              </div>
             </div>
-          </div>
-          ${hasImg ? `<div><img src="${window.escapeHtml(imgUrl)}" onerror="this.style.display='none'"></div>` : ''}
-        </div>`;
-    }).join('');
+            ${hasImg ? `<div><img src="${window.escapeHtml(imgUrl)}" onerror="this.style.display='none'"></div>` : ''}
+          </div>`;
+      }).join('');
+    } catch (_) {}
   };
 
   window.renderPublicAchievements = async function() {
     const box = document.getElementById('public-achievements-container');
-    if (!box || !window.supabaseClient) return;
-    const { data } = await window.supabaseClient.from('achievements').select('*').order('created_at', { ascending: false });
-    if (!data || data.length === 0) {
-      box.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#64748b;">لا توجد إنجازات منشورة حالياً.</p>';
-      return;
-    }
-    box.className = 'grid-2';
-    box.innerHTML = data.map(s => {
-      const imgUrl = window.normalizeDriveImageUrl(s.image_url);
-      const hasImg = imgUrl && imgUrl !== 'logo.jpg';
-      return `
-        <div class="${hasImg ? 'side-media-card' : ''}" style="background:var(--bg-color); border:1px solid var(--border); border-radius:12px; padding:14px;">
-          <div>
-            <strong style="color:var(--primary-dark); font-size:15px; display:block; margin-bottom:6px;">${window.escapeHtml(s.title)}</strong>
-            <p style="font-size:13px; margin:0 0 10px;">${window.escapeHtml(s.description || '')}</p>
-            <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(s.title)}')" class="nav-btn" style="font-size:11px; padding:4px 10px;">📤 مشاركة الإنجاز</button>
-          </div>
-          ${hasImg ? `<div><img src="${window.escapeHtml(imgUrl)}" onerror="this.style.display='none'"></div>` : ''}
-        </div>`;
-    }).join('');
+    if (!box || !hasDbClient()) return;
+    try {
+      const { data } = await window.supabaseClient.from('achievements').select('*').order('created_at', { ascending: false });
+      if (!data || data.length === 0) {
+        box.innerHTML = '<p style="grid-column:1/-1; text-align:center; color:#64748b;">لا توجد إنجازات منشورة حالياً.</p>';
+        return;
+      }
+      box.className = 'grid-2';
+      box.innerHTML = data.map(s => {
+        const imgUrl = window.normalizeDriveImageUrl(s.image_url);
+        const hasImg = imgUrl && imgUrl !== 'logo.jpg';
+        return `
+          <div class="${hasImg ? 'side-media-card' : ''}" style="background:var(--bg-color); border:1px solid var(--border); border-radius:12px; padding:14px;">
+            <div>
+              <strong style="color:var(--primary-dark); font-size:15px; display:block; margin-bottom:6px;">${window.escapeHtml(s.title)}</strong>
+              <p style="font-size:13px; margin:0 0 10px;">${window.escapeHtml(s.description || '')}</p>
+              <button type="button" onclick="shareInitiativeWhatsApp('${window.escapeHtml(s.title)}')" class="nav-btn" style="font-size:11px; padding:4px 10px;">📤 مشاركة الإنجاز</button>
+            </div>
+            ${hasImg ? `<div><img src="${window.escapeHtml(imgUrl)}" onerror="this.style.display='none'"></div>` : ''}
+          </div>`;
+      }).join('');
+    } catch (_) {}
   };
+
   window.renderPublicPartners = async function() {
     const box = document.getElementById('public-partners-track');
-    if (!box || !window.supabaseClient) return;
-    const { data } = await window.supabaseClient
-      .from('organizations').select('*').eq('show_on_home', true).order('created_at', { ascending: false });
+    if (!box || !hasDbClient()) return;
+    try {
+      const { data } = await window.supabaseClient
+        .from('organizations').select('*').eq('show_on_home', true).order('created_at', { ascending: false });
 
-    if (!data || data.length === 0) {
-      box.innerHTML = `
-        <div class="partner-badge-card" style="min-width:100%; background:#ecfdf5; border-color:#a7f3d0;">
-          <strong style="color:#064e3b;">🤝 مظلة التعاون مع الجمعيات القاعدية والمؤسسات المانحة</strong>
-          <p style="font-size:12px; color:#475569; margin:6px 0;">ندعو الجمعيات الأهلية بمركز إهناسيا وبني سويف والمؤسسات الداعمة للانضمام لشبكة الشراكة وتنسيق الجهود.</p>
-          <button type="button" onclick="showSection('partners-join')" class="action-btn" style="font-size:12px;">+ تسجيل جمعية / مؤسسة شريكة</button>
-        </div>
-      `;
-      return;
-    }
+      if (!data || data.length === 0) {
+        box.innerHTML = `
+          <div class="partner-badge-card" style="min-width:100%; background:#ecfdf5; border-color:#a7f3d0;">
+            <strong style="color:#064e3b;">🤝 مظلة التعاون مع الجمعيات القاعدية والمؤسسات المانحة</strong>
+            <p style="font-size:12px; color:#475569; margin:6px 0;">ندعو الجمعيات الأهلية بمركز إهناسيا وبني سويف والمؤسسات الداعمة للانضمام لشبكة الشراكة وتنسيق الجهود.</p>
+            <button type="button" onclick="showSection('partners-join')" class="action-btn" style="font-size:12px;">+ تسجيل جمعية / مؤسسة شريكة</button>
+          </div>
+        `;
+        return;
+      }
 
-    box.innerHTML = data.map(p => {
-      const logo = window.normalizeDriveImageUrl(p.logo_url);
-      return `
-        <div class="partner-badge-card">
-          ${logo ? `<img src="${window.escapeHtml(logo)}" style="width:64px; height:64px; object-fit:contain; border-radius:10px; margin-bottom:6px;" onerror="this.style.display='none'">` : '<div style="font-size:32px;">🏛️</div>'}
-          <strong style="display:block; color:var(--primary-dark); font-size:14px;">${window.escapeHtml(p.org_name || p.name || '')}</strong>
-          <span style="font-size:11px; color:#64748b; display:block;">${window.escapeHtml(p.org_type || 'جمعية شريكة')} ${p.village_scope ? '— ' + window.escapeHtml(p.village_scope) : ''}</span>
-          ${p.registration_number ? `<span style="font-size:10px; color:#047857; font-weight:700;">إشهار: ${window.escapeHtml(p.registration_number)}</span>` : ''}
-        </div>
-      `;
-    }).join('');
+      box.innerHTML = data.map(p => {
+        const logo = window.normalizeDriveImageUrl(p.logo_url);
+        return `
+          <div class="partner-badge-card">
+            ${logo ? `<img src="${window.escapeHtml(logo)}" style="width:64px; height:64px; object-fit:contain; border-radius:10px; margin-bottom:6px;" onerror="this.style.display='none'">` : '<div style="font-size:32px;">🏛️</div>'}
+            <strong style="display:block; color:var(--primary-dark); font-size:14px;">${window.escapeHtml(p.org_name || p.name || '')}</strong>
+            <span style="font-size:11px; color:#64748b; display:block;">${window.escapeHtml(p.org_type || 'جمعية شريكة')} ${p.village_scope ? '— ' + window.escapeHtml(p.village_scope) : ''}</span>
+            ${p.registration_number ? `<span style="font-size:10px; color:#047857; font-weight:700;">إشهار: ${window.escapeHtml(p.registration_number)}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+    } catch (_) {}
   };
 
   window.shareInitiativeWhatsApp = function(title) {
     const url = window.location.origin + window.location.pathname;
     const msg = `مؤسسة الحافظ للتنمية والخدمات (إشهار 2202 لسنة 2025 - إهناسيا، بني سويف)\n📌 ${title}\nشارك معنا في الخير أو قدّم الآن عبر المنصة الرسمية:\n${url}`;
-    const waBase = ['https:/', 'wa.me'].join('/');
-    window.open(waBase + '?text=' + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
-    const SECTION_TITLES_AR = {
+  const SECTION_TITLES_AR = {
     home: 'مؤسسة الحافظ للتنمية والخدمات | إهناسيا - بني سويف',
     about: 'عن المؤسسة ومجلس الأمناء | مؤسسة الحافظ للتنمية والخدمات',
+    faq: 'الأسئلة الشائعة والأوراق المطلوبة | مؤسسة الحافظ للتنمية والخدمات',
+    medical: 'المجمع الطبي ومراكز التمكين | مؤسسة الحافظ للتنمية والخدمات',
     programs: 'مجالات العمل التنموية | مؤسسة الحافظ للتنمية والخدمات',
     announcements: 'المنح والمبادرات المفتوحة | مؤسسة الحافظ للتنمية والخدمات',
     achievements: 'معرض الإنجازات الميدانية | مؤسسة الحافظ للتنمية والخدمات',
     donate: 'بوابة التبرع الرسمية والزكاة | مؤسسة الحافظ للتنمية والخدمات',
     volunteer: 'انضم كمتطوع | مؤسسة الحافظ للتنمية والخدمات',
     partners: 'شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات',
+    'partners-join': 'شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات',
     apply: 'تقديم طلب مساعدة | مؤسسة الحافظ للتنمية والخدمات',
     track: 'الاستعلام الفوري عن طلب أو تبرع | مؤسسة الحافظ للتنمية والخدمات',
     contact: 'اتصل بنا والمقر الرئيسي | مؤسسة الحافظ للتنمية والخدمات',
@@ -397,25 +442,101 @@
     login: 'بوابة الإدارة والأعضاء | مؤسسة الحافظ للتنمية والخدمات'
   };
 
+  window.openMobileDrawer = function() {
+    const allDrawers = document.querySelectorAll('#mobile-drawer-backdrop');
+    if (allDrawers.length > 1) {
+      for (let i = 1; i < allDrawers.length; i++) allDrawers[i].remove();
+    }
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    if (backdrop.parentElement !== document.body && document.body) document.body.appendChild(backdrop);
+    backdrop.classList.remove('hidden');
+    backdrop.style.cssText = 'display:flex !important; visibility:visible !important; opacity:1 !important; position:fixed !important; inset:0 !important; background:rgba(0,0,0,0.55) !important; z-index:99999 !important; justify-content:flex-start;';
+    const panel = backdrop.querySelector('.mobile-drawer-panel') || backdrop.firstElementChild;
+    if (panel) {
+      panel.classList.remove('hidden');
+      panel.style.cssText = 'display:flex !important; visibility:visible !important; opacity:1 !important; flex-direction:column; justify-content:space-between; width:280px; max-width:85vw; height:100vh; background:var(--card-bg, #ffffff); padding:16px; overflow-y:auto; box-shadow:-6px 0 25px rgba(0,0,0,0.3); transform:none !important; position:relative !important;';
+    }
+  };
+
+  window.closeMobileDrawer = function() {
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    backdrop.classList.add('hidden');
+    backdrop.style.display = 'none';
+  };
+
+  window.toggleMobileMenu = function(forceState) {
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (!backdrop) return;
+    const isOpen = !backdrop.classList.contains('hidden') && backdrop.style.display !== 'none';
+    const next = typeof forceState === 'boolean' ? forceState : !isOpen;
+    if (next) window.openMobileDrawer();
+    else window.closeMobileDrawer();
+  };
+
+  window.toggleMobileSub = function(id) {
+    document.getElementById(id)?.classList.toggle('hidden');
+  };
+
   window.showSection = function(sectionName, skipHashUpdate = false) {
-    document.querySelectorAll('.container > section').forEach(sec => sec.classList.add('hidden'));
-    const target = document.getElementById('section-' + sectionName);
-    if (target) {
-      target.classList.remove('hidden');
+    const raw = String(sectionName || '').trim();
+    const clean = raw.replace(/^(section-|sec-)|(-section)$/g, '');
+    const exactMap = {
+      partners: 'section-partners-join',
+      'partner-reg': 'section-partners-join',
+      grievances: 'section-contact',
+      grievance: 'section-contact',
+      faq: document.getElementById('section-faq') ? 'section-faq' : 'section-about'
+    };
+    const candidates = [exactMap[clean], 'section-' + clean, 'sec-' + clean, clean + '-section', raw].filter(Boolean);
+    const targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
+
+    if (targetEl) {
+      document.querySelectorAll('.container > section, .section-box, .page-section, [id^="section-"], [id^="sec-"]').forEach(el => {
+        if (el.id && el.id !== 'mobile-drawer-backdrop' && !el.closest('nav') && !el.closest('header')) {
+          el.classList.add('hidden');
+          el.style.display = '';
+        }
+      });
+      targetEl.classList.remove('hidden');
+      targetEl.style.display = '';
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    document.title = SECTION_TITLES_AR[sectionName] || SECTION_TITLES_AR.home;
-    if (!skipHashUpdate && sectionName !== 'login' && window.history && window.history.pushState) {
-      const nextHash = sectionName === 'home' ? window.location.pathname : ('#' + sectionName);
-      if (window.location.hash !== ('#' + sectionName)) {
-        window.history.pushState({ sectionName }, '', nextHash);
+
+    document.title = SECTION_TITLES_AR[clean] || SECTION_TITLES_AR.home;
+
+    if (!skipHashUpdate && clean !== 'login' && window.history && window.history.pushState) {
+      const nextHash = clean === 'home' ? window.location.pathname : ('#' + clean);
+      if (window.location.hash !== ('#' + clean)) {
+        window.history.pushState({ sectionName: clean }, '', nextHash);
       }
     }
-    if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
-    if (sectionName === 'apply' && typeof window.renderWizardStep === 'function') window.renderWizardStep();
-    else if (sectionName === 'announcements') window.renderPublicAnnouncements();
-    else if (sectionName === 'achievements') window.renderPublicAchievements();
-    else if (sectionName === 'login' && window.currentUser && typeof window.routeLoggedInUser === 'function') window.routeLoggedInUser(window.currentUser);
+
+    window.closeMobileDrawer();
+
+    if (clean === 'faq') {
+      setTimeout(() => {
+        const faqEl = document.getElementById('faq-box') || Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('الأسئلة الشائعة'));
+        faqEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+    if (clean === 'grievances' || clean === 'grievance') {
+      setTimeout(() => {
+        const grvEl = Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('التظلمات'));
+        grvEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+    if (clean === 'apply' && typeof window.renderWizardStep === 'function') window.renderWizardStep();
+    else if (clean === 'announcements') window.renderPublicAnnouncements();
+    else if (clean === 'achievements') window.renderPublicAchievements();
+    else if (clean === 'medical' && typeof window.renderPublicMedicalComplex === 'function') window.renderPublicMedicalComplex();
+    else if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
+      window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
+    }
+    else if (clean === 'login' && window.currentUser && typeof window.routeLoggedInUser === 'function') {
+      window.routeLoggedInUser(window.currentUser);
+    }
   };
 
   window.addEventListener('popstate', () => {
@@ -429,30 +550,6 @@
     const chk = document.getElementById('don-is-campaign');
     if (chk) chk.checked = true;
   };
-
-   window.openMobileDrawer = function() {
-    const allDrawers = document.querySelectorAll('#mobile-drawer-backdrop');
-    if (allDrawers.length > 1) {
-      for (let i = 1; i < allDrawers.length; i++) allDrawers[i].remove();
-    }
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
-    if (!backdrop) return;
-    if (backdrop.parentElement !== document.body) document.body.appendChild(backdrop);
-    backdrop.classList.remove('hidden');
-    backdrop.style.cssText = 'display:flex !important; visibility:visible !important; opacity:1 !important; position:fixed !important; inset:0 !important; background:rgba(0,0,0,0.55) !important; z-index:2147483647 !important; justify-content:flex-start;';
-    const panel = backdrop.querySelector('.mobile-drawer-panel') || backdrop.firstElementChild;
-    if (panel) {
-      panel.classList.remove('hidden');
-      panel.style.cssText = 'display:flex !important; visibility:visible !important; opacity:1 !important; flex-direction:column; justify-content:space-between; width:280px; max-width:85vw; height:100vh; background:var(--card-bg, #ffffff); padding:16px; overflow-y:auto; box-shadow:-6px 0 25px rgba(0,0,0,0.3); transform:none !important; position:relative !important;';
-    }
-  };
-  window.closeMobileDrawer = function() {
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
-    if (!backdrop) return;
-    backdrop.classList.add('hidden');
-    backdrop.style.display = 'none';
-  };
-  window.toggleMobileSub = function(id) { document.getElementById(id)?.classList.toggle('hidden'); };
 
   window.toggleLanguage = function() {
     currentLang = currentLang === 'ar' ? 'en' : 'ar';
@@ -508,6 +605,7 @@
       if (btnInKind) btnInKind.className = 'nav-btn';
     }
   };
+
   window.submitBankDonation = async function() {
     const donorName = (document.getElementById('don-name')?.value || '').trim() || 'فاعل خير';
     const phone = (document.getElementById('don-phone')?.value || '').trim();
@@ -539,7 +637,7 @@
         if (up && up.uploaded) receiptUrl = up.directUrl || up.url || '';
       }
 
-      if (window.supabaseClient) {
+      if (hasDbClient()) {
         const { error } = await window.supabaseClient.from('donations').insert([{
           donation_code: code, donation_kind: 'bank_transfer', donor_name: donorName, phone,
           payment_method: 'تحويل بنكي رسمي', transfer_ref: transferRef, amount,
@@ -587,7 +685,7 @@
 
     try {
       const code = 'INK-' + new Date().getFullYear() + '-' + Math.floor(10000 + Math.random() * 90000);
-      if (window.supabaseClient) {
+      if (hasDbClient()) {
         const { error } = await window.supabaseClient.from('donations').insert([{
           donation_code: code, donation_kind: 'in_kind', donor_name: donorName, phone,
           item_category: itemCat, item_description: itemDesc, item_quantity: itemQty,
@@ -615,6 +713,7 @@
       if (btn) { btn.disabled = false; btn.textContent = '✅ تأكيد تسجيل التبرع العيني'; }
     }
   };
+
   window.submitVolunteerForm = async function() {
     const fullName = (document.getElementById('vol-name')?.value || '').trim();
     const village = (document.getElementById('vol-village')?.value || '').trim();
@@ -624,12 +723,12 @@
     const avail = (document.getElementById('vol-avail')?.value || '').trim();
     const skills = Array.from(document.querySelectorAll('.vol-skill-chk:checked')).map(c => c.value).join('، ');
 
-   if (!fullName || !village || !window.isValidEgyptPhone(phone)) {
-  return alert('⚠️ يرجى إدخال الاسم كاملاً، القرية/العزبة، ورقم واتساب مصري صحيح (11 رقماً).');
-}
+    if (!fullName || !village || !window.isValidEgyptPhone(phone)) {
+      return alert('⚠️ يرجى إدخال الاسم كاملاً، القرية/العزبة، ورقم واتساب مصري صحيح (11 رقماً).');
+    }
 
     const code = 'VOL-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
-    if (window.supabaseClient) {
+    if (hasDbClient()) {
       const { error } = await window.supabaseClient.from('volunteers').insert([{
         volunteer_code: code, full_name: fullName, village, phone, email,
         qualification: qual, skills: skills || 'تنظيم وتوزيع ميداني', availability: avail, status: 'pending'
@@ -652,10 +751,10 @@
     const scope = (document.getElementById('prt-scope')?.value || '').trim();
 
     if (!orgName || !repName || !window.isValidEgyptPhone(phone)) {
-  return alert('⚠️ يرجى إدخال اسم الجمعية/المؤسسة، اسم الممثل، ورقم هاتف مصري صحيح (11 رقماً).');
-}
+      return alert('⚠️ يرجى إدخال اسم الجمعية/المؤسسة، اسم الممثل، ورقم هاتف مصري صحيح (11 رقماً).');
+    }
 
-    if (window.supabaseClient) {
+    if (hasDbClient()) {
       const { error } = await window.supabaseClient.from('organizations').insert([{
         org_name: orgName, registration_number: regNo, org_type: orgType,
         representative_name: repName, representative_role: repRole,
@@ -668,7 +767,7 @@
     ['prt-org-name', 'prt-reg-no', 'prt-rep-name', 'prt-rep-role', 'prt-phone', 'prt-scope'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   };
 
-    window.submitGrievance = async function() {
+  window.submitGrievance = async function() {
     const type = document.getElementById('grievance-type')?.value || 'تظلم';
     const fullName = (document.getElementById('grievance-name')?.value || '').trim();
     const phone = (document.getElementById('grievance-phone')?.value || '').trim();
@@ -679,7 +778,7 @@
     }
 
     const code = 'GRV-' + new Date().getFullYear() + '-' + Math.floor(10000 + Math.random() * 90000);
-    if (window.supabaseClient) {
+    if (hasDbClient()) {
       const { error } = await window.supabaseClient.from('grievances').insert([{
         tracking_code: code, grievance_type: type, full_name: fullName,
         address_details: 'إهناسيا - بني سويف', phone, message_body: details, status: 'pending'
@@ -694,7 +793,7 @@
     });
   };
 
-    window.trackApplication = async function() {
+  window.trackApplication = async function() {
     const q = (document.getElementById('track-input')?.value || '').trim().toUpperCase();
     const resBox = document.getElementById('track-result');
     if (!q || !resBox) return;
@@ -705,7 +804,7 @@
     }
 
     resBox.innerHTML = '<p style="font-size:13px;">⏳ جارٍ البحث في السجلات الموثقة...</p>';
-    if (!window.supabaseClient) return;
+    if (!hasDbClient() || typeof window.supabaseClient.rpc !== 'function') return;
 
     const { data, error } = await window.supabaseClient.rpc('public_track_record', { p_code: q });
     if (error || !data || !data.found) {
@@ -737,6 +836,7 @@
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
     const pass = (document.getElementById('login-pass')?.value || '').trim();
     if (!email || !pass) return alert('⚠️ يرجى إدخال البريد الإلكتروني وكلمة المرور.');
+    if (!hasDbClient() || typeof window.supabaseClient.rpc !== 'function') return alert('❌ تعذر الاتصال بقاعدة البيانات.');
 
     const { data, error } = await window.supabaseClient.rpc('verify_staff_credentials', { p_email: email, p_pass: pass });
     if (error || !data || !data.ok) {
@@ -744,14 +844,14 @@
     }
 
     pending2FAUser = data.user;
-        if (document.getElementById('login-remember-email')?.checked) {
+    if (document.getElementById('login-remember-email')?.checked) {
       localStorage.setItem('hf_remembered_login_id', email);
     } else {
       localStorage.removeItem('hf_remembered_login_id');
     }
     pending2FACode = data.otp;
     pending2FAExpires = Date.now() + 5 * 60 * 1000;
-    
+
     const otpBox = document.getElementById('login-2fa-box');
     const otpHint = document.getElementById('login-2fa-hint');
     if (otpBox) {
@@ -775,6 +875,7 @@
   window.complete2FALogin = async function() {
     const codeInput = (document.getElementById('login-otp-input')?.value || '').trim();
     if (!pending2FAUser || !codeInput) return alert('⚠️ يرجى إدخال البريد الإلكتروني وكلمة المرور ثم كتابة رمز التأكيد.');
+    if (!hasDbClient() || typeof window.supabaseClient.rpc !== 'function') return alert('❌ تعذر الاتصال بقاعدة البيانات.');
 
     const { data, error } = await window.supabaseClient.rpc('verify_staff_otp', { p_email: pending2FAUser.email, p_otp: codeInput });
     if (error || !data || !data.ok) {
@@ -796,14 +897,7 @@
     document.getElementById('login-box')?.classList.remove('hidden');
   };
 
-  window.addEventListener('DOMContentLoaded', () => {
-    applyDynamicSiteSettings();
-    window.renderPublicAnnouncements();
-    window.renderPublicAchievements();
-    window.renderPublicPartners();
-    if (window.currentUser && typeof window.routeLoggedInUser === 'function') window.routeLoggedInUser(window.currentUser);
-  });
-    // نافذة السياسات والحوكمة المؤسسية
+  // نافذة السياسات والحوكمة المؤسسية
   window.openPolicyModal = function(tabKey = 'governance') {
     const modal = document.getElementById('policy-modal');
     const body = document.getElementById('policy-modal-body');
@@ -836,7 +930,7 @@
     modal.classList.remove('hidden');
   };
 
-    window.closePolicyModal = function() {
+  window.closePolicyModal = function() {
     document.getElementById('policy-modal')?.classList.add('hidden');
   };
 
@@ -895,8 +989,9 @@
       r.readAsDataURL(compressedFile);
     });
   };
-    // توجيه ذكي للمتقدم للتواصل مع الباحث المسند لحالته أو الإدارة (أو كليهما)
-    window.contactResearcherOrAdminSupport = async function() {
+
+  // توجيه ذكي للمتقدم للتواصل مع الباحث المسند لحالته أو الإدارة (أو كليهما)
+  window.contactResearcherOrAdminSupport = async function() {
     const cfg = window.SITE_CONFIG_CACHE || {};
     const adminWa = String(cfg.phone_whatsapp || '01000880156').replace(/\D/g, '');
     const codeInput = prompt('إذا كان لديك رقم طلب مسجل (مثال: HF-2026-10001) أدخله هنا لتوجيهك للباحث المسند لحالتك، أو اتركه فارغاً للتواصل مع الإدارة مباشرة:', '') || '';
@@ -904,15 +999,17 @@
 
     let researcherPhone = '';
     let researcherName = '';
-    if (cleanCode && window.supabaseClient) {
-      const { data: fam } = await window.supabaseClient.from('families')
-        .select('assigned_to_email, assigned_to_name').or(`tracking_code.eq.${cleanCode},initial_tracking_code.eq.${cleanCode}`).maybeSingle();
-      if (fam && fam.assigned_to_email) {
-        researcherName = fam.assigned_to_name || 'الباحث الميداني';
-        const { data: prof } = await window.supabaseClient.from('users_profiles')
-          .select('phone').ilike('email', fam.assigned_to_email).maybeSingle();
-        if (prof && prof.phone) researcherPhone = String(prof.phone).replace(/\D/g, '');
-      }
+    if (cleanCode && hasDbClient()) {
+      try {
+        const { data: fam } = await window.supabaseClient.from('families')
+          .select('assigned_to_email, assigned_to_name').or(`tracking_code.eq.${cleanCode},initial_tracking_code.eq.${cleanCode}`).maybeSingle();
+        if (fam && fam.assigned_to_email) {
+          researcherName = fam.assigned_to_name || 'الباحث الميداني';
+          const { data: prof } = await window.supabaseClient.from('users_profiles')
+            .select('phone').ilike('email', fam.assigned_to_email).maybeSingle();
+          if (prof && prof.phone) researcherPhone = String(prof.phone).replace(/\D/g, '');
+        }
+      } catch (_) {}
     }
 
     const msg = cleanCode
@@ -945,11 +1042,8 @@
       modal.classList.remove('hidden');
     }
   };
-    const initialHash = (window.location.hash || '').replace('#', '').trim();
-  if (initialHash && initialHash !== 'login' && document.getElementById('section-' + initialHash)) {
-    setTimeout(() => window.showSection(initialHash, true), 50);
-    }
-      window.IMPACT_CATEGORIES_LIST = [
+
+  window.IMPACT_CATEGORIES_LIST = [
     { key: 'food', label: 'حقائب وكراتين غذائية', aidMatch: 'غذائ', icon: '🧺', defPrev: '+450', defBase: 0 },
     { key: 'orphans', label: 'كفالة أيتام وأرامل', aidMatch: 'كفال', icon: '🤝', defPrev: '+85', defBase: 0 },
     { key: 'loans', label: 'مشروعات وقرض حسن', aidMatch: 'مشروع', icon: '💼', defPrev: '+32', defBase: 0 },
@@ -963,150 +1057,75 @@
   window.renderHomeImpactBoards = async function(cfg) {
     const host = document.getElementById('dynamic-impact-boards');
     if (!host) return;
-    const saved = (cfg && cfg.impact_stats_json && typeof cfg.impact_stats_json === 'object') ? cfg.impact_stats_json : {};
-    const prevSaved = saved.prev_2025_2026 || {};
-    const currBase = saved.curr_base || {};
+    try {
+      const saved = (cfg && cfg.impact_stats_json && typeof cfg.impact_stats_json === 'object') ? cfg.impact_stats_json : {};
+      const prevSaved = saved.prev_2025_2026 || {};
+      const currBase = saved.curr_base || {};
 
-    let liveCounts = {};
-    if (window.supabaseClient) {
-      const { data } = await window.supabaseClient.from('families').select('intervention_type, status').eq('status', 'approved');
-      (data || []).forEach(row => {
-        const t = String(row.intervention_type || '');
-        window.IMPACT_CATEGORIES_LIST.forEach(cat => {
-          if (t.includes(cat.aidMatch)) liveCounts[cat.key] = (liveCounts[cat.key] || 0) + 1;
+      let liveCounts = {};
+      if (hasDbClient()) {
+        const { data } = await window.supabaseClient.from('families').select('intervention_type, status').eq('status', 'approved');
+        (data || []).forEach(row => {
+          const t = String(row.intervention_type || '');
+          window.IMPACT_CATEGORIES_LIST.forEach(cat => {
+            if (t.includes(cat.aidMatch)) liveCounts[cat.key] = (liveCounts[cat.key] || 0) + 1;
+          });
         });
-      });
-    }
+      }
 
-        const toEnDigits = (v) => String(v ?? '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]);
+      const toEnDigits = (v) => String(v ?? '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]);
 
-    const prevCards = window.IMPACT_CATEGORIES_LIST.map(c => {
-      const val = prevSaved[c.key] !== undefined && prevSaved[c.key] !== '' ? prevSaved[c.key] : c.defPrev;
-      return `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; text-align:center;">
-        <div style="font-size:20px;">${c.icon}</div>
-        <div style="font-size:19px; font-weight:800; color:#064e3b; direction:ltr;">${window.escapeHtml(toEnDigits(val))}</div>
-        <div style="font-size:12px; color:#334155; font-weight:700;">${c.label}</div>
-      </div>`;
-    }).join('');
+      const prevCards = window.IMPACT_CATEGORIES_LIST.map(c => {
+        const val = prevSaved[c.key] !== undefined && prevSaved[c.key] !== '' ? prevSaved[c.key] : c.defPrev;
+        return `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; text-align:center;">
+          <div style="font-size:20px;">${c.icon}</div>
+          <div style="font-size:19px; font-weight:800; color:#064e3b; direction:ltr;">${window.escapeHtml(toEnDigits(val))}</div>
+          <div style="font-size:12px; color:#334155; font-weight:700;">${c.label}</div>
+        </div>`;
+      }).join('');
 
-    const currYear = new Date().getFullYear();
-    const currCards = window.IMPACT_CATEGORIES_LIST.map(c => {
-      const baseNum = Number(currBase[c.key] || 0);
-      const liveNum = Number(liveCounts[c.key] || 0);
-      const total = baseNum + liveNum;
-      return `<div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px; text-align:center;">
-        <div style="font-size:20px;">${c.icon}</div>
-        <div style="font-size:20px; font-weight:800; color:#047857; direction:ltr;">+${total.toLocaleString('en-US')}</div>
-        <div style="font-size:12px; color:#064e3b; font-weight:700;">${c.label}</div>
-      </div>`;
-    }).join('');
+      const currYear = new Date().getFullYear();
+      const currCards = window.IMPACT_CATEGORIES_LIST.map(c => {
+        const baseNum = Number(currBase[c.key] || 0);
+        const liveNum = Number(liveCounts[c.key] || 0);
+        const total = baseNum + liveNum;
+        return `<div style="background:#ecfdf5; border:1px solid #6ee7b7; border-radius:10px; padding:10px; text-align:center;">
+          <div style="font-size:20px;">${c.icon}</div>
+          <div style="font-size:20px; font-weight:800; color:#047857; direction:ltr;">+${total.toLocaleString('en-US')}</div>
+          <div style="font-size:12px; color:#064e3b; font-weight:700;">${c.label}</div>
+        </div>`;
+      }).join('');
 
-    host.innerHTML = `
-      <div class="card" style="background:var(--bg-color); border-top:4px solid #064e3b;">
-        <h3 class="section-title" style="margin-top:0;">📊 أثرنا الميداني وإنجازاتنا الموثقة لعام 2025/2026</h3>
-        <div class="grid-4" style="gap:10px;">${prevCards}</div>
-      </div>
-      <div class="card" style="background:#f0fdf4; border:1.5px solid #10b981; margin-top:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
-          <h3 class="section-title" style="margin:0; color:#065f46;">🚀 أثرنا الميداني وإنجازاتنا للعام الحالي (${currYear}) — تحديث مباشر</h3>
-          <span style="background:#065f46; color:#fff; padding:2px 10px; border-radius:14px; font-size:11px; font-weight:700;">مربوط تلقائياً بالحالات المعتمدة</span>
+      host.innerHTML = `
+        <div class="card" style="background:var(--bg-color); border-top:4px solid #064e3b;">
+          <h3 class="section-title" style="margin-top:0;">📊 أثرنا الميداني وإنجازاتنا الموثقة لعام 2025/2026</h3>
+          <div class="grid-4" style="gap:10px;">${prevCards}</div>
         </div>
-        <div class="grid-4" style="gap:10px;">${currCards}</div>
-      </div>`;
+        <div class="card" style="background:#f0fdf4; border:1.5px solid #10b981; margin-top:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+            <h3 class="section-title" style="margin:0; color:#065f46;">🚀 أثرنا الميداني وإنجازاتنا للعام الحالي (${currYear}) — تحديث مباشر</h3>
+            <span style="background:#065f46; color:#fff; padding:2px 10px; border-radius:14px; font-size:11px; font-weight:700;">مربوط تلقائياً بالحالات المعتمدة</span>
+          </div>
+          <div class="grid-4" style="gap:10px;">${currCards}</div>
+        </div>`;
+    } catch (_) {}
   };
 
-  setTimeout(() => {
-    if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
-    else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
-  }, 400);
-      window.openMobileDrawer = function() {
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
-    if (!backdrop) return;
-    backdrop.classList.remove('hidden');
-    backdrop.style.cssText = 'display:flex !important; position:fixed !important; inset:0 !important; background:rgba(0,0,0,0.55) !important; z-index:99999 !important; justify-content:flex-start;';
-    const panel = backdrop.querySelector('.mobile-drawer-panel');
-    if (panel) {
-      panel.style.cssText = 'display:flex !important; flex-direction:column; justify-content:space-between; width:280px; max-width:85vw; height:100vh; background:var(--card-bg, #ffffff); padding:16px; overflow-y:auto; box-shadow:-6px 0 25px rgba(0,0,0,0.3); transform:none !important;';
-    }
-  };
+  window.addEventListener('DOMContentLoaded', () => {
+    applyDynamicSiteSettings();
+    window.renderPublicAnnouncements();
+    window.renderPublicAchievements();
+    window.renderPublicPartners();
+    if (window.currentUser && typeof window.routeLoggedInUser === 'function') window.routeLoggedInUser(window.currentUser);
 
-  window.closeMobileDrawer = function() {
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
-    if (!backdrop) return;
-    backdrop.classList.add('hidden');
-    backdrop.style.display = 'none';
-  };
-
-  window.toggleMobileMenu = function(forceState) {
-    const backdrop = document.getElementById('mobile-drawer-backdrop');
-    if (!backdrop) return;
-    const isOpen = !backdrop.classList.contains('hidden') && backdrop.style.display !== 'none';
-    const next = typeof forceState === 'boolean' ? forceState : !isOpen;
-    if (next) window.openMobileDrawer();
-    else window.closeMobileDrawer();
-  };
-
-  window.showSection = function(secName) {
-    const clean = String(secName || '').replace(/^(section-|sec-)|(-section)$/g, '');
-    const exactMap = {
-      partners: 'section-partners-join',
-      'partner-reg': 'section-partners-join',
-      grievances: 'section-contact',
-      grievance: 'section-contact',
-      faq: document.getElementById('section-faq') ? 'section-faq' : 'section-about'
-    };
-    const candidates = [exactMap[clean], 'section-' + clean, 'sec-' + clean, clean + '-section', secName].filter(Boolean);
-    const targetEl = candidates.map(id => document.getElementById(id)).find(Boolean);
-
-    if (targetEl) {
-      document.querySelectorAll('.container > section, .section-box, .page-section, [id^="section-"], [id^="sec-"]').forEach(el => {
-        if (el.id && el.id !== 'mobile-drawer-backdrop' && !el.closest('nav') && !el.closest('header')) {
-          el.classList.add('hidden');
-          el.style.display = '';
-        }
-      });
-      targetEl.classList.remove('hidden');
-      targetEl.style.display = '';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    const initialHash = (window.location.hash || '').replace('#', '').trim();
+    if (initialHash && initialHash !== 'login' && document.getElementById('section-' + initialHash)) {
+      setTimeout(() => window.showSection(initialHash, true), 50);
     }
 
-    if (clean === 'faq') {
-      setTimeout(() => {
-        const faqEl = document.getElementById('faq-box') || Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('الأسئلة الشائعة'));
-        faqEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 150);
-    }
-    if (clean === 'grievances' || clean === 'grievance') {
-      setTimeout(() => {
-        const grvEl = Array.from(document.querySelectorAll('h3, h4')).find(h => h.textContent.includes('التظلمات'));
-        grvEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 150);
-    }
-       if (clean === 'achievements' && typeof window.renderPublicAchievements === 'function') window.renderPublicAchievements();
-    if (clean === 'announcements' && typeof window.renderPublicAnnouncements === 'function') window.renderPublicAnnouncements();
-    if (clean === 'medical' && typeof window.renderPublicMedicalComplex === 'function') window.renderPublicMedicalComplex();
-    if (clean === 'home' && typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
-      window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
-    }
-        const pageTitles = {
-      home: 'مؤسسة الحافظ للتنمية والخدمات | إهناسيا - بني سويف',
-      about: 'عن المؤسسة ومجلس الأمناء | مؤسسة الحافظ للتنمية والخدمات',
-      faq: 'الأسئلة الشائعة والأوراق المطلوبة | مؤسسة الحافظ للتنمية والخدمات',
-      medical: 'المجمع الطبي ومراكز التمكين | مؤسسة الحافظ للتنمية والخدمات',
-      announcements: 'المنح والمبادرات المفتوحة | مؤسسة الحافظ للتنمية والخدمات',
-      achievements: 'معرض الإنجازات الميدانية | مؤسسة الحافظ للتنمية والخدمات',
-      donate: 'بوابة التبرع الرسمية والزكاة | مؤسسة الحافظ للتنمية والخدمات',
-      volunteer: 'انضم كمتطوع | مؤسسة الحافظ للتنمية والخدمات',
-      partners: 'شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات',
-      'partners-join': 'شراكة الجمعيات والمؤسسات | مؤسسة الحافظ للتنمية والخدمات',
-      apply: 'تقديم طلب مساعدة | مؤسسة الحافظ للتنمية والخدمات',
-      track: 'الاستعلام الفوري عن طلب أو تبرع | مؤسسة الحافظ للتنمية والخدمات',
-      contact: 'اتصل بنا والمقر الرئيسي | مؤسسة الحافظ للتنمية والخدمات',
-      grievances: 'التظلمات السرية وبلاغات الخير | مؤسسة الحافظ للتنمية والخدمات',
-      login: 'بوابة الإدارة والأعضاء | مؤسسة الحافظ للتنمية والخدمات'
-    };
-    document.title = pageTitles[clean] || pageTitles.home;
-
-    window.toggleMobileMenu(false);
-  };
+    setTimeout(() => {
+      if (window.SITE_CONFIG_CACHE) window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
+      else if (typeof window.getFoundationSettings === 'function') window.getFoundationSettings().then(c => window.renderHomeImpactBoards(c));
+    }, 400);
+  });
 })();
