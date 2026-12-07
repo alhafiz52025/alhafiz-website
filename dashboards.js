@@ -2494,7 +2494,6 @@ window.hasStaffPermission = function(permKey) {
     openPrintWindowWithHtml(buildPrintableSheetHtml(cfg, bodyHtml, 'إقرار استلام مساعدة - مؤسسة الحافظ'));
   };
 
-   STAFF_PERMISSIONS_CATALOG
   const FOUNDATION_PERMISSIONS_CATALOG = [
     { key: 'cases_view', label: '📁 الاطلاع على طلبات الأسر' },
     { key: 'cases_edit', label: '✏️ تعديل حالات المؤسسة (تاريخ/بيانات)' },
