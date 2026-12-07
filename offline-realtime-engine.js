@@ -1,4 +1,4 @@
-// offline-realtime-engine.js - الجزء الأول (التخزين المحلي والمزامنة وفحص السيرفرات)
+// offline-realtime-engine.js - التخزين المحلي والمزامنة وفحص السيرفرات والنداء اللحظي
 (function() {
   const DB_NAME = 'AlHafizHybridDB';
   const DB_VERSION = 1;
@@ -7,21 +7,42 @@
   let currentMode = 'checking'; // 'cloud' | 'local_server' | 'offline_standalone'
   let seenClinicTicketIds = new Set();
   let audioReady = false;
+  let isFlushingQueue = false;
+  let isCheckingHealth = false;
+  let isSyncingClinic = false;
+
+  function isAdminRole(role) {
+    return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(role || '').toLowerCase().trim());
+  }
+
+  function getActiveUser() {
+    if (window.currentUser && window.currentUser.id) return window.currentUser;
+    try {
+      const u = JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+      if (u && u.id) return u;
+    } catch (_) {}
+    return null;
+  }
 
   function initIndexedDB() {
     return new Promise((resolve) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains('sync_queue')) {
-          db.createObjectStore('sync_queue', { keyPath: 'qid', autoIncrement: true });
-        }
-        if (!db.objectStoreNames.contains('local_tables')) {
-          db.createObjectStore('local_tables', { keyPath: 'table_name' });
-        }
-      };
-      req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
-      req.onerror = () => resolve(null);
+      if (!('indexedDB' in window)) return resolve(null);
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('sync_queue')) {
+            db.createObjectStore('sync_queue', { keyPath: 'qid', autoIncrement: true });
+          }
+          if (!db.objectStoreNames.contains('local_tables')) {
+            db.createObjectStore('local_tables', { keyPath: 'table_name' });
+          }
+        };
+        req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
     });
   }
 
@@ -39,33 +60,53 @@
       try {
         const tx = idb.transaction('local_tables', 'readonly');
         const req = tx.objectStore('local_tables').get(tableName);
-        req.onsuccess = () => resolve(req.result?.rows || []);
+        req.onsuccess = () => resolve(Array.isArray(req.result?.rows) ? req.result.rows : []);
         req.onerror = () => resolve([]);
-      } catch (_) { resolve([]); }
+      } catch (_) {
+        resolve([]);
+      }
     });
   }
 
   async function enqueueSync(table, action, payload, matchCol, matchVal) {
     if (!idb) return;
-    const tx = idb.transaction('sync_queue', 'readwrite');
-    tx.objectStore('sync_queue').add({
-      table, action, payload, matchCol, matchVal, created_at: new Date().toISOString()
-    });
-    if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+    try {
+      const tx = idb.transaction('sync_queue', 'readwrite');
+      tx.objectStore('sync_queue').add({
+        table,
+        action,
+        payload,
+        matchCol,
+        matchVal,
+        created_at: new Date().toISOString()
+      });
+      if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+    } catch (_) {}
   }
 
   async function flushSyncQueue() {
-    if (!idb || currentMode === 'offline_standalone') return;
-    const tx = idb.transaction('sync_queue', 'readonly');
-    const req = tx.objectStore('sync_queue').getAll();
-    req.onsuccess = async () => {
-      const items = req.result || [];
+    if (!idb || isFlushingQueue || currentMode === 'offline_standalone' || !window.rawSupabaseClient) return;
+    isFlushingQueue = true;
+    try {
+      const items = await new Promise((resolve) => {
+        try {
+          const tx = idb.transaction('sync_queue', 'readonly');
+          const req = tx.objectStore('sync_queue').getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        } catch (_) {
+          resolve([]);
+        }
+      });
+
       for (const item of items) {
         try {
-          if (item.action === 'insert' && window.rawSupabaseClient) {
-            await window.rawSupabaseClient.from(item.table).insert(item.payload);
-          } else if (item.action === 'update' && window.rawSupabaseClient) {
-            await window.rawSupabaseClient.from(item.table).update(item.payload).eq(item.matchCol, item.matchVal);
+          if (item.action === 'insert') {
+            const { error } = await window.rawSupabaseClient.from(item.table).insert(item.payload);
+            if (error) break;
+          } else if (item.action === 'update') {
+            const { error } = await window.rawSupabaseClient.from(item.table).update(item.payload).eq(item.matchCol, item.matchVal);
+            if (error) break;
           }
           const delTx = idb.transaction('sync_queue', 'readwrite');
           delTx.objectStore('sync_queue').delete(item.qid);
@@ -74,72 +115,110 @@
         }
       }
       if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
-    };
+    } finally {
+      isFlushingQueue = false;
+    }
   }
 
   async function checkServersHealth() {
+    if (isCheckingHealth) return currentMode;
+    isCheckingHealth = true;
     const cfg = window.HYBRID_SERVER_CONFIG || {};
     try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 2500);
-      const res = await fetch(`${cfg.cloudUrl}/rest/v1/site_settings?select=id&limit=1`, {
-        headers: { apikey: cfg.cloudKey }, signal: ctrl.signal
-      });
-      clearTimeout(t);
-      if (res.ok) {
-        if (currentMode !== 'cloud') {
-          currentMode = 'cloud';
-          if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
-          flushSyncQueue();
-        }
-        return 'cloud';
-      }
-    } catch (_) {}
-
-        if (cfg.localServerUrl && window.location.protocol === 'http:') {
-      try {
-        const ctrlL = new AbortController();
-        const tL = setTimeout(() => ctrlL.abort(), 1800);
-        const resL = await fetch(`${cfg.localServerUrl}/rest/v1/site_settings?select=id&limit=1`, {
-          headers: { apikey: cfg.cloudKey }, signal: ctrlL.signal
-        });
-        clearTimeout(tL);
-        if (resL.ok) {
-          if (currentMode !== 'local_server') {
-            currentMode = 'local_server';
-            if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
-            flushSyncQueue();
+      if (cfg.cloudUrl && cfg.cloudKey) {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 2500);
+          const res = await fetch(`${cfg.cloudUrl}/rest/v1/site_settings?select=id&limit=1`, {
+            headers: { apikey: cfg.cloudKey },
+            signal: ctrl.signal
+          });
+          clearTimeout(t);
+          if (res.ok) {
+            if (currentMode !== 'cloud') {
+              currentMode = 'cloud';
+              if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+              flushSyncQueue();
+            }
+            return 'cloud';
           }
-          return 'local_server';
-        }
-      } catch (_) {}
-    }
+        } catch (_) {}
+      }
 
-    if (currentMode !== 'offline_standalone') {
-      currentMode = 'offline_standalone';
-      if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+      if (cfg.localServerUrl && window.location.protocol === 'http:') {
+        try {
+          const ctrlL = new AbortController();
+          const tL = setTimeout(() => ctrlL.abort(), 1800);
+          const headersL = cfg.cloudKey ? { apikey: cfg.cloudKey } : {};
+          const resL = await fetch(`${cfg.localServerUrl}/rest/v1/site_settings?select=id&limit=1`, {
+            headers: headersL,
+            signal: ctrlL.signal
+          });
+          clearTimeout(tL);
+          if (resL.ok) {
+            if (currentMode !== 'local_server') {
+              currentMode = 'local_server';
+              if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+              flushSyncQueue();
+            }
+            return 'local_server';
+          }
+        } catch (_) {}
+      }
+
+      if (currentMode !== 'offline_standalone') {
+        currentMode = 'offline_standalone';
+        if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
+      }
+      return 'offline_standalone';
+    } finally {
+      isCheckingHealth = false;
     }
-    return 'offline_standalone';
   }
+
   // تغليف قاعدة البيانات للعمل بدون نت مع الحفاظ على عمل السحابة الطبيعي 100%
   function wrapDatabaseClient() {
-    if (!window.supabaseClient || window.supabaseClient.__hybridWrapped) return;
-    window.rawSupabaseClient = window.supabaseClient;
-    const origFrom = window.rawSupabaseClient.from.bind(window.rawSupabaseClient);
+    const client = window.supabaseClient;
+    if (!client || typeof client.from !== 'function' || client.__hybridWrapped) return false;
 
-    window.supabaseClient.from = function(table) {
+    const rawClient = window.rawSupabaseClient || client;
+    window.rawSupabaseClient = rawClient;
+    const origFrom = rawClient.from.bind(rawClient);
+
+    client.from = function(table) {
       const q = origFrom(table);
+      if (!q || typeof q.then !== 'function') return q;
+
       const origThen = q.then.bind(q);
-      let op = 'select', payload = null, filters = [];
+      let op = 'select';
+      let payload = null;
+      const filters = [];
 
-      const origInsert = q.insert.bind(q);
-      q.insert = function(rows) { op = 'insert'; payload = rows; return origInsert(rows); };
+      if (typeof q.insert === 'function') {
+        const origInsert = q.insert.bind(q);
+        q.insert = function(rows) {
+          op = 'insert';
+          payload = rows;
+          return origInsert(rows);
+        };
+      }
 
-      const origUpdate = q.update.bind(q);
-      q.update = function(patch) { op = 'update'; payload = patch; return origUpdate(patch); };
+      if (typeof q.update === 'function') {
+        const origUpdate = q.update.bind(q);
+        q.update = function(patch) {
+          op = 'update';
+          payload = patch;
+          return origUpdate(patch);
+        };
+      }
 
-      const origEq = q.eq.bind(q);
-      q.eq = function(col, val) { filters.push({ col, val }); return origEq(col, val); };
+      if (typeof q.eq === 'function') {
+        const origEq = q.eq.bind(q);
+        q.eq = function(col, val) {
+          filters.push({ col, val });
+          return origEq(col, val);
+        };
+      }
 
       q.then = async function(resolve, reject) {
         if (currentMode === 'offline_standalone') {
@@ -153,56 +232,67 @@
             cached = [...added, ...cached];
             await saveLocalTableCache(table, cached);
             await enqueueSync(table, 'insert', added);
-            return resolve({ data: added.length === 1 ? added[0] : added, error: null });
+            return typeof resolve === 'function'
+              ? resolve({ data: added.length === 1 ? added[0] : added, error: null })
+              : { data: added.length === 1 ? added[0] : added, error: null };
           }
           if (op === 'update' && filters.length > 0) {
             const f = filters[0];
             cached = cached.map(r => String(r[f.col]) === String(f.val) ? { ...r, ...payload } : r);
             await saveLocalTableCache(table, cached);
             await enqueueSync(table, 'update', payload, f.col, f.val);
-            return resolve({ data: cached, error: null });
+            return typeof resolve === 'function'
+              ? resolve({ data: cached, error: null })
+              : { data: cached, error: null };
           }
           let out = cached;
           filters.forEach(f => { out = out.filter(r => String(r[f.col]) === String(f.val)); });
-          return resolve({ data: out, error: null, count: out.length });
+          return typeof resolve === 'function'
+            ? resolve({ data: out, error: null, count: out.length })
+            : { data: out, error: null, count: out.length };
         }
 
         return origThen(async (res) => {
-          if (!res.error && op === 'select' && Array.isArray(res.data)) {
+          if (res && !res.error && op === 'select' && Array.isArray(res.data)) {
             await saveLocalTableCache(table, res.data);
           }
-          resolve(res);
+          return typeof resolve === 'function' ? resolve(res) : res;
         }, reject);
       };
+
       return q;
     };
-    window.supabaseClient.__hybridWrapped = true;
+
+    client.__hybridWrapped = true;
+    return true;
   }
 
   // تسجيل الدخول الذكي في حالة انقطاع الإنترنت (يحفظ بصمة الأدمن والطاقم بعد أول دخول ناجح)
   function setupOfflineStaffLogin() {
-    const origLogin = window.loginUser;
-    const origComplete2FA = window.complete2FALogin;
+    const origLogin = typeof window.loginUser === 'function' ? window.loginUser.bind(window) : null;
+    const origComplete2FA = typeof window.complete2FALogin === 'function' ? window.complete2FALogin.bind(window) : null;
 
-    window.complete2FALogin = async function() {
-      const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
-      const pass = (document.getElementById('login-pass')?.value || '').trim();
-      await origComplete2FA();
-      if (window.currentUser && email && pass) {
-        try {
-          const vault = JSON.parse(localStorage.getItem(OFFLINE_AUTH_KEY) || '{}');
-          vault[email] = {
-            passHash: btoa(unescape(encodeURIComponent(pass))),
-            user: window.currentUser,
-            savedAt: Date.now()
-          };
-          localStorage.setItem(OFFLINE_AUTH_KEY, JSON.stringify(vault));
-        } catch (_) {}
-      }
-    };
+    if (origComplete2FA) {
+      window.complete2FALogin = async function() {
+        const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
+        const pass = (document.getElementById('login-pass')?.value || '').trim();
+        await origComplete2FA();
+        if (window.currentUser && email && pass) {
+          try {
+            const vault = JSON.parse(localStorage.getItem(OFFLINE_AUTH_KEY) || '{}');
+            vault[email] = {
+              passHash: btoa(unescape(encodeURIComponent(pass))),
+              user: window.currentUser,
+              savedAt: Date.now()
+            };
+            localStorage.setItem(OFFLINE_AUTH_KEY, JSON.stringify(vault));
+          } catch (_) {}
+        }
+      };
+    }
 
     window.loginUser = async function() {
-      if (currentMode !== 'offline_standalone' && navigator.onLine) {
+      if (currentMode !== 'offline_standalone' && navigator.onLine && origLogin) {
         return origLogin();
       }
       const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
@@ -224,16 +314,19 @@
       alert('❌ تعذر الاتصال بالإنترنت، ولا توجد جلسة طوارئ محفوظة لهذا الحساب على هذا الجهاز.');
     };
   }
+
   // التنبيهات الصوتية للطبيب والنداء الآلي لشاشة صالة الانتظار
   window.enableHybridAudio = function() {
     audioReady = true;
     window.playClinicNotificationTone();
-    window.__hfRenderTopBar();
+    if (typeof window.__hfRenderTopBar === 'function') window.__hfRenderTopBar();
   };
 
   window.playClinicNotificationTone = function() {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -262,8 +355,11 @@
     };
 
     try {
-      const bc = new BroadcastChannel('alhafiz_waiting_screen');
-      bc.postMessage({ type: 'CALL_PATIENT', payload: callData });
+      if ('BroadcastChannel' in window) {
+        const bc = new BroadcastChannel('alhafiz_waiting_screen');
+        bc.postMessage({ type: 'CALL_PATIENT', payload: callData });
+        bc.close();
+      }
       localStorage.setItem('hf_latest_patient_call', JSON.stringify(callData));
     } catch (_) {}
 
@@ -277,34 +373,41 @@
 
   function startLiveClinicSync() {
     setInterval(async () => {
+      if (isSyncingClinic || document.visibilityState !== 'visible') return;
+      const u = getActiveUser();
       const host = document.getElementById('medical-sub-view-host');
-      if (!host || host.offsetParent === null || !window.supabaseClient) return;
+      if (!u || !host || host.offsetParent === null || !window.supabaseClient) return;
 
-      const today = new Date().toISOString().slice(0, 10);
-      const { data: tickets } = await window.supabaseClient
-        .from('medical_tickets').select('*').eq('visit_date', today).order('created_at', { ascending: false });
+      isSyncingClinic = true;
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        const { data: tickets } = await window.supabaseClient
+          .from('medical_tickets').select('*').eq('visit_date', today).order('created_at', { ascending: false });
 
-      if (!Array.isArray(tickets)) return;
-      let arrivedForDoc = false;
-      tickets.forEach(t => {
-        if ((t.status === 'in_clinic' || t.status === 'return_to_clinic') && !seenClinicTicketIds.has(t.id)) {
-          seenClinicTicketIds.add(t.id);
-          arrivedForDoc = true;
+        if (!Array.isArray(tickets)) return;
+        let arrivedForDoc = false;
+        tickets.forEach(t => {
+          if ((t.status === 'in_clinic' || t.status === 'return_to_clinic') && !seenClinicTicketIds.has(t.id)) {
+            seenClinicTicketIds.add(t.id);
+            arrivedForDoc = true;
+          }
+        });
+
+        if (arrivedForDoc) {
+          window.playClinicNotificationTone();
+          if (typeof window.switchMedicalSubView === 'function') window.switchMedicalSubView('tickets');
         }
-      });
-
-      if (arrivedForDoc) {
-        window.playClinicNotificationTone();
-        if (typeof window.switchMedicalSubView === 'function') window.switchMedicalSubView('tickets');
+      } catch (_) {}
+      finally {
+        isSyncingClinic = false;
       }
-    }, 4000);
+    }, 6000);
   }
 
   // إعداد السيرفر الداخلي (متاح للأدمن فقط)
-   window.configureLocalServerIp = async function() {
-    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
-    const role = String(u?.role || '').toLowerCase();
-    if (!['admin', 'super_admin', 'مدير', 'أدمن'].includes(role)) {
+  window.configureLocalServerIp = async function() {
+    const u = getActiveUser();
+    if (!isAdminRole(u?.role)) {
       return alert('⛔ إعداد السيرفر الداخلي متاح للأدمن فقط.');
     }
     const cur = (window.HYBRID_SERVER_CONFIG || {}).localServerUrl || '';
@@ -312,7 +415,7 @@
     if (next === null) return;
 
     const cleanUrl = next.trim();
-    localStorage.setItem('hf_local_server_url', cleanUrl);
+    try { localStorage.setItem('hf_local_server_url', cleanUrl); } catch (_) {}
     if (window.HYBRID_SERVER_CONFIG) window.HYBRID_SERVER_CONFIG.localServerUrl = cleanUrl;
 
     if (window.supabaseClient) {
@@ -322,8 +425,8 @@
     checkServersHealth();
   };
 
-    window.__hfRenderTopBar = function() {
-    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+  window.__hfRenderTopBar = function() {
+    const u = getActiveUser();
     let bar = document.getElementById('hf-hybrid-status-bar');
 
     // إخفاء الشريط تماماً عن الزوار والعملاء (يظهر فقط بعد دخول الأدمن أو الطاقم الطبي)
@@ -337,22 +440,22 @@
       window.__hfSyncedCentralServer = true;
       window.supabaseClient.from('site_settings').select('local_server_url').eq('id', 1).single().then(({ data }) => {
         if (data && typeof data.local_server_url === 'string') {
-          localStorage.setItem('hf_local_server_url', data.local_server_url);
+          try { localStorage.setItem('hf_local_server_url', data.local_server_url); } catch (_) {}
           if (window.HYBRID_SERVER_CONFIG) window.HYBRID_SERVER_CONFIG.localServerUrl = data.local_server_url;
         }
-      });
+      }).catch(() => {});
     }
 
-    if (!bar) {
+    if (!bar && document.body) {
       bar = document.createElement('div');
       bar.id = 'hf-hybrid-status-bar';
       bar.className = 'no-print';
       bar.style.cssText = 'position:sticky; top:0; z-index:9998; padding:5px 12px; font-size:12px; font-weight:800; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #cbd5e1;';
       document.body.prepend(bar);
     }
+    if (!bar) return;
 
-    const isAdmin = ['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase());
-
+    const adminFlag = isAdminRole(u.role);
     const styles = {
       cloud: { bg: '#ecfdf5', color: '#065f46', label: '🟢 متصل بالسحابة (مزامنة لحظية نشطة)' },
       local_server: { bg: '#fef3c7', color: '#92400e', label: '🟡 متصل بالسيرفر الداخلي للمجمع الطبي (بدون إنترنت)' },
@@ -368,24 +471,13 @@
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
         <button type="button" onclick="enableHybridAudio()" style="background:${audioReady ? '#16a34a' : '#0284c7'}; color:#fff; border:none; border-radius:6px; padding:3px 9px; font-size:11px; cursor:pointer; font-weight:700;">${audioReady ? '🔊 الصوت مفعّل' : '🔈 تفعيل التنبيه الصوتي'}</button>
         <a href="waiting-screen.html" target="_blank" style="background:#064e3b; color:#fff; text-decoration:none; border-radius:6px; padding:3px 9px; font-size:11px; font-weight:700;">📺 شاشة صالة الانتظار</a>
-        ${isAdmin ? `<button type="button" onclick="configureLocalServerIp()" style="background:#475569; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">⚙️ السيرفر الداخلي</button>` : ''}
-        ${isAdmin ? `<button type="button" onclick="editWaitingScreenTicker()" style="background:#0f766e; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">📝 شريط الصالة</button>` : ''}
+        ${adminFlag ? `<button type="button" onclick="configureLocalServerIp()" style="background:#475569; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">⚙️ السيرفر الداخلي</button>` : ''}
+        ${adminFlag ? `<button type="button" onclick="editWaitingScreenTicker()" style="background:#0f766e; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">📝 شريط الصالة</button>` : ''}
       </div>
     `;
   };
 
-  window.addEventListener('DOMContentLoaded', async () => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-    await initIndexedDB();
-    wrapDatabaseClient();
-    setupOfflineStaffLogin();
-    window.__hfRenderTopBar();
-    await checkServersHealth();
-    setInterval(checkServersHealth, 20000);
-    startLiveClinicSync();
-      // دالة النداء وتنبيه الأقسام (تمريض، طبيب، معمل، أشعة، علاج طبيعي، صيدلية)
+  // دالة النداء وتنبيه الأقسام (تمريض، طبيب، معمل، أشعة، علاج طبيعي، صيدلية)
   window.callPatientToDepartment = async function(ticketId, targetDept) {
     if (!window.supabaseClient) return;
     const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
@@ -404,8 +496,11 @@
     };
 
     try {
-      const bc = new BroadcastChannel('alhafiz_waiting_screen');
-      bc.postMessage({ type: 'CALL_PATIENT', payload: callData });
+      if ('BroadcastChannel' in window) {
+        const bc = new BroadcastChannel('alhafiz_waiting_screen');
+        bc.postMessage({ type: 'CALL_PATIENT', payload: callData });
+        bc.close();
+      }
       localStorage.setItem('hf_latest_patient_call', JSON.stringify(callData));
     } catch (_) {}
 
@@ -423,6 +518,7 @@
 
   // إشعار مرئي وصوتي يظهر للطاقم الطبي عند تحويل أو استدعاء حالة
   window.showStaffDepartmentToast = function(msg) {
+    if (!document.body) return;
     let toast = document.getElementById('hf-dept-toast');
     if (!toast) {
       toast = document.createElement('div');
@@ -436,47 +532,100 @@
     clearTimeout(window.__hfToastTimer);
     window.__hfToastTimer = setTimeout(() => { toast.style.display = 'none'; }, 7000);
   };
-  });
-    // التحديث اللحظي الفوري لأرقام الحملة والإنجازات (0ms Cache + Live Sync بدون Forced Reflow)
-  (function enableInstantLiveHomeNumbers() {
-    const LIVE_BC = new BroadcastChannel('alhafiz_live_stats');
 
-    // 1. دالة تحديث أرقام الصفحة الرئيسية بسلاسة دون إجهاد المتصفح
+  window.editWaitingScreenTicker = async function() {
+    const u = getActiveUser();
+    if (!isAdminRole(u?.role) || !window.supabaseClient) return;
+    const { data } = await window.supabaseClient.from('site_settings').select('waiting_ticker_text').eq('id', 1).single();
+    const next = prompt('اكتب نص شريط الأخبار والنصائح الطبية لشاشة صالة الانتظار (اتركه فارغاً للنصائح الافتراضية):', data?.waiting_ticker_text || '');
+    if (next === null) return;
+    await window.supabaseClient.from('site_settings').update({ waiting_ticker_text: next.trim() }).eq('id', 1);
+    alert('✅ تم تحديث شريط الأخبار لشاشة صالة الانتظار بنجاح.');
+  };
+
+  window.printComplaintsQrPoster = function() {
+    const u = getActiveUser();
+    if (!isAdminRole(u?.role)) {
+      return alert('⛔ طباعة ملصق الباركود متاحة للأدمن فقط.');
+    }
+    const targetUrl = window.location.origin + '/#grievances';
+    const qrImg = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=' + encodeURIComponent(targetUrl);
+    const w = window.open('', '_blank', 'width=650,height=800');
+    if (!w) return;
+    w.document.write(`
+      <html lang="ar" dir="rtl"><head><title>ملصق الشكاوى والمقترحات</title></head>
+      <body style="font-family:Tahoma,Arial,sans-serif; text-align:center; padding:30px; border:8px double #064e3b; margin:15px;">
+        <h2 style="color:#064e3b; margin-bottom:4px;">🏛 مؤسسة الحافظ للتنمية والخدمات</h2>
+        <p style="color:#475569; margin-top:0;">المشهرة برقم 2202 لسنة 2025 — مركز إهناسيا، بني سويف</p>
+        <hr style="border:1px solid #cbd5e1; margin:18px 0;">
+        <h1 style="color:#0f172a; font-size:28px;">📢 صوتك مسموع.. شاركنا رأيك أو شكواك</h1>
+        <p style="font-size:17px; color:#334155; line-height:1.7;">لتقديم شكوى، أو مقترح لتطوير الخدمة، أو بلاغ خير عن أسرة متعففة<br>وجّه كاميرا هاتفك نحو الرمز التالي (تُرسل بسرية تامة لمجلس الأمناء):</p>
+        <div style="margin:22px auto; padding:16px; border:3px solid #f59e0b; display:inline-block; border-radius:16px;">
+          <img src="${qrImg}" alt="QR Code" style="width:280px; height:280px;">
+        </div>
+        <div style="font-size:14px; color:#64748b; margin-top:10px;">أو عبر الرابط المباشر: ${targetUrl}</div>
+        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 500); };<\/script>
+      </body></html>`);
+    w.document.close();
+  };
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    await initIndexedDB();
+    wrapDatabaseClient();
+    setupOfflineStaffLogin();
+    window.__hfRenderTopBar();
+    await checkServersHealth();
+    setInterval(checkServersHealth, 25000);
+    startLiveClinicSync();
+  });
+
+  // التحديث اللحظي الفوري لأرقام الحملة والإنجازات دون إجهاد المتصفح
+  (function enableInstantLiveHomeNumbers() {
+    const LIVE_BC = 'BroadcastChannel' in window ? new BroadcastChannel('alhafiz_live_stats') : null;
+    let refreshScheduled = false;
+
     function refreshHomeStatsSmoothly() {
+      if (refreshScheduled) return;
+      refreshScheduled = true;
       requestAnimationFrame(() => {
+        refreshScheduled = false;
         if (typeof window.loadSiteSettings === 'function') window.loadSiteSettings();
         if (typeof window.loadActiveCampaigns === 'function') window.loadActiveCampaigns();
-        if (typeof window.loadPublicContent === 'function') window.loadPublicContent();
       });
     }
 
-    // 2. الاستماع الفوري لأي تبرع جديد أو تعديل من الأدمن لتحديث الأرقام لحظياً
-    LIVE_BC.onmessage = (ev) => {
-      if (ev.data === 'REFRESH_HOME_NUMBERS') refreshHomeStatsSmoothly();
-    };
+    if (LIVE_BC) {
+      LIVE_BC.onmessage = (ev) => {
+        if (ev.data === 'REFRESH_HOME_NUMBERS') refreshHomeStatsSmoothly();
+      };
+    }
 
-    // 3. إرسال إشارة تحديث لحظي تلقائياً عند اعتماد أي تبرع أو حفظ إعدادات
-    const origFetchRef = window.fetch.bind(window);
-    window.fetch = async function(input, init) {
-      const res = await origFetchRef(input, init);
-      const url = typeof input === 'string' ? input : (input?.url || '');
-      const method = (init?.method || 'GET').toUpperCase();
-      if (method !== 'GET' && (url.includes('/donations') || url.includes('/campaigns') || url.includes('/site_settings'))) {
-        LIVE_BC.postMessage('REFRESH_HOME_NUMBERS');
-        setTimeout(refreshHomeStatsSmoothly, 600);
-      }
-      return res;
-    };
+    if (typeof window.fetch === 'function') {
+      const origFetchRef = window.fetch.bind(window);
+      window.fetch = async function(input, init) {
+        const res = await origFetchRef(input, init);
+        const url = typeof input === 'string' ? input : (input?.url || '');
+        const method = (init?.method || 'GET').toUpperCase();
+        if (method !== 'GET' && (url.includes('/donations') || url.includes('/campaigns') || url.includes('/site_settings'))) {
+          try { if (LIVE_BC) LIVE_BC.postMessage('REFRESH_HOME_NUMBERS'); } catch (_) {}
+          setTimeout(refreshHomeStatsSmoothly, 600);
+        }
+        return res;
+      };
+    }
 
-    // 4. مزامنة دورية هادئة كل 12 ثانية طالما الصفحة الرئيسية مفتوحة أمام الزائر
     setInterval(() => {
       const homeSec = document.getElementById('home-section') || document.querySelector('main');
       if (document.visibilityState === 'visible' && homeSec && homeSec.offsetParent !== null) {
         refreshHomeStatsSmoothly();
       }
-    }, 12000);
+    }, 20000);
   })();
-    // ربط ظهور وإخفاء الشريط العلوي لحظياً مع دخول وخروج الموظفين والأدمن
+
+  // ربط ظهور وإخفاء الشريط العلوي لحظياً مع دخول وخروج الموظفين والأدمن
   (function bindTopBarToAuthEvents() {
     const origRoute = window.routeLoggedInUser;
     if (typeof origRoute === 'function') {
@@ -495,13 +644,14 @@
       };
     }
   })();
-    // زر تثبيت تطبيق مؤسسة الحافظ على الموبايل والكمبيوتر (PWA Install Prompt)
+
+  // زر تثبيت تطبيق مؤسسة الحافظ على الموبايل والكمبيوتر (PWA Install Prompt)
   (function setupAppInstallPrompt() {
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      if (document.getElementById('hf-install-app-btn')) return;
+      if (document.getElementById('hf-install-app-btn') || !document.body) return;
 
       const btn = document.createElement('button');
       btn.id = 'hf-install-app-btn';
@@ -517,13 +667,16 @@
       };
       document.body.appendChild(btn);
     });
-      // دعم إرشاد تثبيت التطبيق لمستخدمي هواتف الآيفون (iOS Safari)
+  })();
+
+  // دعم إرشاد تثبيت التطبيق لمستخدمي هواتف الآيفون (iOS Safari)
   (function setupIosInstallHint() {
     const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
     if (!isIos || isStandalone || localStorage.getItem('hf_ios_hint_dismissed')) return;
 
     window.addEventListener('load', () => {
+      if (!document.body || document.getElementById('hf-ios-install-hint')) return;
       const box = document.createElement('div');
       box.id = 'hf-ios-install-hint';
       box.className = 'no-print';
@@ -535,39 +688,4 @@
       document.body.appendChild(box);
     });
   })();
-      window.editWaitingScreenTicker = async function() {
-    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
-    if (!u || !['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase())) return;
-    const { data } = await window.supabaseClient.from('site_settings').select('waiting_ticker_text').eq('id', 1).single();
-    const next = prompt('اكتب نص شريط الأخبار والنصائح الطبية لشاشة صالة الانتظار (اتركه فارغاً للنصائح الافتراضية):', data?.waiting_ticker_text || '');
-    if (next === null) return;
-    await window.supabaseClient.from('site_settings').update({ waiting_ticker_text: next.trim() }).eq('id', 1);
-    alert('✅ تم تحديث شريط الأخبار لشاشة صالة الانتظار بنجاح.');
-  };
-  })();
-    window.printComplaintsQrPoster = function() {
-    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
-    if (!u || !['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase())) {
-      return alert('⛔ طباعة ملصق الباركود متاحة للأدمن فقط.');
-    }
-    const targetUrl = window.location.origin + '/#grievances';
-    const qrImg = 'https://qrserver.com' + encodeURIComponent(targetUrl);
-    const w = window.open('', '_blank', 'width=650,height=800');
-    w.document.write(`
-      <html lang="ar" dir="rtl"><head><title>ملصق الشكاوى والمقترحات</title></head>
-      <body style="font-family:Tahoma,Arial,sans-serif; text-align:center; padding:30px; border:8px double #064e3b; margin:15px;">
-        <h2 style="color:#064e3b; margin-bottom:4px;">🏛 مؤسسة الحافظ للتنمية والخدمات</h2>
-        <p style="color:#475569; margin-top:0;">المشهرة برقم 2202 لسنة 2025 — مركز إهناسيا، بني سويف</p>
-        <hr style="border:1px solid #cbd5e1; margin:18px 0;">
-        <h1 style="color:#0f172a; font-size:28px;">📢 صوتك مسموع.. شاركنا رأيك أو شكواك</h1>
-        <p style="font-size:17px; color:#334155; line-height:1.7;">لتقديم شكوى، أو مقترح لتطوير الخدمة، أو بلاغ خير عن أسرة متعففة<br>وجّه كاميرا هاتفك نحو الرمز التالي (تُرسل بسرية تامة لمجلس الأمناء):</p>
-        <div style="margin:22px auto; padding:16px; border:3px solid #f59e0b; display:inline-block; border-radius:16px;">
-          <img src="${qrImg}" alt="QR Code" style="width:280px; height:280px;">
-        </div>
-        <div style="font-size:14px; color:#64748b; margin-top:10px;">أو عبر الرابط المباشر: ${targetUrl}</div>
-        <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 500); };</script>
-      </body></html>`);
-    w.document.close();
-  };
-   })();
-
+})();
