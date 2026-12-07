@@ -132,7 +132,7 @@
         </div>
       </div>
 
-      <div class="nav-links">
+            <div class="nav-links">
         <a onclick="showSection('home')">الرئيسية</a>
         <div class="drop-box">
           <a>عن المؤسسة ▾</a>
@@ -146,6 +146,7 @@
           <a>برامجنا وإنجازاتنا ▾</a>
           <div class="drop-content">
             <a onclick="showSection('home'); setTimeout(()=>document.getElementById('programs-grid-box')?.scrollIntoView({behavior:'smooth'}),150)">مجالات عملنا التنموية</a>
+            <a id="nav-link-medical" onclick="showSection('medical')">🏥 المجمع الطبي ومراكز التمكين</a>
             <a onclick="showSection('announcements')">📢 المنح والمبادرات المفتوحة</a>
             <a onclick="showSection('achievements')">🏆 معرض الإنجازات الميدانية</a>
           </div>
@@ -154,7 +155,7 @@
           <a>شارك معنا ▾</a>
           <div class="drop-content">
             <a onclick="showSection('volunteer')">🙋 انضم كمتطوع</a>
-            <a onclick="showSection('partner-reg')">🤝 شراكة الجمعيات والمؤسسات</a>
+            <a onclick="showSection('partners-join')">🤝 شراكة الجمعيات والمؤسسات</a>
           </div>
         </div>
         <div class="drop-box">
@@ -162,17 +163,8 @@
           <div class="drop-content">
             <a onclick="showSection('apply')">+ تقديم طلب مساعدة</a>
             <a onclick="showSection('track')">🔍 الاستعلام عن طلب / تبرع</a>
-            <a onclick="showSection('grievance')">⚖️ التظلمات وبلاغات الخير</a>
+            <a onclick="showSection('contact')">⚖️ التظلمات وبلاغات الخير</a>
             <a onclick="showSection('contact')">📞 اتصل بنا</a>
-          </div>
-        </div>
-            <div class="drop-box">
-          <a>برامجنا وإنجازاتنا ▾</a>
-          <div class="drop-content">
-            <a onclick="showSection('home'); setTimeout(()=>document.getElementById('programs-grid-box')?.scrollIntoView({behavior:'smooth'}),150)">مجالات عملنا التنموية</a>
-            <a id="nav-link-medical" onclick="showSection('medical')">🏥 المجمع الطبي ومراكز التمكين</a>
-            <a onclick="showSection('announcements')">📢 المنح والمبادرات المفتوحة</a>
-            <a onclick="showSection('achievements')">🏆 معرض الإنجازات الميدانية</a>
           </div>
         </div>
       </div>
