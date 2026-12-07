@@ -38,13 +38,15 @@
     return role === 'board_staff' || perms.length > 0;
   }
 
-  window.hasStaffPermission = function(permKey, userObj) {
-    const u = getCurrentSessionUser(userObj);
-    if (!u) return false;
-    if (isSuperAdmin(u)) return true;
-    const perms = Array.isArray(u.permissions) ? u.permissions : [];
-    return perms.includes(permKey);
-  };
+ // دالة موحدة لفحص الصلاحية (الأدمن يملك الصلاحية المطلقة تلقائياً)
+window.hasStaffPermission = function(permKey) {
+  const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+  if (!u) return false;
+  const role = String(u.role || '').toLowerCase().trim();
+  if (['admin', 'super_admin', 'مدير', 'أدمن'].includes(role)) return true;
+  const perms = Array.isArray(u.permissions) ? u.permissions : [];
+  return perms.includes(permKey);
+};
 
   window.logAdminAudit = async function(actionTitle, details = '') {
     try {
@@ -2492,21 +2494,7 @@
     openPrintWindowWithHtml(buildPrintableSheetHtml(cfg, bodyHtml, 'إقرار استلام مساعدة - مؤسسة الحافظ'));
   };
 
-    const STAFF_PERMISSIONS_CATALOG = [
-    { key: 'cases', label: '📁 الحالات والبحث' },
-    { key: 'donations', label: '💰 مراجعة التبرعات' },
-    { key: 'finance', label: '📒 الحسابات المالية' },
-    { key: 'official', label: '📜 المحاضر والمستندات' },
-    { key: 'archive', label: '🏛️ أوراق المؤسسة' },
-    { key: 'announcements', label: '📢 المنح والإعلانات' },
-    { key: 'achievements', label: '🏆 الإنجازات' },
-    { key: 'campaign', label: '🎯 الحملات والإعدادات' },
-    { key: 'partners_vol', label: '🤝 الشركاء والمتطوعون' },
-    { key: 'grievances', label: '⚖️ التظلمات' },
-    { key: 'med_view_history', label: '📋 الاطلاع على السجل المرضي السابق للمترددين (للقراءة فقط)' },
-    { key: 'backup', label: '☁️ النسخ الاحتياطي' }
-  ];
-
+   STAFF_PERMISSIONS_CATALOG
   window.renderAdminMembersSection = async function() {
   const box = document.getElementById('admin-tab-members');
   if (!box) return;
@@ -2518,26 +2506,51 @@
   window.ALL_ADMIN_USERS = users;
   window.refreshAdminSummaryCards();
 
-  const roleNames = {
-    admin: 'أدمن كامل',
-    board_staff: 'مجلس/إداري',
-    researcher: 'باحث ميداني',
-    volunteer: 'متطوع',
-    partner: 'جهة شريكة',
-    donor: 'جهة مانحة',
-    med_reception: 'استقبال وخزينة المجمع',
-    med_nurse: 'تمريض وفرز طبي',
-    med_doctor: 'طبيب معالج',
-    med_lab: 'معمل تحاليل وأشعة',
-    med_pharmacist: 'صيدلي',
-    med_accountant: 'محاسب طبي ورواتب'
-  };
+  const FOUNDATION_PERMISSIONS_CATALOG = [
+  { key: 'cases_view', label: '📁 الاطلاع على طلبات الأسر' },
+  { key: 'cases_edit', label: '✏️ تعديل حالات المؤسسة (تاريخ/بيانات)' },
+  { key: 'cases_approve', label: '✅ اعتماد الحالات وتحديد الاستحقاق' },
+  { key: 'shared_cases', label: '🔗 الحالات المشتركة (المؤسسة ↔ المجمع)' },
+  { key: 'donations_manage', label: '💚 إدارة التبرعات البنكية والعينية' },
+  { key: 'finance_manage', label: '💰 الخزينة والميزانية والمصروفات' },
+  { key: 'payroll_manage', label: '💳 الموارد البشرية والرواتب والأجور' },
+  { key: 'minutes_archive', label: '📜 محاضر مجلس الأمناء والأرشيف' },
+  { key: 'site_content', label: '🌐 إدارة الموقع والحملات والشركاء' }
+];
 
-  const permsHtml = STAFF_PERMISSIONS_CATALOG.map(p => [
-    '<label style="display:flex;align-items:center;gap:4px;font-size:11px;margin:0;">',
-    `<input type="checkbox" class="chk-u-perm" value="${p.key}" style="width:auto;margin:0;">`,
-    `${p.label}</label>`
-  ].join('')).join('');
+const MEDICAL_PERMISSIONS_CATALOG = [
+  { key: 'med_reception', label: '🎫 الاستقبال وحجز التذاكر والخزينة' },
+  { key: 'med_triage', label: '🩺 التمريض والفرز والعلامات الحيوية' },
+  { key: 'med_clinic', label: '👨‍⚕️ العيادات وكتابة الروشتات' },
+  { key: 'med_lab_rad', label: '🔬 المعمل والأشعة ورفع النتائج' },
+  { key: 'med_pharmacy', label: '💊 الصيدلية وصرف الأدوية والمخازن' },
+  { key: 'med_surgery_wards', label: '🏥 العمليات والغسيل والحضّانات' },
+  { key: 'med_view_history', label: '📋 السجل المرضي السابق (قراءة فقط)' },
+  { key: 'med_edit_tickets', label: '✏️ تعديل تذاكر المجمع (تاريخ/خصم)' },
+  { key: 'med_waiting_screen', label: '📺 تشغيل شاشة صالة الانتظار والنداء' },
+  { key: 'med_local_server', label: '⚙️ ضبط السيرفر الداخلي للمجمع' },
+  { key: 'med_doc_requests', label: '📩 اعتماد طلبات ملفات المرضى' },
+  { key: 'med_reports', label: '📊 التقارير المالية والإحصائية للمجمع' }
+];
+
+const STAFF_PERMISSIONS_CATALOG = [
+  ...FOUNDATION_PERMISSIONS_CATALOG,
+  ...MEDICAL_PERMISSIONS_CATALOG
+];
+
+// أزرار التفويض السريع لنائب الأدمن أو مدير المجمع أو مدير العمل الخيري
+window.applyQuickPermissionPreset = function(preset) {
+  const fKeys = FOUNDATION_PERMISSIONS_CATALOG.map(p => p.key);
+  const mKeys = MEDICAL_PERMISSIONS_CATALOG.map(p => p.key);
+  let target = [];
+  if (preset === 'deputy_all') target = [...fKeys, ...mKeys];
+  else if (preset === 'med_director') target = [...mKeys, 'shared_cases'];
+  else if (preset === 'charity_director') target = [...fKeys];
+
+  document.querySelectorAll('.chk-u-perm').forEach(chk => {
+    chk.checked = target.includes(chk.value);
+  });
+};
 
   const rowsHtml = users.map(u => {
     const photo = u.photo_url
