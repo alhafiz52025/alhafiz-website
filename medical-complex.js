@@ -1370,5 +1370,170 @@
       }
     }
   };
+ window.openEditMedicalTicketModal = async function(ticketId) {
+    if (typeof window.hasStaffPermission === 'function' && !window.hasStaffPermission('med_edit_tickets')) {
+      return alert('⛔ غير مصرح: صلاحية تعديل تذاكر المجمع الطبي غير مفعّلة لحسابك.');
+    }
+    const { data: tk } = await window.supabaseClient
+      .from('medical_tickets')
+      .select('*')
+      .eq('id', ticketId)
+      .single();
+    if (!tk) return alert('⚠️ التذكرة غير موجودة.');
 
+    let modal = document.getElementById('hf-edit-med-tk-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'hf-edit-med-tk-modal';
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;';
+      document.body.appendChild(modal);
+    }
+    modal.classList.remove('hidden');
+
+    modal.innerHTML = [
+      '<div style="background:#fff;color:#0f172a;max-width:500px;width:100%;border-radius:14px;padding:20px;">',
+      `<h4 style="margin:0 0 10px;color:#064e3b;">✏️ تعديل تذكرة المجمع (${esc(tk.ticket_code)})</h4>`,
+      '<div class="grid-2">',
+      `<div><label style="font-size:12px;">اسم المريض:</label><input id="etk-name" value="${esc(tk.patient_name || '')}" style="margin:0;"></div>`,
+      `<div><label style="font-size:12px;">تاريخ الزيارة:</label><input id="etk-date" type="date" value="${esc(tk.visit_date || '')}" style="margin:0;"></div>`,
+      '</div>',
+      '<div class="grid-2" style="margin-top:8px;">',
+      `<div><label style="font-size:12px;">الطبيب المعالج:</label><input id="etk-doc" value="${esc(tk.doctor_name || '')}" style="margin:0;"></div>`,
+      `<div><label style="font-size:12px;">قيمة الكشف (ج.م):</label><input id="etk-fee" type="number" value="${Number(tk.fee_amount || 0)}" style="margin:0;"></div>`,
+      '</div>',
+      '<div style="margin-top:8px;"><label style="font-size:12px;color:#b91c1c;">سبب التعديل *:</label><input id="etk-reason" placeholder="تصحيح تاريخ الزيارة..." style="margin:0;"></div>',
+      '<div style="display:flex;gap:8px;margin-top:12px;">',
+      `<button type="button" onclick="saveEditedMedicalTicket('${esc(tk.id)}')" class="action-btn">💾 حفظ التعديل</button>`,
+      '<button type="button" onclick="document.getElementById(\'hf-edit-med-tk-modal\').classList.add(\'hidden\')" class="nav-btn">إغلاق</button>',
+      '</div></div>'
+    ].join('');
+  };
+
+  window.saveEditedMedicalTicket = async function(ticketId) {
+    const reason = (document.getElementById('etk-reason')?.value || '').trim();
+    if (!reason) return alert('⚠️ أدخل سبب التعديل لتسجيله في سجل الرقابة.');
+
+    const patch = {
+      patient_name: (document.getElementById('etk-name')?.value || '').trim(),
+      visit_date: (document.getElementById('etk-date')?.value || '').trim(),
+      doctor_name: (document.getElementById('etk-doc')?.value || '').trim(),
+      fee_amount: Number(document.getElementById('etk-fee')?.value || 0)
+    };
+    const { error } = await window.supabaseClient
+      .from('medical_tickets')
+      .update(patch)
+      .eq('id', ticketId);
+    if (error) return alert('❌ تعذر التحديث: ' + error.message);
+
+    if (typeof window.logAdminAudit === 'function') {
+      await window.logAdminAudit('تعديل تذكرة طبية', `${patch.patient_name}: ${reason}`);
+    }
+    document.getElementById('hf-edit-med-tk-modal')?.classList.add('hidden');
+    window.switchMedicalSubView('tickets');
+    alert('✅ تم تعديل التذكرة وتوثيق الحركة.');
+  };
+  window.renderSharedCasesAndScreenControl = async function() {
+    const host = document.getElementById('medical-sub-view-host');
+    if (!host) return;
+    const canShared = typeof window.hasStaffPermission === 'function' && window.hasStaffPermission('shared_cases');
+    const canScreen = typeof window.hasStaffPermission === 'function' && window.hasStaffPermission('med_waiting_screen');
+    const canDocReq = typeof window.hasStaffPermission === 'function' && window.hasStaffPermission('med_doc_requests');
+
+    const [tksRes, archRes] = await Promise.all([
+      window.supabaseClient.from('medical_tickets').select('*').eq('is_exempt_case', true).order('created_at', { ascending: false }).limit(80),
+      window.supabaseClient.from('medical_patient_archive').select('*').eq('request_status', 'requested').order('requested_at', { ascending: false })
+    ]);
+
+    const sharedTickets = tksRes.data || [];
+    const docRequests = archRes.data || [];
+
+    const screenHtml = canScreen ? [
+      '<div style="background:#ecfdf5;border:1px solid #10b981;padding:12px;border-radius:10px;margin-bottom:12px;">',
+      '<h4 style="margin:0 0 8px;color:#064e3b;">📺 التحكم في شاشة صالة الانتظار والسيرفر الداخلي</h4>',
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">',
+      '<a href="waiting-screen.html" target="_blank" class="action-btn" style="text-decoration:none;">📺 فتح شاشة الانتظار</a>',
+      '<input id="ws-custom-ticker" placeholder="تحديث نص الشريط المتحرك..." style="margin:0;flex:1;min-width:200px;">',
+      '<button type="button" onclick="updateWaitingScreenTicker()" class="nav-btn btn-gold">💾 تحديث الشريط</button>',
+      '</div></div>'
+    ].join('') : '';
+
+    const docReqHtml = canDocReq ? [
+      '<div style="background:#fffbeb;border:1px solid #f59e0b;padding:12px;border-radius:10px;margin-bottom:12px;">',
+      `<h4 style="margin:0 0 8px;color:#92400e;">📩 طلبات المرضى لنسخ التحاليل والروشتات (${docRequests.length})</h4>`,
+      docRequests.length === 0 ? '<p style="font-size:12px;margin:0;">لا توجد طلبات معلقة حالياً.</p>' :
+      '<table><thead><tr><th>المريض والرقم القومي</th><th>المستند</th><th>الإرسال</th><th>إجراء</th></tr></thead><tbody>' +
+      docRequests.map(r => `<tr>
+        <td><strong>${esc(r.patient_name)}</strong><br><small>${esc(r.patient_nid)}</small></td>
+        <td>${esc(r.doc_title)} (${esc(r.doc_category)})</td>
+        <td>${esc(r.delivery_channel === 'email' ? r.patient_email : r.patient_phone)}</td>
+        <td><button type="button" onclick="approveAndSendPatientDoc('${esc(r.id)}')" class="action-btn" style="padding:4px 8px;font-size:11px;">✅ اعتماد وإرسال</button></td>
+      </tr>`).join('') + '</tbody></table>',
+      '</div>'
+    ].join('') : '';
+
+    const sharedHtml = canShared ? [
+      '<div style="background:#eff6ff;border:1px solid #93c5fd;padding:12px;border-radius:10px;">',
+      `<h4 style="margin:0 0 8px;color:#1e3a8a;">🔗 الحالات المشتركة بين المؤسسة والمجمع (${sharedTickets.length} خدمة)</h4>`,
+      '<table><thead><tr><th>التاريخ والكود</th><th>المستفيد والرقم القومي</th><th>الخدمة المجانية</th><th>الطبيب</th></tr></thead><tbody>',
+      sharedTickets.map(t => `<tr>
+        <td>${esc(t.visit_date || '')}<br><small>${esc(t.ticket_code)}</small></td>
+        <td><strong>${esc(t.patient_name)}</strong><br><small>${esc(t.national_id || '-')}</small></td>
+        <td>${esc(t.specialty_or_service || '')}</td>
+        <td>د. ${esc(t.doctor_name || '-')}</td>
+      </tr>`).join(''),
+      '</tbody></table></div>'
+    ].join('') : '<p style="color:#64748b;">ليس لديك صلاحية الاطلاع على الحالات المشتركة.</p>';
+
+    host.innerHTML = screenHtml + docReqHtml + sharedHtml;
+  };
+
+  window.updateWaitingScreenTicker = async function() {
+    const txt = (document.getElementById('ws-custom-ticker')?.value || '').trim();
+    if (!txt) return alert('⚠️ اكتب نص الشريط أولاً.');
+    await window.supabaseClient.from('site_settings').upsert([{ id: 1, waiting_ticker_text: txt }], { onConflict: 'id' });
+    alert('✅ تم تحديث شريط شاشة الانتظار بنجاح.');
+  };
+
+  window.approveAndSendPatientDoc = async function(archId) {
+    const { data: doc } = await window.supabaseClient.from('medical_patient_archive').select('*').eq('id', archId).single();
+    if (!doc) return;
+    await window.supabaseClient.from('medical_patient_archive').update({ request_status: 'sent' }).eq('id', archId);
+    const msg = `مؤسسة الحافظ - المجمع الطبي\nمرحباً أ/ ${doc.patient_name}\nتم اعتماد طلبكم وإرسال نسخة (${doc.doc_title}):\n${doc.drive_file_url}`;
+    if (doc.delivery_channel === 'email' && doc.patient_email && typeof window.triggerInstantEmail === 'function') {
+      window.triggerInstantEmail(doc.patient_email, doc.doc_title, msg);
+    } else if (doc.patient_phone && typeof window.triggerInstantWhatsApp === 'function') {
+      window.triggerInstantWhatsApp(doc.patient_phone, msg);
+    }
+    window.renderSharedCasesAndScreenControl();
+  };
+
+  const _origSubRouter = window.switchMedicalSubView;
+  window.switchMedicalSubView = async function(view) {
+    if (view === 'shared_and_screen') return window.renderSharedCasesAndScreenControl();
+    if (typeof _origSubRouter === 'function') await _origSubRouter(view);
+
+    const bar = document.querySelector('button[onclick="renderAdvancedMedicalReports()"]')?.parentElement;
+    if (bar && !document.getElementById('btn-med-shared-screen')) {
+      const b = document.createElement('button');
+      b.id = 'btn-med-shared-screen';
+      b.type = 'button';
+      b.className = 'nav-btn';
+      b.style.cssText = 'background:#1e3a8a;color:#fff;font-weight:700;';
+      b.textContent = '🔗 الحالات المشتركة وشاشة الانتظار';
+      b.onclick = () => window.renderSharedCasesAndScreenControl();
+      bar.appendChild(b);
+    }
+
+    if (view === 'tickets' && typeof window.hasStaffPermission === 'function' && window.hasStaffPermission('med_edit_tickets')) {
+      document.querySelectorAll('#medical-sub-view-host tbody tr').forEach(tr => {
+        const printBtn = tr.querySelector('button[onclick*="printOfficialMedicalDoc"]');
+        if (printBtn && !tr.querySelector('.btn-edit-med-tk')) {
+          const m = String(printBtn.getAttribute('onclick') || '').match(/'([^']+)'/);
+          if (m && m[1]) {
+            printBtn.insertAdjacentHTML('afterend', `<button type="button" onclick="openEditMedicalTicketModal('${m[1]}')" class="nav-btn btn-edit-med-tk" style="background:#4f46e5;color:#fff;font-size:10px;padding:2px 6px;">✏️</button>`);
+          }
+        }
+      });
+    }
+  };
 })();
