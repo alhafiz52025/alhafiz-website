@@ -4426,16 +4426,28 @@ window.hasStaffPermission = function(permKey) {
     window.renderAdminDonationsTab();
   };
 
-        window.renderAdminCampaignAndSettingsTab = async function() {
+    window.renderAdminCampaignAndSettingsTab = async function(forceRefresh = false) {
     const box = document.getElementById('admin-tab-campaign');
     if (!box) return;
-    box.innerHTML = '<p style="font-size:13px; color:#064e3b;">⏳ جارٍ تحميل الحملات والإعدادات...</p>';
 
-    const [cfg, campsRes] = await Promise.all([
-      typeof window.getFoundationSettings === 'function' ? window.getFoundationSettings() : Promise.resolve({}),
-      window.supabaseClient.from('campaigns').select('*').order('created_at', { ascending: false })
-    ]);
-    window.ALL_ADMIN_CAMPAIGNS = campsRes.data || [];
+    // 1. إذا كانت البيانات محملة مسبقاً، اعرضها فوراً دون انتظار الشبكة
+    if (!forceRefresh && window._CAMP_TAB_HTML_CACHE && box.innerHTML.trim() === '') {
+      box.innerHTML = window._CAMP_TAB_HTML_CACHE;
+    } else if (!window._CAMP_TAB_HTML_CACHE) {
+      box.innerHTML = '<p style="font-size:13px; color:#064e3b;">⏳ جارٍ تحميل الحملات والإعدادات...</p>';
+    }
+
+    try {
+      const [cfg, campsRes] = await Promise.all([
+        window.SITE_CONFIG_CACHE ? Promise.resolve(window.SITE_CONFIG_CACHE) : (typeof window.getFoundationSettings === 'function' ? window.getFoundationSettings() : Promise.resolve({})),
+        window.supabaseClient
+          .from('campaigns')
+          .select('id, title, description, unit, target_amount, current_amount, is_active, created_at')
+          .order('created_at', { ascending: false })
+          .limit(15)
+      ]);
+      window.ALL_ADMIN_CAMPAIGNS = campsRes.data || [];
+      // ... أكمل باقي كود بناء box.innerHTML كما هو ثم احفظ النسخة في الكاش في نهاية الدالة:
           
     box.innerHTML = `
       <div style="background:#fffbeb; border:1px solid #f59e0b; padding:14px; border-radius:10px; margin-bottom:14px; color:#0f172a;">
