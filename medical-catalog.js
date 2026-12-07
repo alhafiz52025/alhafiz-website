@@ -207,48 +207,29 @@
   ];
 
   // فحص الرقم القومي في قاعدة بيانات المؤسسة (رب الأسرة + الزوجة + جميع الأبناء المسجلين)
+    // فحص الرقم القومي في قاعدة بيانات المؤسسة عبر RPC آمن (رب الأسرة + الزوجة + جميع الأبناء)
   window.lookupFamilyEligibilityByNationalId = async function(rawNid) {
     const nid = String(rawNid || '').replace(/\D/g, '').trim();
     if (nid.length !== 14 || !window.supabaseClient) return { found: false };
-
-    const { data: headMatch } = await window.supabaseClient
-      .from('families')
-      .select('id, tracking_code, head_name, national_id, status, village')
-      .eq('national_id', nid)
-      .maybeSingle();
-
-    if (headMatch) {
-      return {
-        found: true,
-        relation: 'رب الأسرة نفسه',
-        headName: headMatch.head_name,
-        trackingCode: headMatch.tracking_code || 'مسجل',
-        status: headMatch.status,
-        isApproved: headMatch.status === 'approved',
-        village: headMatch.village || ''
-      };
-    }
-
-    const { data: allFamilies } = await window.supabaseClient
-      .from('families')
-      .select('id, tracking_code, head_name, status, village, family_members');
-
-    for (const fam of (allFamilies || [])) {
-      const members = Array.isArray(fam.family_members) ? fam.family_members : [];
-      const member = members.find(m => String(m.nationalId || m.national_id || '').replace(/\D/g, '') === nid);
-      if (member) {
-        return {
-          found: true,
-          relation: `${member.relation || 'فرد بالأسرة'} (${member.name || ''})`,
-          headName: fam.head_name,
-          trackingCode: fam.tracking_code || 'مسجل',
-          status: fam.status,
-          isApproved: fam.status === 'approved',
-          village: fam.village || ''
-        };
-      }
-    }
-
-    return { found: false };
+    const { data, error } = await window.supabaseClient.rpc('check_family_eligibility_by_nid', { p_nid: nid });
+    if (error || !data) return { found: false };
+    return data;
   };
+
+  // فحص تعارض الدواء مع الحساسية المسجلة في الفرز
+  window.checkDrugAllergyConflict = function(drugName, allergyText) {
+    const d = String(drugName || '').toLowerCase();
+    const a = String(allergyText || '').toLowerCase();
+    if (!d || !a) return '';
+    const penicillinGroup = ['augmentin', 'hibiotic', 'curam', 'megamox', 'flumox', 'unasyn', 'amoxicillin', 'بنسلين', 'أوجمنتين', 'هايبيوتك', 'فلوموكس'];
+    const nsaidGroup = ['brufen', 'cataflam', 'catafast', 'voltaren', 'declophen', 'dolphin', 'ketolac', 'celebrex', 'arcoxia', 'aspocid', 'jusprin', 'بروفين', 'كتافلام', 'فولتارين', 'أسبرين'];
+    if ((a.includes('بنسلين') || a.includes('penicillin')) && penicillinGroup.some(x => d.includes(x))) {
+      return '🚨 تحذير طبي خطير: المريض لديه حساسية مسجلة من البنسلين وهذا الدواء ينتمي لمجموعة البنسلين!';
+    }
+    if ((a.includes('مسكن') || a.includes('أسبرين') || a.includes('بروفين') || a.includes('nsaid')) && nsaidGroup.some(x => d.includes(x))) {
+      return '🚨 تحذير طبي: المريض لديه حساسية مسجلة من المسكنات/مضادات الالتهاب!';
+    }
+    return '';
+  };
+
 })();
