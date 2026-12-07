@@ -883,4 +883,167 @@
   };
 
   window.addEventListener('DOMContentLoaded', () => setTimeout(() => window.applyMedicalVisibilityInNav(), 500));
+  // =========================================================================
+// نظام أرشفة ملفات المرضى على Google Drive + طلبات النسخ بالكود للمرضى
+// =========================================================================
+(function() {
+  // 1. حقن زر (📁 أرشيف الملفات وطلبات المرضى) في تبويبات المجمع الطبي
+  const archNavObs = new MutationObserver(() => {
+    const repBtn = document.querySelector('button[onclick="renderAdvancedMedicalReports()"]');
+    if (repBtn && !document.getElementById('btn-med-archive-tab')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-med-archive-tab';
+      btn.type = 'button';
+      btn.className = 'nav-btn';
+      btn.style.cssText = 'background:#4338ca; color:#fff; font-weight:700;';
+      btn.textContent = '📁 أرشيف الروشتات والتحاليل';
+      btn.onclick = () => window.renderMedicalPatientArchiveView();
+      repBtn.parentElement.appendChild(btn);
+    }
+  });
+  archNavObs.observe(document.body, { childList: true, subtree: true });
+
+  // 2. شاشة الأرشيف الطبي للطاقم والأدمن (ممنوعة تماماً عن الجمهور)
+  window.renderMedicalPatientArchiveView = async function(searchNid = '') {
+    const host = document.getElementById('medical-sub-view-host');
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    if (!host || !u || !u.id) return;
+
+    let q = window.supabaseClient.from('medical_patient_archive').select('*').order('created_at', { ascending: false }).limit(50);
+    if (searchNid.trim()) q = q.or(`patient_nid.eq.${searchNid.trim()},ticket_or_case_code.ilike.%${searchNid.trim()}%`);
+    const { data: docs } = await q;
+    const list = Array.isArray(docs) ? docs : [];
+    const pendingReqs = list.filter(d => d.request_status === 'requested');
+
+    const reqRows = pendingReqs.map(r =>
+      `<tr style="background:#fefce8;">
+        <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${r.patient_name}</strong><br><small>قومي: ${r.patient_nid}</small></td>
+        <td style="padding:7px;border:1px solid #cbd5e1;">${r.ticket_or_case_code}</td>
+        <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${r.doc_category}</strong><br><small>${r.doc_title || ''}</small></td>
+        <td style="padding:7px;border:1px solid #cbd5e1;">${r.delivery_channel === 'email' ? '✉️ ' + (r.patient_email || '-') : '💬 ' + (r.patient_phone || '-')}</td>
+        <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">
+          <button type="button" onclick="approveAndSendArchivedDoc('${r.id}')" class="action-btn" style="margin:0;padding:4px 10px;font-size:11.5px;background:#15803d;">✅ موافقة وإرسال</button>
+        </td>
+      </tr>`
+    ).join('');
+
+    const docRows = list.map(d =>
+      `<tr>
+        <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${d.patient_name}</strong><br><small>قومي: ${d.patient_nid} | كود: ${d.ticket_or_case_code}</small></td>
+        <td style="padding:7px;border:1px solid #cbd5e1;"><span style="background:#e0e7ff;color:#3730a3;padding:2px 8px;border-radius:6px;font-weight:700;">${d.doc_category}</span><br><small>${d.doc_title || ''}</small></td>
+        <td style="padding:7px;border:1px solid #cbd5e1;">${(d.created_at || '').slice(0, 10)}<br><small>بواسطة: ${d.uploaded_by || '-'}</small></td>
+        <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;"><a href="${d.drive_file_url}" target="_blank" class="nav-btn" style="background:#0284c7;color:#fff;text-decoration:none;font-size:11.5px;padding:4px 9px;">👁️ فتح من Drive</a></td>
+      </tr>`
+    ).join('') || '<tr><td colspan="4" style="text-align:center;padding:12px;">لا توجد ملفات مؤرشفة مطابقة</td></tr>';
+
+    host.innerHTML = `
+      <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">
+        <h4 style="margin:0 0 10px;color:#312e81;">📁 أرشيف ملفات المرضى على Google Drive (روشتات • تحاليل • أشعة • تقارير)</h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;background:#f8fafc;padding:10px;border-radius:10px;margin-bottom:12px;">
+          <input id="arc-nid" maxlength="14" placeholder="الرقم القومي للمريض *" style="margin:0;">
+          <input id="arc-name" placeholder="اسم المريض ثلاثياً *" style="margin:0;">
+          <input id="arc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">
+          <input id="arc-phone" maxlength="11" placeholder="رقم الواتساب (اختياري)" style="margin:0;">
+          <select id="arc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي شامل</option></select>
+          <input id="arc-title" placeholder="وصف المستند (مثال: صورة دم)" style="margin:0;">
+          <input type="file" id="arc-file" accept="image/*,application/pdf" style="margin:0;">
+          <button type="button" id="btn-arc-upload" onclick="uploadMedicalDocToDrive()" class="action-btn" style="margin:0;background:#4338ca;">☁️ أرشفة على Drive</button>
+        </div>
+        ${pendingReqs.length ? `<h5 style="color:#b45309;margin:10px 0 6px;">🔔 طلبات مرضى بانتظار موافقة الإدارة للإرسال (${pendingReqs.length}):</h5><div style="overflow-x:auto;margin-bottom:14px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#d97706;color:#fff;"><th>المريض</th><th>الكود</th><th>المطلوب</th><th>وسيلة الإرسال</th><th>اعتماد</th></tr></thead><tbody>${reqRows}</tbody></table></div>` : ''}
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input id="arc-search-inp" value="${searchNid}" placeholder="ابحث بالرقم القومي أو كود المريض لعرض كل تاريخه المرضي..." style="margin:0;flex:1;">
+          <button type="button" onclick="renderMedicalPatientArchiveView(document.getElementById('arc-search-inp').value)" class="nav-btn">🔍 عرض سجل المريض</button>
+        </div>
+        <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#312e81;color:#fff;"><th>بيانات المريض</th><th>نوع المستند</th><th>تاريخ الأرشفة</th><th>الملف</th></tr></thead><tbody>${docRows}</tbody></table></div>
+      </div>`;
+  };
+  // 3. رفع الملف إلى Google Drive داخل مجلد المريض وحفظ رابطه في الأرشيف
+  window.uploadMedicalDocToDrive = async function() {
+    const nid = (document.getElementById('arc-nid')?.value || '').trim();
+    const name = (document.getElementById('arc-name')?.value || '').trim();
+    const code = (document.getElementById('arc-code')?.value || '').trim().toUpperCase();
+    const phone = (document.getElementById('arc-phone')?.value || '').trim();
+    const cat = document.getElementById('arc-cat')?.value || 'روشتة';
+    const title = (document.getElementById('arc-title')?.value || '').trim();
+    const file = document.getElementById('arc-file')?.files?.[0];
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+
+    if (nid.length < 14 || !name || !code || !file) {
+      return alert('⚠️ يرجى إدخال الرقم القومي (14 رقماً)، اسم المريض، الكود، واختيار الملف.');
+    }
+    const btn = document.getElementById('btn-arc-upload');
+    if (btn) btn.textContent = '⏳ جارٍ الرفع والأرشفة...';
+
+    try {
+      const driveUrl = typeof window.uploadFileToGoogleDrive === 'function'
+        ? await window.uploadFileToGoogleDrive(file, `المجمع_الطبي_${nid}_${name}`, `${cat}_${title || code}`)
+        : '';
+      if (!driveUrl) throw new Error('تعذر الحصول على رابط Google Drive');
+
+      await window.supabaseClient.from('medical_patient_archive').insert([{
+        patient_nid: nid, patient_name: name, patient_phone: phone || null,
+        ticket_or_case_code: code, doc_category: cat, doc_title: title || cat,
+        drive_file_url: driveUrl, uploaded_by: u?.name || 'الطاقم الطبي'
+      }]);
+      alert('✅ تمت أرشفة الملف على Google Drive وربطه بسجل المريض بنجاح!');
+      window.renderMedicalPatientArchiveView(nid);
+    } catch (err) {
+      alert('❌ خطأ أثناء الأرشفة: ' + err.message);
+    } finally {
+      if (btn) btn.textContent = '☁️ أرشفة على Drive';
+    }
+  };
+
+  // 4. موافقة الأدمن على طلب المريض وإرسال رابط المستند عبر واتساب أو البريد الإلكتروني
+  window.approveAndSendArchivedDoc = async function(docId) {
+    const { data: d } = await window.supabaseClient.from('medical_patient_archive').select('*').eq('id', docId).single();
+    if (!d) return;
+    await window.supabaseClient.from('medical_patient_archive').update({ request_status: 'approved' }).eq('id', docId);
+    const msg = `مرحباً أ/ ${d.patient_name}\nبناءً على طلبكم كود (${d.ticket_or_case_code})، تم اعتماد إرسال (${d.doc_category} - ${d.doc_title || ''}) من المجمع الطبي لمؤسسة الحافظ:\n${d.drive_file_url}`;
+
+    if (d.delivery_channel === 'email' && d.patient_email) {
+      await fetch(String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim(), {
+        method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'send_email', to: d.patient_email, subject: `${d.doc_category} - المجمع الطبي لمؤسسة الحافظ`, text: msg })
+      });
+      alert('✅ تم الاعتماد وإرسال المستند لبريد المريض بنجاح.');
+    } else if (d.patient_phone && typeof window.triggerInstantWhatsApp === 'function') {
+      window.triggerInstantWhatsApp(d.patient_phone, msg);
+    }
+    window.renderMedicalPatientArchiveView();
+  };
+
+  // 5. بوابة الجمهور في الصفحة الرئيسية: طلب نسخة من روشتة / تحليل / تقرير بالكود (دون كشف الأرشيف)
+  window.submitPublicDocRequest = async function() {
+    const code = (document.getElementById('req-doc-code')?.value || '').trim();
+    const nid = (document.getElementById('req-doc-nid')?.value || '').trim();
+    const cat = document.getElementById('req-doc-cat')?.value || 'روشتة';
+    const ch = document.getElementById('req-doc-ch')?.value || 'whatsapp';
+    const contact = (document.getElementById('req-doc-contact')?.value || '').trim();
+    if (!code || nid.length < 14 || !contact) return alert('⚠️ يرجى إدخال الكود، الرقم القومي (14 رقماً)، ورقم الواتساب أو البريد.');
+
+    const { data, error } = await window.supabaseClient.rpc('public_request_medical_doc', {
+      p_code: code, p_nid: nid, p_category: cat, p_channel: ch, p_contact: contact
+    });
+    if (error || !data?.ok) return alert('❌ ' + (data?.msg || error?.message || 'تعذر تسجيل الطلب.'));
+    alert('✅ ' + data.msg);
+    ['req-doc-code', 'req-doc-nid', 'req-doc-contact'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const bookCard = document.getElementById('public-medical-booking-card');
+    if (!bookCard || document.getElementById('public-doc-request-box')) return;
+    bookCard.insertAdjacentHTML('beforeend', `
+      <div id="public-doc-request-box" style="margin-top:16px;padding-top:14px;border-top:2px dashed #cbd5e1;">
+        <h4 style="margin:0 0 8px;color:#312e81;">📄 طلب نسخة من (روشتة / تحليل / أشعة / تقرير) للحالات المسجلة</h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
+          <input id="req-doc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">
+          <input id="req-doc-nid" maxlength="14" placeholder="الرقم القومي (14 رقماً) *" style="margin:0;">
+          <select id="req-doc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي</option></select>
+          <select id="req-doc-ch" style="margin:0;"><option value="whatsapp">💬 استلام عبر واتساب</option><option value="email">✉️ استلام عبر البريد</option></select>
+          <input id="req-doc-contact" placeholder="رقم الواتساب أو البريد *" style="margin:0;">
+          <button type="button" onclick="submitPublicDocRequest()" class="action-btn" style="margin:0;background:#4338ca;">📩 إرسال طلب للإدارة</button>
+        </div>
+      </div>`);
+  });
 })();
