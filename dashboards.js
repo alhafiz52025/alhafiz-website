@@ -4426,13 +4426,17 @@ window.hasStaffPermission = function(permKey) {
     window.renderAdminDonationsTab();
   };
 
-      window.renderAdminCampaignAndSettingsTab = async function() {
+        window.renderAdminCampaignAndSettingsTab = async function() {
     const box = document.getElementById('admin-tab-campaign');
     if (!box) return;
-    const cfg = await window.getFoundationSettings();
-    const { data: camps } = await window.supabaseClient.from('campaigns').select('*').order('created_at', { ascending: false });
-    window.ALL_ADMIN_CAMPAIGNS = camps || [];
+    box.innerHTML = '<p style="font-size:13px; color:#064e3b;">⏳ جارٍ تحميل الحملات والإعدادات...</p>';
 
+    const [cfg, campsRes] = await Promise.all([
+      typeof window.getFoundationSettings === 'function' ? window.getFoundationSettings() : Promise.resolve({}),
+      window.supabaseClient.from('campaigns').select('*').order('created_at', { ascending: false })
+    ]);
+    window.ALL_ADMIN_CAMPAIGNS = campsRes.data || [];
+          
     box.innerHTML = `
       <div style="background:#fffbeb; border:1px solid #f59e0b; padding:14px; border-radius:10px; margin-bottom:14px; color:#0f172a;">
         <h4 id="camp-form-heading" style="margin:0 0 10px; color:#92400e;">🎯 نشر أو تعديل حملة ميدانية في الصفحة الرئيسية</h4>
