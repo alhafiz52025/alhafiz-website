@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alhafiz-offline-v15';
+const CACHE_NAME = 'alhafiz-offline-v20';
 const CORE_ASSETS = [
   './',
   './index.html',
