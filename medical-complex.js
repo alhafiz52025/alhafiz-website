@@ -1064,4 +1064,311 @@
       );
     });
   })();
+    window.autoArchiveIssuedMedicalDocument = async function(ticketObj, docCategory, docTitle, innerHtml) {
+    if (!ticketObj || !window.supabaseClient) return;
+    try {
+      const cfg = typeof window.getFoundationSettings === 'function'
+        ? await window.getFoundationSettings()
+        : {};
+      const headerHtml = typeof window.getOfficialHeaderHtml === 'function'
+        ? window.getOfficialHeaderHtml(cfg)
+        : '';
+      const footerHtml = typeof window.getOfficialFooterHtml === 'function'
+        ? window.getOfficialFooterHtml(cfg)
+        : '';
+
+      const fullHtml = [
+        '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">',
+        `<title>${esc(docTitle)}</title>`,
+        '<style>body{font-family:Tahoma,Arial;direction:rtl;padding:20px;color:#0f172a;}',
+        'table{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px;}',
+        'th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}',
+        'th{background:#064e3b;color:#fff;}</style></head><body>',
+        headerHtml, innerHtml, footerHtml, '</body></html>'
+      ].join('');
+
+      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      const fileName = `${docCategory}_${ticketObj.ticket_code}.html`;
+      const fileObj = new File([blob], fileName, { type: 'text/html' });
+      const nid = String(ticketObj.national_id || '').trim();
+      const pName = String(ticketObj.patient_name || 'مريض').trim();
+      const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+
+      let driveUrl = '';
+      if (typeof window.uploadFileToDriveOrStorage === 'function') {
+        const up = await window.uploadFileToDriveOrStorage(fileObj, {
+          year: new Date().getFullYear().toString(),
+          village: `المجمع_الطبي_${nid || 'بدون_قومي'}_${pName}`,
+          submissionType: docCategory,
+          trackingCode: ticketObj.ticket_code,
+          prefix: docTitle
+        });
+        if (up && up.uploaded) {
+          driveUrl = up.directUrl || up.url || '';
+        }
+      }
+
+      await window.supabaseClient.from('medical_patient_archive').insert([{
+        patient_nid: nid || '00000000000000',
+        patient_name: pName,
+        patient_phone: ticketObj.phone || null,
+        ticket_or_case_code: ticketObj.ticket_code,
+        doc_category: docCategory,
+        doc_title: docTitle,
+        drive_file_url: driveUrl || ('supabase://medical_tickets/' + ticketObj.id),
+        uploaded_by: u?.name || 'الطاقم الطبي'
+      }]);
+    } catch (e) {
+      console.warn('Auto archive warning:', e);
+    }
+  };
+
+  // ربط الأرشفة التلقائية بالروشتة ونتائج المعمل والأشعة
+  const _origSaveClinic = window.saveMedicalClinicDecision;
+  window.saveMedicalClinicDecision = async function(id, nextStatus) {
+    if (typeof _origSaveClinic === 'function') await _origSaveClinic(id, nextStatus);
+    const { data: tk } = await window.supabaseClient
+      .from('medical_tickets')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (tk) {
+      const rx = Array.isArray(tk.prescription_json) ? tk.prescription_json : [];
+      const rows = rx.map(r =>
+        `<tr><td>${esc(r.drug)}</td><td>${esc(r.qty)}</td><td>${esc(r.dose)}</td><td>${esc(r.dur)}</td></tr>`
+      ).join('');
+      const rxHtml = [
+        `<h3>💊 روشتة طبية إلكترونية — ${esc(tk.ticket_code)}</h3>`,
+        `<p><strong>المريض:</strong> ${esc(tk.patient_name)} | <strong>الرقم القومي:</strong> ${esc(tk.national_id || '-')}</p>`,
+        `<p><strong>الطبيب:</strong> د. ${esc(tk.doctor_name || '-')} | <strong>التشخيص:</strong> ${esc(tk.diagnosis || '-')}</p>`,
+        '<table><thead><tr><th>الدواء</th><th>الكمية</th><th>الجرعة</th><th>المدة</th></tr></thead>',
+        `<tbody>${rows}</tbody></table>`
+      ].join('');
+
+      await window.autoArchiveIssuedMedicalDocument(
+        tk,
+        'روشتة',
+        `روشتة_${tk.specialty_or_service || 'عيادة'}`,
+        rxHtml
+      );
+    }
+  };
+
+  const _origSaveLab = window.saveMedicalLabResults;
+  window.saveMedicalLabResults = async function(id) {
+    if (typeof _origSaveLab === 'function') await _origSaveLab(id);
+    const { data: tk } = await window.supabaseClient
+      .from('medical_tickets')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (tk) {
+      const labHtml = [
+        `<h3>🔬 نتيجة تحليل / أشعة — ${esc(tk.ticket_code)}</h3>`,
+        `<p><strong>المريض:</strong> ${esc(tk.patient_name)} | <strong>الرقم القومي:</strong> ${esc(tk.national_id || '-')}</p>`,
+        `<p><strong>الفحص المطلوب:</strong> ${esc(tk.referred_to_unit || tk.specialty_or_service || '-')}</p>`,
+        `<div style="border:1px solid #334155;padding:10px;"><strong>النتيجة:</strong><br>${esc(tk.lab_rad_results || '')}</div>`
+      ].join('');
+
+      await window.autoArchiveIssuedMedicalDocument(
+        tk,
+        'تحليل',
+        `نتيجة_${tk.referred_to_unit || 'فحص'}`,
+        labHtml
+      );
+    }
+  };
+  window.canViewMedicalPatientHistory = function() {
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    if (!u) return false;
+    const role = String(u.role || '').toLowerCase();
+    const perms = Array.isArray(u.permissions) ? u.permissions : [];
+    return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role) || perms.includes('med_view_history');
+  };
+
+  window.renderReadOnlyPatientHistoryView = async function() {
+    const host = document.getElementById('medical-sub-view-host');
+    if (!host) return;
+    if (!window.canViewMedicalPatientHistory()) {
+      host.innerHTML = [
+        '<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:16px;border-radius:10px;font-weight:800;text-align:center;">',
+        '⛔ عذراً، صلاحية الاطلاع على السجل المرضي السابق غير مفعّلة لحسابك. يمكن للأدمن تفعيلها من تبويب (الأعضاء).',
+        '</div>'
+      ].join('');
+      return;
+    }
+
+    const { data: allTks } = await window.supabaseClient
+      .from('medical_tickets')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(120);
+    window.__READONLY_MED_HISTORY = allTks || [];
+
+    host.innerHTML = [
+      '<div style="background:#f8fafc;padding:14px;border-radius:12px;border:1px solid #cbd5e1;">',
+      '<h4 style="margin:0 0 4px;color:#0369a1;">📋 السجل المرضي السابق للمترددين (للقراءة فقط 🔒)</h4>',
+      '<small style="color:#475569;display:block;margin-bottom:10px;">ممنوع تعديل أو حذف أي زيارة سابقة؛ يمكنك فقط إصدار روشتة أو توصية جديدة.</small>',
+      '<input id="ro-med-search" oninput="filterReadOnlyMedicalHistory(this.value)" placeholder="ابحث بالرقم القومي أو اسم المريض أو كود التذكرة..." style="margin-bottom:10px;">',
+      '<div id="ro-med-table-host" style="overflow-x:auto;"></div></div>'
+    ].join('');
+    window.filterReadOnlyMedicalHistory('');
+  };
+
+  window.filterReadOnlyMedicalHistory = function(qStr) {
+    const box = document.getElementById('ro-med-table-host');
+    if (!box) return;
+    const q = String(qStr || '').trim().toLowerCase();
+    const rows = (window.__READONLY_MED_HISTORY || []).filter(t => {
+      if (!q) return true;
+      const txt = `${t.patient_name || ''} ${t.national_id || ''} ${t.ticket_code || ''} ${t.diagnosis || ''}`;
+      return txt.toLowerCase().includes(q);
+    });
+
+    if (!rows.length) {
+      box.innerHTML = '<p style="text-align:center;padding:12px;color:#64748b;">لا توجد زيارات سابقة مطابقة.</p>';
+      return;
+    }
+
+    const trs = rows.map(t => {
+      const v = t.vitals_json || {};
+      const rx = Array.isArray(t.prescription_json) ? t.prescription_json : [];
+      const rxTxt = rx.map(r => `${esc(r.drug)} (${esc(r.dose)})`).join('، ') || '—';
+      const tid = esc(t.id);
+      return [
+        '<tr>',
+        `<td><strong>${esc(t.visit_date || '')}</strong><br><small>${esc(t.ticket_code)}</small></td>`,
+        `<td><strong>${esc(t.patient_name)}</strong><br><small>${esc(t.national_id || '-')}</small></td>`,
+        `<td>${esc(t.specialty_or_service || '')}<br><small>د. ${esc(t.doctor_name || '-')}</small></td>`,
+        `<td><strong>${esc(t.diagnosis || '—')}</strong><br><small>ضغط:${esc(v.bp || '-')} | سكر:${esc(v.sugar || '-')}</small></td>`,
+        `<td><small><strong>تحاليل:</strong> ${esc(t.lab_rad_results || '—')}<br><strong>علاج:</strong> ${rxTxt}</small></td>`,
+        '<td style="display:flex;flex-direction:column;gap:4px;">',
+        `<button type="button" onclick="createFollowUpTicketFromHistory('${tid}')" class="action-btn" style="margin:0;padding:4px 8px;font-size:11px;background:#047857;">➕ روشتة / توصية جديدة</button>`,
+        `<button type="button" onclick="printOfficialMedicalDoc('${tid}','summary')" class="nav-btn" style="font-size:11px;padding:3px 7px;">📄 طباعة السجل</button>`,
+        '</td></tr>'
+      ].join('');
+    }).join('');
+
+    box.innerHTML = [
+      '<table><thead><tr>',
+      '<th>التاريخ والكود</th><th>المريض والرقم القومي</th><th>القسم والطبيب</th>',
+      '<th>التشخيص والعلامات</th><th>النتائج والروشتة</th><th>إجراء جديد</th>',
+      `</tr></thead><tbody>${trs}</tbody></table>`
+    ].join('');
+  };
+
+  window.createFollowUpTicketFromHistory = async function(oldTicketId) {
+    const { data: oldTk } = await window.supabaseClient
+      .from('medical_tickets')
+      .select('*')
+      .eq('id', oldTicketId)
+      .single();
+    if (!oldTk) return;
+
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    const code = 'MED-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
+    const today = new Date().toISOString().slice(0, 10);
+    const unitMap = { med_lab: 'lab_rad', med_pharmacist: 'clinic' };
+    const unit = unitMap[u?.role] || oldTk.unit_type || 'clinic';
+
+    const { data: created, error } = await window.supabaseClient
+      .from('medical_tickets')
+      .insert([{
+        ticket_code: code,
+        patient_name: oldTk.patient_name,
+        national_id: oldTk.national_id || '',
+        phone: oldTk.phone || '',
+        age: oldTk.age || '',
+        unit_type: unit,
+        specialty_or_service: oldTk.specialty_or_service || 'متابعة وتوصية طبية',
+        doctor_name: u?.name || '',
+        is_exempt_case: true,
+        fee_amount: 0,
+        payment_status: 'exempt',
+        visit_date: today,
+        queue_number: 0,
+        status: u?.role === 'med_lab' ? 'lab_rad' : 'in_clinic',
+        vitals_json: { ...(oldTk.vitals_json || {}), follow_up_of: oldTk.ticket_code }
+      }])
+      .select()
+      .single();
+
+    if (error || !created) {
+      return alert('❌ تعذر إنشاء الزيارة الجديدة: ' + (error?.message || ''));
+    }
+    const stageToOpen = u?.role === 'med_lab' ? 'lab' : 'clinic';
+    window.openMedicalStageModal(created.id, stageToOpen);
+  };
+  const _origSwitchSub = window.switchMedicalSubView;
+  window.switchMedicalSubView = async function(view) {
+    if (view === 'patient_history') {
+      return window.renderReadOnlyPatientHistoryView();
+    }
+    if (typeof _origSwitchSub === 'function') await _origSwitchSub(view);
+
+    const repBtn = document.querySelector('button[onclick="renderAdvancedMedicalReports()"]');
+    if (repBtn && repBtn.parentElement && !document.getElementById('btn-med-readonly-hist')) {
+      const hBtn = document.createElement('button');
+      hBtn.id = 'btn-med-readonly-hist';
+      hBtn.type = 'button';
+      hBtn.className = 'nav-btn';
+      hBtn.style.cssText = 'background:#0284c7;color:#fff;font-weight:700;';
+      hBtn.textContent = '📋 السجل المرضي (قراءة فقط)';
+      hBtn.onclick = () => window.renderReadOnlyPatientHistoryView();
+      repBtn.parentElement.insertBefore(hBtn, repBtn);
+    }
+
+    if (view === 'tickets') {
+      const host = document.getElementById('medical-sub-view-host');
+      host?.querySelectorAll('tbody tr').forEach(tr => {
+        const printBtn = tr.querySelector('button[onclick*="printOfficialMedicalDoc"]');
+        const emptySlot = tr.querySelector('td:last-child > div:first-child');
+        if (printBtn && emptySlot && !emptySlot.children.length) {
+          const match = String(printBtn.getAttribute('onclick') || '').match(/'([^']+)'/);
+          const tkId = match ? match[1] : '';
+          if (tkId) {
+            emptySlot.innerHTML = [
+              `<button type="button" onclick="callPatientToDepartment('${tkId}','عيادة الطبيب')" class="nav-btn" style="background:#d97706;color:#fff;font-size:10px;padding:2px 6px;font-weight:800;">📢 نداء</button>`,
+              `<button type="button" onclick="openMedicalStageModal('${tkId}','triage')" class="nav-btn" style="background:#0284c7;color:#fff;font-size:10px;padding:2px 6px;">🩺 1.الفرز</button>`,
+              `<button type="button" onclick="openMedicalStageModal('${tkId}','clinic')" class="nav-btn" style="background:#047857;color:#fff;font-size:10px;padding:2px 6px;">👨‍⚕️ 2.العيادة</button>`,
+              `<button type="button" onclick="openMedicalStageModal('${tkId}','lab')" class="nav-btn" style="background:#4338ca;color:#fff;font-size:10px;padding:2px 6px;">🔬 3.المعمل</button>`,
+              `<button type="button" onclick="openMedicalStageModal('${tkId}','pharmacy')" class="nav-btn" style="background:#0f766e;color:#fff;font-size:10px;padding:2px 6px;">💊 4.الصيدلية</button>`
+            ].join(' ');
+          }
+        }
+      });
+    }
+
+    // تمييز نواقص المخزون بالصيدلية باللون الأحمر
+    if (view === 'inventory') {
+      const host = document.getElementById('medical-sub-view-host');
+      host?.querySelectorAll('tbody tr').forEach(tr => {
+        const qtyCell = tr.querySelector('td:last-child');
+        const qty = Number(qtyCell?.textContent || 0);
+        if (qty < 10 && qtyCell) {
+          tr.style.background = '#fef2f2';
+          qtyCell.innerHTML = `<strong style="color:#b91c1c;">⚠️ ${qty} (حد الطلب)</strong>`;
+        }
+      });
+    }
+  };
+
+  // ربط فحص الحساسية الدوائية أثناء كتابة الطبيب للروشتة
+  const _origCheckDrug = window.checkDrugStockAndAlternatives;
+  window.checkDrugStockAndAlternatives = function(rawVal) {
+    if (typeof _origCheckDrug === 'function') _origCheckDrug(rawVal);
+    const ind = document.getElementById('rx-stock-indicator');
+    const modalText = document.getElementById('policy-modal-body')?.textContent || '';
+    const allergyMatch = modalText.match(/تنبيه:\s*([^\n]+)/);
+    const allergyInfo = allergyMatch ? allergyMatch[1] : '';
+    if (ind && allergyInfo && typeof window.checkDrugAllergyConflict === 'function') {
+      const warn = window.checkDrugAllergyConflict(rawVal, allergyInfo);
+      if (warn) {
+        ind.innerHTML += `<div style="margin-top:4px;padding:6px;background:#fef2f2;border:1.5px solid #dc2626;color:#991b1b;border-radius:6px;font-weight:800;">${warn}</div>`;
+      }
+    }
+  };
+
 })();
