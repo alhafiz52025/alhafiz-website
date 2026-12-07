@@ -8,12 +8,16 @@
   ],
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/waiting-screen", "/waiting-screen.html", "*.{js,css,jpg,png,json,svg,ico}"]
+    "exclude": [
+      "/waiting-screen",
+      "/waiting-screen.html",
+      "*.{js,css,jpg,png,json,svg,ico}"
+    ]
   },
   "globalHeaders": {
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=(self)"
   }
 }
