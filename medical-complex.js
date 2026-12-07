@@ -25,6 +25,8 @@
     units: { clinic: 'coming_soon', physio: 'coming_soon', lab_rad: 'coming_soon', pharmacy: 'coming_soon', surgery: 'coming_soon', dialysis: 'coming_soon', nicu: 'coming_soon', workshop: 'coming_soon', hospitality: 'coming_soon' }
   };
 
+  const esc = (v) => (typeof window.escapeHtml === 'function' ? window.escapeHtml(v ?? '') : String(v ?? ''));
+
   window.getMedicalComplexConfig = async function() {
     const cfg = window.SITE_CONFIG_CACHE || (typeof window.getFoundationSettings === 'function' ? await window.getFoundationSettings() : {});
     const mc = (cfg && cfg.medical_complex_config && typeof cfg.medical_complex_config === 'object') ? cfg.medical_complex_config : {};
@@ -72,8 +74,8 @@
     root.innerHTML = `
       <div class="card" style="border-top:4px solid #047857;">
         <div style="background:linear-gradient(135deg, #064e3b, #047857); color:#fff; padding:20px; border-radius:12px; margin-bottom:16px;">
-          <h2 style="margin:0 0 8px; font-size:21px;">${window.escapeHtml(mc.banner_title)}</h2>
-          <p style="margin:0 0 12px; font-size:13.5px; opacity:0.95;">${window.escapeHtml(mc.banner_subtitle)}</p>
+          <h2 style="margin:0 0 8px; font-size:21px;">${esc(mc.banner_title)}</h2>
+          <p style="margin:0 0 12px; font-size:13.5px; opacity:0.95;">${esc(mc.banner_subtitle)}</p>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" onclick="showSection('donate')" class="action-btn" style="background:#f59e0b; color:#0f172a; font-weight:800;">💚 ساهم بسهم وقفي في التأسيس</button>
             ${isLiveMode ? '<button type="button" onclick="document.getElementById(\'med-public-booking-box\')?.scrollIntoView({behavior:\'smooth\'})" class="nav-btn" style="background:#fff; color:#064e3b; font-weight:800;">📅 احجز موعداً الآن</button>' : ''}
@@ -87,7 +89,7 @@
             <h4 style="margin:0 0 6px; color:#064e3b;">💊 الاستعلام الفوري عن توفر دواء بالصيدلية الداخلية</h4>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <input list="dl-pub-drugs" id="pub-drug-query" placeholder="اكتب أول حروف الدواء (مثال: Panadol أو سيتال)..." style="flex:1; margin:0;">
-              <datalist id="dl-pub-drugs">${(window.MEDICAL_DRUGS_CATALOG || []).map(d => `<option value="${window.escapeHtml(d.trade)} — ${window.escapeHtml(d.ar)}"></option>`).join('')}</datalist>
+              <datalist id="dl-pub-drugs">${(window.MEDICAL_DRUGS_CATALOG || []).map(d => `<option value="${esc(d.trade)} — ${esc(d.ar)}"></option>`).join('')}</datalist>
               <button type="button" onclick="checkPublicPharmacyAvailability()" class="action-btn" style="margin:0;">🔍 فحص التوفر</button>
             </div>
             <div id="pub-drug-avail-result" style="margin-top:8px; font-size:13px; font-weight:700;"></div>
@@ -142,7 +144,7 @@
     if (cat && cat.active) {
       const same = (window.MEDICAL_DRUGS_CATALOG || []).filter(d => d.active === cat.active && d.trade !== cat.trade);
       const availAlt = (stock || []).find(s => Number(s.quantity) > 0 && same.some(a => String(s.item_name || '').toLowerCase().includes(a.trade.toLowerCase())));
-      if (availAlt) altMsg = ` — 💡 يتوفر بديل بنفس المادة الفعالة (${cat.active}): <strong>${window.escapeHtml(availAlt.item_name)}</strong>`;
+      if (availAlt) altMsg = ` — 💡 يتوفر بديل بنفس المادة الفعالة (${esc(cat.active)}): <strong>${esc(availAlt.item_name)}</strong>`;
     }
     res.innerHTML = `<span style="color:#b91c1c;">🔴 الدواء غير متوفر حالياً بالصيدلية${altMsg}</span>`;
   };
@@ -160,7 +162,7 @@
         capBox.innerHTML = `<div style="background:#dcfce7;color:#14532d;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:800;">🟢 يوجد حالياً (${free.length}) مكان/وحدة متاحة للاستقبال الفوري.</div>`;
       } else {
         const nextDates = (beds || []).map(b => b.expected_discharge_date).filter(Boolean).sort();
-        const soonest = nextDates[0] ? `أقرب موعد إتاحة متوقع: <strong>${nextDates[0]}</strong>` : 'يرجى التواصل مع طوارئ المجمع للمتابعة';
+        const soonest = nextDates[0] ? `أقرب موعد إتاحة متوقع: <strong>${esc(nextDates[0])}</strong>` : 'يرجى التواصل مع طوارئ المجمع للمتابعة';
         capBox.innerHTML = `<div style="background:#fee2e2;color:#991b1b;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:800;">🔴 العدد مكتمل حالياً — ${soonest}.</div>`;
       }
     } else if (capBox) {
@@ -171,7 +173,7 @@
       dynBox.innerHTML = `<label>اختر التخصص الطبي *</label><select id="med-bk-spec">${CLINIC_SPECIALTIES.map(s => `<option value="${s}">${s}</option>`).join('')}</select>`;
     } else if (unit === 'lab_rad') {
       const allTests = [...(window.MEDICAL_LAB_TESTS || []), ...(window.MEDICAL_RADIOLOGY_TESTS || [])];
-      dynBox.innerHTML = `<label>اختر أو اكتب التحليل / الأشعة المطلوبة *</label><input list="dl-pub-labs" id="med-bk-spec" placeholder="اكتب أول حروف التحليل أو الأشعة..."><datalist id="dl-pub-labs">${allTests.map(t => `<option value="${window.escapeHtml(t)}">`).join('')}</datalist>`;
+      dynBox.innerHTML = `<label>اختر أو اكتب التحليل / الأشعة المطلوبة *</label><input list="dl-pub-labs" id="med-bk-spec" placeholder="اكتب أول حروف التحليل أو الأشعة..."><datalist id="dl-pub-labs">${allTests.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
     } else if (unit === 'physio') {
       dynBox.innerHTML = `<label>نوع جلسة العلاج الطبيعي *</label><select id="med-bk-spec"><option>تأهيل عمود فقري وغضروف</option><option>تأهيل مفاصل وخشونة ركبة</option><option>تأهيل بعد الكسور والعمليات</option><option>تأهيل أطفال وشلل دماغي</option><option>تأهيل جلطات وأعصاب</option></select>`;
     } else if (unit === 'nicu') {
@@ -205,7 +207,9 @@
     const phone = (document.getElementById('med-bk-phone')?.value || '').trim();
     const age = (document.getElementById('med-bk-age')?.value || '').trim();
     const visitDate = document.getElementById('med-bk-date')?.value || new Date().toISOString().slice(0, 10);
-    if (!name || nid.length !== 14 || !window.isValidEgyptPhone(phone)) return alert('⚠️ يرجى إدخال الاسم، الرقم القومي (14 رقماً)، ورقم هاتف صحيح.');
+    if (!name || nid.length !== 14 || (typeof window.isValidEgyptPhone === 'function' && !window.isValidEgyptPhone(phone))) {
+      return alert('⚠️ يرجى إدخال الاسم، الرقم القومي (14 رقماً)، ورقم هاتف صحيح.');
+    }
 
     let nicuExtra = '';
     if (unit === 'nicu') {
@@ -235,7 +239,9 @@
       vitals_json: { base_fee: fee, discount_pct: 0, family_relation: famRelation, nicu_details: nicuExtra }
     }]);
     if (error) return alert('❌ تعذر إتمام الحجز: ' + error.message);
-    window.triggerInstantWhatsApp(phone, `مؤسسة الحافظ - المجمع الطبي\nتم تأكيد حجزكم أ/ ${name}\nالتذكرة: ${code} | الدور: (${queueNo})\nالقسم: ${spec}`);
+    if (typeof window.triggerInstantWhatsApp === 'function') {
+      window.triggerInstantWhatsApp(phone, `مؤسسة الحافظ - المجمع الطبي\nتم تأكيد حجزكم أ/ ${name}\nالتذكرة: ${code} | الدور: (${queueNo})\nالقسم: ${spec}`);
+    }
     alert(`✅ تم الحجز بنجاح!\nالتذكرة: ${code}\nالدور: ${queueNo}`);
   };
 
@@ -246,9 +252,9 @@
     const { data } = await window.supabaseClient.from('medical_tickets').select('*').or(`ticket_code.eq.${q},national_id.eq.${q}`).order('created_at', { ascending: false }).limit(5);
     if (!data || data.length === 0) { box.innerHTML = '❌ لا توجد تذاكر مطابقة.'; return; }
     box.innerHTML = data.map(t => `<div style="background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:10px; margin-bottom:6px; font-size:12px;">
-      <strong>🎫 ${window.escapeHtml(t.ticket_code)} (دور: ${t.queue_number})</strong> — ${window.escapeHtml(t.specialty_or_service || '')}<br>
-      ${t.diagnosis ? `<strong>🩺 التشخيص:</strong> ${window.escapeHtml(t.diagnosis)}<br>` : ''}
-      ${t.lab_rad_results ? `<strong>🔬 النتائج:</strong> ${window.escapeHtml(t.lab_rad_results)}` : ''}
+      <strong>🎫 ${esc(t.ticket_code)} (دور: ${esc(t.queue_number)})</strong> — ${esc(t.specialty_or_service || '')}<br>
+      ${t.diagnosis ? `<strong>🩺 التشخيص:</strong> ${esc(t.diagnosis)}<br>` : ''}
+      ${t.lab_rad_results ? `<strong>🔬 النتائج:</strong> ${esc(t.lab_rad_results)}` : ''}
     </div>`).join('');
   };
 
@@ -270,8 +276,8 @@
                 <option value="active" ${mc.visibility_mode === 'active' ? 'selected' : ''}>✅ مُفعّل بالكامل</option>
               </select>
             </div>
-            <div><label style="font-size:12px;">العنوان الترويجي:</label><input id="mc-banner-title" value="${window.escapeHtml(mc.banner_title)}" style="margin:0;"></div>
-            <div><label style="font-size:12px;">الوصف المختصر:</label><input id="mc-banner-sub" value="${window.escapeHtml(mc.banner_subtitle)}" style="margin:0;"></div>
+            <div><label style="font-size:12px;">العنوان الترويجي:</label><input id="mc-banner-title" value="${esc(mc.banner_title)}" style="margin:0;"></div>
+            <div><label style="font-size:12px;">الوصف المختصر:</label><input id="mc-banner-sub" value="${esc(mc.banner_subtitle)}" style="margin:0;"></div>
           </div>
           <div class="grid-3" style="margin-top:10px; gap:8px;">
             ${MEDICAL_UNITS_META.map(u => `
@@ -356,20 +362,20 @@
             <tbody>${(tickets || []).map(t => {
               const v = t.vitals_json || {};
               const disc = Number(v.discount_pct || (t.is_exempt_case ? 100 : 0));
-              const famTag = v.family_relation ? `<br><span style="color:#065f46;font-size:11px;font-weight:700;">👨‍👩‍👧‍👦 ${window.escapeHtml(v.family_relation)}</span>` : '';
+              const famTag = v.family_relation ? `<br><span style="color:#065f46;font-size:11px;font-weight:700;">👨‍👩‍👧‍👦 ${esc(v.family_relation)}</span>` : '';
               return `<tr>
-                <td><strong>${window.escapeHtml(t.ticket_code)}</strong><br><small>دور: (${t.queue_number})</small></td>
-                <td><strong>${window.escapeHtml(t.patient_name)}</strong><br><small>قومي: ${window.escapeHtml(t.national_id || '-')}</small>${famTag}</td>
-                <td><strong style="color:#064e3b;">${stageLabels[t.status] || t.status}</strong><br><small>${window.escapeHtml(t.specialty_or_service || '')}</small></td>
-                <td>${disc === 100 ? '<span style="color:#166534;font-weight:800;">✅ إعفاء 100%</span>' : `<strong>${t.fee_amount} ج.م</strong>${disc > 0 ? `<br><small>(خصم ${disc}%)</small>` : ''}`}</td>
+                <td><strong>${esc(t.ticket_code)}</strong><br><small>دور: (${esc(t.queue_number)})</small></td>
+                <td><strong>${esc(t.patient_name)}</strong><br><small>قومي: ${esc(t.national_id || '-')}</small>${famTag}</td>
+                <td><strong style="color:#064e3b;">${esc(stageLabels[t.status] || t.status)}</strong><br><small>${esc(t.specialty_or_service || '')}</small></td>
+                <td>${disc === 100 ? '<span style="color:#166534;font-weight:800;">✅ إعفاء 100%</span>' : `<strong>${esc(t.fee_amount)} ج.م</strong>${disc > 0 ? `<br><small>(خصم ${disc}%)</small>` : ''}`}</td>
                 <td>
-                  <div style="display:flex; gap:4px; flex-wrap:wrap;">                  </div>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap;"></div>
                   <div style="display:flex; gap:4px; flex-wrap:wrap; margin-top:4px;">
-                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'ticket')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ تذكرة</button>
-                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'rx')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ روشتة</button>
-                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'lab')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ معمل</button>
-                    <button type="button" onclick="printOfficialMedicalDoc('${t.id}', 'summary')" class="nav-btn" style="background:#1e3a8a;color:#fff;font-size:10px;padding:2px 5px;">📄 سجل الحالة</button>
-                    <button type="button" onclick="openConsentFormsMenu('${t.id}')" class="nav-btn" style="background:#991b1b;color:#fff;font-size:10px;padding:2px 5px;">⚖️ الإقرارات</button>
+                    <button type="button" onclick="printOfficialMedicalDoc('${esc(t.id)}', 'ticket')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ تذكرة</button>
+                    <button type="button" onclick="printOfficialMedicalDoc('${esc(t.id)}', 'rx')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ روشتة</button>
+                    <button type="button" onclick="printOfficialMedicalDoc('${esc(t.id)}', 'lab')" class="nav-btn" style="font-size:10px;padding:2px 5px;">🖨️ معمل</button>
+                    <button type="button" onclick="printOfficialMedicalDoc('${esc(t.id)}', 'summary')" class="nav-btn" style="background:#1e3a8a;color:#fff;font-size:10px;padding:2px 5px;">📄 سجل الحالة</button>
+                    <button type="button" onclick="openConsentFormsMenu('${esc(t.id)}')" class="nav-btn" style="background:#991b1b;color:#fff;font-size:10px;padding:2px 5px;">⚖️ الإقرارات</button>
                   </div>
                 </td></tr>`;
             }).join('')}</tbody>
@@ -393,11 +399,11 @@
           </div>
         </div>
         <table><thead><tr><th>المرفق</th><th>النوع</th><th>الجهة / الزائر</th><th>الغرض</th><th>من</th><th>إلى</th></tr></thead>
-          <tbody>${(bks || []).map(b => `<tr><td><strong>${window.escapeHtml(b.facility_label)}</strong></td><td>${window.escapeHtml(b.booking_kind)}</td><td>${window.escapeHtml(b.guest_or_entity_name)}</td><td>${window.escapeHtml(b.purpose || '-')}</td><td>${b.start_date}</td><td>${b.end_date}</td></tr>`).join('')}</tbody>
+          <tbody>${(bks || []).map(b => `<tr><td><strong>${esc(b.facility_label)}</strong></td><td>${esc(b.booking_kind)}</td><td>${esc(b.guest_or_entity_name)}</td><td>${esc(b.purpose || '-')}</td><td>${esc(b.start_date)}</td><td>${esc(b.end_date)}</td></tr>`).join('')}</tbody>
         </table>`;
     } else if (view === 'protocols') {
       const { data: prots } = await window.supabaseClient.from('official_protocols').select('*').order('created_at', { ascending: false });
-      const rows = (prots || []).map(p => `<tr><td>${window.escapeHtml(p.protocol_code || '-')}</td><td><strong>${window.escapeHtml(p.title)}</strong></td><td>${window.escapeHtml(p.partner_entity)}</td><td>${window.escapeHtml(p.expiry_date || 'مفتوح')}</td></tr>`).join('');
+      const rows = (prots || []).map(p => `<tr><td>${esc(p.protocol_code || '-')}</td><td><strong>${esc(p.title)}</strong></td><td>${esc(p.partner_entity)}</td><td>${esc(p.expiry_date || 'مفتوح')}</td></tr>`).join('');
       host.innerHTML = `
         <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:10px;">
           <div class="grid-4">
@@ -411,7 +417,7 @@
         <table><thead><tr><th>الكود</th><th>الموضوع</th><th>الجهة</th><th>تاريخ الانتهاء</th></tr></thead><tbody>${rows}</tbody></table>`;
     } else if (view === 'surgery') {
       const { data: ops } = await window.supabaseClient.from('medical_operations').select('*').order('created_at', { ascending: false });
-      const rows = (ops || []).map(o => `<tr><td>${window.escapeHtml(o.patient_name)}</td><td>${window.escapeHtml(o.operation_name)}</td><td>${window.escapeHtml(o.surgeon_name || '-')}</td><td>${window.escapeHtml(o.blood_group || '-')}</td><td>${o.scheduled_date || ''}</td></tr>`).join('');
+      const rows = (ops || []).map(o => `<tr><td>${esc(o.patient_name)}</td><td>${esc(o.operation_name)}</td><td>${esc(o.surgeon_name || '-')}</td><td>${esc(o.blood_group || '-')}</td><td>${esc(o.scheduled_date || '')}</td></tr>`).join('');
       host.innerHTML = `
         <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:10px;">
           <div class="grid-4">
@@ -431,13 +437,13 @@
       const { data: beds } = await window.supabaseClient.from('medical_ward_beds').select('*').order('ward_type');
       host.innerHTML = `<div class="grid-3" style="gap:10px;">${(beds || []).map(b => `
         <div style="background:${b.is_occupied ? '#fef2f2' : '#ecfdf5'};border:1.5px solid ${b.is_occupied ? '#ef4444' : '#10b981'};border-radius:10px;padding:12px;">
-          <strong>${b.ward_type === 'nicu' ? '🧸' : '🩸'} ${window.escapeHtml(b.unit_label)}</strong>
-          <div style="margin:6px 0;font-size:12px;font-weight:800;">${b.is_occupied ? `🔴 مشغول: ${window.escapeHtml(b.patient_name || '')}<br><small>خروج متوقع: ${b.expected_discharge_date || '-'}</small>` : '🟢 متاح وجاهز'}</div>
-          <button type="button" onclick="adminToggleWardBed('${b.id}', ${b.is_occupied})" class="nav-btn" style="font-size:11px;">${b.is_occupied ? '✅ تسجيل خروج' : '➕ تسكين وتحديد المدة'}</button>
+          <strong>${b.ward_type === 'nicu' ? '🧸' : '🩸'} ${esc(b.unit_label)}</strong>
+          <div style="margin:6px 0;font-size:12px;font-weight:800;">${b.is_occupied ? `🔴 مشغول: ${esc(b.patient_name || '')}<br><small>خروج متوقع: ${esc(b.expected_discharge_date || '-')}</small>` : '🟢 متاح وجاهز'}</div>
+          <button type="button" onclick="adminToggleWardBed('${esc(b.id)}', ${!!b.is_occupied})" class="nav-btn" style="font-size:11px;">${b.is_occupied ? '✅ تسجيل خروج' : '➕ تسكين وتحديد المدة'}</button>
         </div>`).join('')}</div>`;
     } else if (view === 'inventory') {
       const { data: inv } = await window.supabaseClient.from('medical_inventory').select('*').order('item_name');
-      const rows = (inv || []).map(i => `<tr><td>${window.escapeHtml(i.store_type)}</td><td><strong>${window.escapeHtml(i.item_name)}</strong></td><td>${i.quantity}</td></tr>`).join('');
+      const rows = (inv || []).map(i => `<tr><td>${esc(i.store_type)}</td><td><strong>${esc(i.item_name)}</strong></td><td>${esc(i.quantity)}</td></tr>`).join('');
       host.innerHTML = `
         <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:10px;">
           <div class="grid-4">
@@ -450,7 +456,7 @@
         <table><thead><tr><th>المخزن</th><th>الصنف</th><th>الرصيد</th></tr></thead><tbody>${rows}</tbody></table>`;
     } else if (view === 'sterilization') {
       const { data: logs } = await window.supabaseClient.from('medical_sterilization_logs').select('*').order('created_at', { ascending: false });
-      const rows = (logs || []).map(l => `<tr><td>${l.log_type}</td><td>${window.escapeHtml(l.unit_name)}</td><td>${window.escapeHtml(l.weight_or_details || '')}</td><td>${l.log_date || ''}</td></tr>`).join('');
+      const rows = (logs || []).map(l => `<tr><td>${esc(l.log_type)}</td><td>${esc(l.unit_name)}</td><td>${esc(l.weight_or_details || '')}</td><td>${esc(l.log_date || '')}</td></tr>`).join('');
       host.innerHTML = `
         <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:10px;">
           <div class="grid-4">
@@ -477,7 +483,7 @@
       if (info && info.found) {
         const stAr = info.isApproved ? 'معتمد بالمؤسسة ✅' : 'مسجل (قيد المراجعة) 🔍';
         banner.style.cssText = 'display:block; margin:8px 0; padding:8px 12px; border-radius:8px; background:#dcfce7; border:1px solid #16a34a; color:#14532d; font-size:12.5px; font-weight:700;';
-        banner.innerHTML = `👨‍👩‍👧‍👦 مسجل بقاعدة البيانات: <u>${window.escapeHtml(info.relation)}</u> — أسرة: <strong>${window.escapeHtml(info.headName)}</strong> (ملف: ${window.escapeHtml(info.trackingCode)} | ${stAr}).`;
+        banner.innerHTML = `👨‍👩‍👧‍👦 مسجل بقاعدة البيانات: <u>${esc(info.relation)}</u> — أسرة: <strong>${esc(info.headName)}</strong> (ملف: ${esc(info.trackingCode)} | ${stAr}).`;
         if (discSel && info.isApproved) { discSel.value = '100'; window.recalcReceptionNetFee(); }
       } else {
         banner.style.cssText = 'display:block; margin:8px 0; padding:8px 12px; border-radius:8px; background:#fef9c3; border:1px solid #eab308; color:#713f12; font-size:12px; font-weight:700;';
@@ -533,52 +539,52 @@
     const staffName = (window.currentUser && window.currentUser.name) ? window.currentUser.name : 'الطبيب المعالج';
 
     if (stage === 'triage') {
-      body.innerHTML = `<h4 style="color:#064e3b;margin-top:0;">1️⃣ التمريض والفرز — ${window.escapeHtml(tk.patient_name)}</h4>
-        <div class="grid-4"><div><label>الضغط:</label><input id="tr-bp" value="${window.escapeHtml(v.bp || '')}"></div><div><label>السكر:</label><input id="tr-sugar" value="${window.escapeHtml(v.sugar || '')}"></div><div><label>الحرارة:</label><input id="tr-temp" value="${window.escapeHtml(v.temp || '')}"></div><div><label>الوزن:</label><input id="tr-weight" value="${window.escapeHtml(v.weight || '')}"></div></div>
-        <label style="color:#b91c1c;font-weight:800;">⚠️ تنبيه الحساسية والأمراض المزمنة:</label><input id="tr-allergy" value="${window.escapeHtml(v.allergy || '')}">
-        <button type="button" onclick="saveMedicalTriage('${tk.id}')" class="action-btn" style="width:100%;margin-top:8px;">✅ حفظ وتحويل للعيادة</button>`;
+      body.innerHTML = `<h4 style="color:#064e3b;margin-top:0;">1️⃣ التمريض والفرز — ${esc(tk.patient_name)}</h4>
+        <div class="grid-4"><div><label>الضغط:</label><input id="tr-bp" value="${esc(v.bp || '')}"></div><div><label>السكر:</label><input id="tr-sugar" value="${esc(v.sugar || '')}"></div><div><label>الحرارة:</label><input id="tr-temp" value="${esc(v.temp || '')}"></div><div><label>الوزن:</label><input id="tr-weight" value="${esc(v.weight || '')}"></div></div>
+        <label style="color:#b91c1c;font-weight:800;">⚠️ تنبيه الحساسية والأمراض المزمنة:</label><input id="tr-allergy" value="${esc(v.allergy || '')}">
+        <button type="button" onclick="saveMedicalTriage('${esc(tk.id)}')" class="action-btn" style="width:100%;margin-top:8px;">✅ حفظ وتحويل للعيادة</button>`;
     } else if (stage === 'clinic') {
       const { data: phItems } = await window.supabaseClient.from('medical_inventory').select('*').eq('store_type', 'pharmacy');
       window.CURRENT_PHARMACY_STOCK = phItems || [];
       window.CURRENT_RX_LIST = Array.isArray(tk.prescription_json) ? [...tk.prescription_json] : [];
       const drugsList = window.MEDICAL_DRUGS_CATALOG || [];
       const labsAndRad = [...(window.MEDICAL_LAB_TESTS || []), ...(window.MEDICAL_RADIOLOGY_TESTS || [])];
-      body.innerHTML = `<h4 style="color:#064e3b;margin:0 0 6px;">2️⃣ عيادة الطبيب (${window.escapeHtml(staffName)})</h4>
+      body.innerHTML = `<h4 style="color:#064e3b;margin:0 0 6px;">2️⃣ عيادة الطبيب (${esc(staffName)})</h4>
         <div style="background:#f0fdf4;border:1px solid #86efac;padding:8px;border-radius:8px;font-size:12px;margin-bottom:8px;">
-          <strong>🩺 الفرز:</strong> ضغط: <b>${v.bp || '-'}</b> | سكر: <b>${v.sugar || '-'}</b> | حرارة: <b>${v.temp || '-'}</b> | وزن: <b>${v.weight || '-'}</b>
-          ${v.allergy ? `<div style="color:#b91c1c;font-weight:800;">🚨 تنبيه: ${window.escapeHtml(v.allergy)}</div>` : ''}
-          ${tk.lab_rad_results ? `<div style="color:#0369a1;font-weight:700;">🔬 نتائج: ${window.escapeHtml(tk.lab_rad_results)}</div>` : ''}
+          <strong>🩺 الفرز:</strong> ضغط: <b>${esc(v.bp || '-')}</b> | سكر: <b>${esc(v.sugar || '-')}</b> | حرارة: <b>${esc(v.temp || '-')}</b> | وزن: <b>${esc(v.weight || '-')}</b>
+          ${v.allergy ? `<div style="color:#b91c1c;font-weight:800;">🚨 تنبيه: ${esc(v.allergy)}</div>` : ''}
+          ${tk.lab_rad_results ? `<div style="color:#0369a1;font-weight:700;">🔬 نتائج: ${esc(tk.lab_rad_results)}</div>` : ''}
         </div>
-        <label>التشخيص الطبي *</label><input id="cl-diag" value="${window.escapeHtml(tk.diagnosis || '')}">
+        <label>التشخيص الطبي *</label><input id="cl-diag" value="${esc(tk.diagnosis || '')}">
         <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:10px;border-radius:8px;margin:8px 0;">
           <strong>💊 الروشتة الإلكترونية:</strong>
           <input list="dl-drugs-catalog" id="rx-drug-input" placeholder="اكتب أول حروف الدواء..." oninput="checkDrugStockAndAlternatives(this.value)" style="margin:6px 0;">
-          <datalist id="dl-drugs-catalog">${drugsList.map(d => `<option value="${window.escapeHtml(d.trade)} — ${window.escapeHtml(d.ar)} (${window.escapeHtml(d.active)})"></option>`).join('')}</datalist>
+          <datalist id="dl-drugs-catalog">${drugsList.map(d => `<option value="${esc(d.trade)} — ${esc(d.ar)} (${esc(d.active)})"></option>`).join('')}</datalist>
           <div id="rx-stock-indicator" style="font-size:12px;margin-bottom:6px;"></div>
           <div class="grid-3"><input id="rx-qty" value="1 علبة" style="margin:0;"><input list="dl-dosages" id="rx-dose" placeholder="الجرعة *" style="margin:0;"><input list="dl-durations" id="rx-dur" value="5 أيام" style="margin:0;"></div>
-          <datalist id="dl-dosages">${(window.RX_QUICK_DOSAGES || []).map(x => `<option value="${x}">`).join('')}</datalist>
-          <datalist id="dl-durations">${(window.RX_QUICK_DURATIONS || []).map(x => `<option value="${x}">`).join('')}</datalist>
+          <datalist id="dl-dosages">${(window.RX_QUICK_DOSAGES || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+          <datalist id="dl-durations">${(window.RX_QUICK_DURATIONS || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
           <button type="button" onclick="addDrugToCurrentRx()" class="nav-btn btn-primary" style="margin-top:6px;">➕ إضافة للروشتة</button>
           <div id="rx-items-preview" style="margin-top:8px;"></div>
         </div>
-        <label>🔬 طلب تحاليل أو أشعة:</label><input list="dl-labs-rad" id="cl-lab-req" value="${window.escapeHtml(tk.referred_to_unit || '')}">
-        <datalist id="dl-labs-rad">${labsAndRad.map(x => `<option value="${window.escapeHtml(x)}">`).join('')}</datalist>
+        <label>🔬 طلب تحاليل أو أشعة:</label><input list="dl-labs-rad" id="cl-lab-req" value="${esc(tk.referred_to_unit || '')}">
+        <datalist id="dl-labs-rad">${labsAndRad.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
         <div style="display:flex;gap:8px;margin-top:10px;">
-          <button type="button" onclick="saveMedicalClinicDecision('${tk.id}', 'lab_rad')" class="action-btn" style="background:#0284c7;flex:1;">🔬 تحويل للمعمل/الأشعة</button>
-          <button type="button" onclick="saveMedicalClinicDecision('${tk.id}', 'pharmacy')" class="action-btn" style="background:#047857;flex:1;">💊 اعتماد وتحويل للصيدلية</button>
+          <button type="button" onclick="saveMedicalClinicDecision('${esc(tk.id)}', 'lab_rad')" class="action-btn" style="background:#0284c7;flex:1;">🔬 تحويل للمعمل/الأشعة</button>
+          <button type="button" onclick="saveMedicalClinicDecision('${esc(tk.id)}', 'pharmacy')" class="action-btn" style="background:#047857;flex:1;">💊 اعتماد وتحويل للصيدلية</button>
         </div>`;
       window.renderCurrentRxPreview();
     } else if (stage === 'lab') {
-      body.innerHTML = `<h4 style="color:#0369a1;margin-top:0;">3️⃣ المعمل والأشعة — ${window.escapeHtml(tk.patient_name)}</h4>
-        <p style="font-size:12px;"><strong>المطلوب:</strong> ${window.escapeHtml(tk.referred_to_unit || tk.specialty_or_service || '')}</p>
-        <textarea id="lab-res-text" rows="4">${window.escapeHtml(tk.lab_rad_results || '')}</textarea>
-        <button type="button" onclick="saveMedicalLabResults('${tk.id}')" class="action-btn" style="width:100%;background:#0284c7;margin-top:8px;">✅ حفظ النتائج وإعادة للطبيب</button>`;
+      body.innerHTML = `<h4 style="color:#0369a1;margin-top:0;">3️⃣ المعمل والأشعة — ${esc(tk.patient_name)}</h4>
+        <p style="font-size:12px;"><strong>المطلوب:</strong> ${esc(tk.referred_to_unit || tk.specialty_or_service || '')}</p>
+        <textarea id="lab-res-text" rows="4">${esc(tk.lab_rad_results || '')}</textarea>
+        <button type="button" onclick="saveMedicalLabResults('${esc(tk.id)}')" class="action-btn" style="width:100%;background:#0284c7;margin-top:8px;">✅ حفظ النتائج وإعادة للطبيب</button>`;
     } else if (stage === 'pharmacy') {
       const rx = Array.isArray(tk.prescription_json) ? tk.prescription_json : [];
-      const rows = rx.length ? rx.map(r => `<tr><td>${window.escapeHtml(r.drug)}</td><td>${window.escapeHtml(r.qty)}</td><td>${window.escapeHtml(r.dose)}</td><td>${window.escapeHtml(r.dur)}</td></tr>`).join('') : '<tr><td colspan="4">لا يوجد</td></tr>';
-      body.innerHTML = `<h4 style="color:#064e3b;margin-top:0;">4️⃣ الصيدلية الداخلية — ${tk.ticket_code}</h4>
+      const rows = rx.length ? rx.map(r => `<tr><td>${esc(r.drug)}</td><td>${esc(r.qty)}</td><td>${esc(r.dose)}</td><td>${esc(r.dur)}</td></tr>`).join('') : '<tr><td colspan="4">لا يوجد</td></tr>';
+      body.innerHTML = `<h4 style="color:#064e3b;margin-top:0;">4️⃣ الصيدلية الداخلية — ${esc(tk.ticket_code)}</h4>
         <table><thead><tr><th>الدواء</th><th>العدد</th><th>الجرعة</th><th>المدة</th></tr></thead><tbody>${rows}</tbody></table>
-        <button type="button" onclick="dispenseMedicalPharmacy('${tk.id}')" class="action-btn" style="width:100%;margin-top:10px;">💊 صرف وخصم من المخزن</button>`;
+        <button type="button" onclick="dispenseMedicalPharmacy('${esc(tk.id)}')" class="action-btn" style="width:100%;margin-top:10px;">💊 صرف وخصم من المخزن</button>`;
     }
     modal.classList.remove('hidden');
   };
@@ -602,7 +608,7 @@
     const tradeName = q.split('—')[0].trim();
     const matched = stock.find(s => String(s.item_name || '').toLowerCase().includes(tradeName) && Number(s.quantity) > 0);
     if (matched) {
-      ind.innerHTML = `<span style="color:#166534;font-weight:800;">🟢 متوفر بالصيدلية (الرصيد: ${matched.quantity})</span>`;
+      ind.innerHTML = `<span style="color:#166534;font-weight:800;">🟢 متوفر بالصيدلية (الرصيد: ${esc(matched.quantity)})</span>`;
       return;
     }
     const catItem = catalog.find(d => q.includes(d.trade.toLowerCase()) || q.includes(d.ar.toLowerCase()));
@@ -612,7 +618,7 @@
       const alts = stock.filter(s => Number(s.quantity) > 0 && same.some(a => String(s.item_name || '').toLowerCase().includes(a.trade.toLowerCase())));
       window.CURRENT_ALT_DRUGS = alts;
       if (alts.length > 0) {
-        altHtml = `<div style="margin-top:4px;background:#ecfdf5;padding:6px;border-radius:6px;border:1px solid #6ee7b7;"><strong>💡 بدائل متوفرة (${window.escapeHtml(catItem.active)}):</strong> ${alts.map((a, idx) => `<button type="button" onclick="selectAlternativeDrug(${idx})" class="nav-btn" style="font-size:11px;background:#047857;color:#fff;">${window.escapeHtml(a.item_name)}</button>`).join(' ')}</div>`;
+        altHtml = `<div style="margin-top:4px;background:#ecfdf5;padding:6px;border-radius:6px;border:1px solid #6ee7b7;"><strong>💡 بدائل متوفرة (${esc(catItem.active)}):</strong> ${alts.map((a, idx) => `<button type="button" onclick="selectAlternativeDrug(${idx})" class="nav-btn" style="font-size:11px;background:#047857;color:#fff;">${esc(a.item_name)}</button>`).join(' ')}</div>`;
       }
     }
     ind.innerHTML = `<span style="color:#b91c1c;font-weight:800;">🔴 غير متوفر بالصيدلية (يمكن شراؤه من الخارج أو اختيار بديل):</span>${altHtml}`;
@@ -635,7 +641,7 @@
     if (!box) return;
     const list = window.CURRENT_RX_LIST || [];
     if (!list.length) { box.innerHTML = '<small>لا توجد أدوية مضافة بعد.</small>'; return; }
-    box.innerHTML = `<table><thead><tr><th>الدواء</th><th>الكمية</th><th>الجرعة</th><th>المدة</th><th>حذف</th></tr></thead><tbody>${list.map((r, i) => `<tr><td>${window.escapeHtml(r.drug)}</td><td>${window.escapeHtml(r.qty)}</td><td>${window.escapeHtml(r.dose)}</td><td>${window.escapeHtml(r.dur)}</td><td><button type="button" onclick="window.CURRENT_RX_LIST.splice(${i},1);renderCurrentRxPreview();">✕</button></td></tr>`).join('')}</tbody></table>`;
+    box.innerHTML = `<table><thead><tr><th>الدواء</th><th>الكمية</th><th>الجرعة</th><th>المدة</th><th>حذف</th></tr></thead><tbody>${list.map((r, i) => `<tr><td>${esc(r.drug)}</td><td>${esc(r.qty)}</td><td>${esc(r.dose)}</td><td>${esc(r.dur)}</td><td><button type="button" onclick="window.CURRENT_RX_LIST.splice(${i},1);renderCurrentRxPreview();">✕</button></td></tr>`).join('')}</tbody></table>`;
   };
 
   window.saveMedicalTriage = async function(id) {
@@ -680,14 +686,15 @@
     const modal = document.getElementById('policy-modal');
     const body = document.getElementById('policy-modal-body');
     if (!modal || !body) return;
+    const safeId = esc(ticketId);
     body.innerHTML = `
       <h4 style="color:#991b1b;margin-top:0;">⚖️ اختر نموذج الإقرار الطبي والقانوني للطباعة والتوقيع:</h4>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" onclick="printLegalConsentForm('${ticketId}','surgery')" class="action-btn">🏥 1. إقرار موافقة مستنيرة على عملية جراحية وتخدير</button>
-        <button type="button" onclick="printLegalConsentForm('${ticketId}','nicu')" class="action-btn" style="background:#0284c7;">🧸 2. إقرار دخول حضّانة الأطفال المبتسرين</button>
-        <button type="button" onclick="printLegalConsentForm('${ticketId}','dialysis')" class="action-btn" style="background:#0f766e;">🩸 3. إقرار الموافقة على جلسات الغسيل الكلوي</button>
-        <button type="button" onclick="printLegalConsentForm('${ticketId}','physio')" class="action-btn" style="background:#4338ca;">🦴 4. إقرار جلسات العلاج الطبيعي والتأهيل</button>
-        <button type="button" onclick="printLegalConsentForm('${ticketId}','ama')" class="action-btn" style="background:#991b1b;">⚠️ 5. إقرار خروج على مسؤولية المريض / عدم الالتزام بالتعليمات</button>
+        <button type="button" onclick="printLegalConsentForm('${safeId}','surgery')" class="action-btn">🏥 1. إقرار موافقة مستنيرة على عملية جراحية وتخدير</button>
+        <button type="button" onclick="printLegalConsentForm('${safeId}','nicu')" class="action-btn" style="background:#0284c7;">🧸 2. إقرار دخول حضّانة الأطفال المبتسرين</button>
+        <button type="button" onclick="printLegalConsentForm('${safeId}','dialysis')" class="action-btn" style="background:#0f766e;">🩸 3. إقرار الموافقة على جلسات الغسيل الكلوي</button>
+        <button type="button" onclick="printLegalConsentForm('${safeId}','physio')" class="action-btn" style="background:#4338ca;">🦴 4. إقرار جلسات العلاج الطبيعي والتأهيل</button>
+        <button type="button" onclick="printLegalConsentForm('${safeId}','ama')" class="action-btn" style="background:#991b1b;">⚠️ 5. إقرار خروج على مسؤولية المريض / عدم الالتزام بالتعليمات</button>
       </div>`;
     modal.classList.remove('hidden');
   };
@@ -697,7 +704,7 @@
   window.printLegalConsentForm = async function(ticketId, kind) {
     const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
     if (!tk) return;
-    const cfg = await window.getFoundationSettings();
+    const cfg = typeof window.getFoundationSettings === 'function' ? await window.getFoundationSettings() : {};
     const titles = {
       surgery: 'إقرار موافقة مستنيرة على إجراء عملية جراحية وتخدير',
       nicu: 'إقرار دخول حضّانة الأطفال المبتسرين والرعاية المركزة',
@@ -706,8 +713,8 @@
       ama: 'إقرار خروج على مسؤولية المريض / عدم الالتزام بالتعليمات الطبية'
     };
     const bodyHtml = `<h3 style="text-align:center;text-decoration:underline;margin:10px 0;">⚖️ ${titles[kind] || titles.surgery}</h3>
-      <table><tr><th>اسم المريض / الطفل</th><td><strong>${window.escapeHtml(tk.patient_name)}</strong></td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
-      <tr><th>رقم التذكرة</th><td>${window.escapeHtml(tk.ticket_code)}</td><th>التاريخ</th><td>${new Date().toLocaleDateString('ar-EG')}</td></tr></table>
+      <table><tr><th>اسم المريض / الطفل</th><td><strong>${esc(tk.patient_name)}</strong></td><th>الرقم القومي</th><td>${esc(tk.national_id || '-')}</td></tr>
+      <tr><th>رقم التذكرة</th><td>${esc(tk.ticket_code)}</td><th>التاريخ</th><td>${new Date().toLocaleDateString('ar-EG')}</td></tr></table>
       <div style="border:1px solid #334155;padding:12px;border-radius:8px;line-height:1.9;font-size:13px;margin:10px 0;">
         أقر أنا الموقع أدناه بصفتي (المريض نفسه / ولي الأمر الشرعي / المفوض قانوناً) بأنني اطّلعت على كافة التفاصيل الطبية وخطة العلاج والتدخل المطلوب، وأوافق بمحض إرادتي الحرة على تلقي الخدمة الطبية بالمجمع الطبي التابع لمؤسسة الحافظ للتنمية والخدمات، وأتعهد بالالتزام الكامل بجميع التعليمات الطبية ومواعيد المتابعة، كما أقر بأن المجمع الطبي وطاقمه الطبي لا يقع عليهم أدنى مسؤولية قانونية أو طبية في حال عدم الالتزام بالتعليمات أو مغادرة المجمع على مسؤوليتي الشخصية.
       </div>${LEGAL_DISCLAIMER_FOOTER}
@@ -715,7 +722,9 @@
         <div>توقيع المريض / ولي الأمر: ........................<br>الرقم القومي للموقع: ..............................</div>
         <div>اعتماد الطبيب / مدير الوحدة: ........................</div>
       </div>`;
-    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${titles[kind]}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>`;
+    const headerHtml = typeof window.getOfficialHeaderHtml === 'function' ? window.getOfficialHeaderHtml(cfg) : '';
+    const footerHtml = typeof window.getOfficialFooterHtml === 'function' ? window.getOfficialFooterHtml(cfg) : '';
+    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${titles[kind]}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${headerHtml}${bodyHtml}${footerHtml}</div><script>window.onload=function(){window.print();};<\/script></body></html>`;
     const w = window.open('', '_blank', 'width=950,height=1000');
     if (w) { w.document.open(); w.document.write(html); w.document.close(); }
   };
@@ -723,7 +732,7 @@
   window.printOfficialMedicalDoc = async function(ticketId, docKind) {
     const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
     if (!tk) return;
-    const cfg = await window.getFoundationSettings();
+    const cfg = typeof window.getFoundationSettings === 'function' ? await window.getFoundationSettings() : {};
     const v = tk.vitals_json || {};
     const rx = Array.isArray(tk.prescription_json) ? tk.prescription_json : [];
     const curStaff = (window.currentUser && window.currentUser.name) ? window.currentUser.name : '';
@@ -734,40 +743,42 @@
     if (docKind === 'ticket') {
       const disc = Number(v.discount_pct || (tk.is_exempt_case ? 100 : 0));
       bodyHtml = `<h3 style="text-align:center;text-decoration:underline;margin:8px 0;">🎫 تذكرة كشف / خدمة طبية وإيصال سداد</h3>
-        <table><tr><th>رقم التذكرة</th><td><strong>${window.escapeHtml(tk.ticket_code)}</strong></td><th>رقم الدور</th><td><strong>(${tk.queue_number})</strong></td></tr>
-        <tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
-        <tr><th>القسم / التخصص</th><td>${window.escapeHtml(tk.specialty_or_service || '')}</td><th>التاريخ</th><td>${window.escapeHtml(tk.visit_date || '')}</td></tr>
-        <tr><th>الرسوم الأساسية</th><td>${v.base_fee || tk.fee_amount} ج.م</td><th>نسبة الإعفاء / الخصم</th><td><strong>${disc}%</strong></td></tr>
-        <tr><th>الصافي المسدد</th><td colspan="3"><strong>${tk.fee_amount} جنيه مصري</strong> ${v.family_relation ? `(${window.escapeHtml(v.family_relation)})` : ''}</td></tr></table>${LEGAL_DISCLAIMER_FOOTER}`;
+        <table><tr><th>رقم التذكرة</th><td><strong>${esc(tk.ticket_code)}</strong></td><th>رقم الدور</th><td><strong>(${esc(tk.queue_number)})</strong></td></tr>
+        <tr><th>اسم المريض</th><td>${esc(tk.patient_name)}</td><th>الرقم القومي</th><td>${esc(tk.national_id || '-')}</td></tr>
+        <tr><th>القسم / التخصص</th><td>${esc(tk.specialty_or_service || '')}</td><th>التاريخ</th><td>${esc(tk.visit_date || '')}</td></tr>
+        <tr><th>الرسوم الأساسية</th><td>${esc(v.base_fee ?? tk.fee_amount)} ج.م</td><th>نسبة الإعفاء / الخصم</th><td><strong>${esc(disc)}%</strong></td></tr>
+        <tr><th>الصافي المسدد</th><td colspan="3"><strong>${esc(tk.fee_amount)} جنيه مصري</strong> ${v.family_relation ? `(${esc(v.family_relation)})` : ''}</td></tr></table>${LEGAL_DISCLAIMER_FOOTER}`;
     } else if (docKind === 'rx') {
-      const rxRows = rx.length ? rx.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${window.escapeHtml(r.drug)}</strong></td><td>${window.escapeHtml(r.qty)}</td><td>${window.escapeHtml(r.dose)}</td><td>${window.escapeHtml(r.dur)}</td></tr>`).join('') : '<tr><td colspan="5">لا يوجد</td></tr>';
+      const rxRows = rx.length ? rx.map((r, i) => `<tr><td>${i + 1}</td><td><strong>${esc(r.drug)}</strong></td><td>${esc(r.qty)}</td><td>${esc(r.dose)}</td><td>${esc(r.dur)}</td></tr>`).join('') : '<tr><td colspan="5">لا يوجد</td></tr>';
       bodyHtml = `<div style="background:#f0fdf4;border:1px solid #047857;border-radius:8px;padding:8px 12px;margin:8px 0;display:flex;justify-content:space-between;">
-        <div><strong style="font-size:15px;color:#064e3b;">🩺 د. ${window.escapeHtml(docName)}</strong><br><small>${window.escapeHtml(tk.specialty_or_service || 'عيادات المجمع الطبي')}</small></div>
-        <div style="text-align:left;font-size:12px;">تذكرة: <strong>${window.escapeHtml(tk.ticket_code)}</strong><br>التاريخ: ${window.escapeHtml(tk.visit_date || '')}</div></div>
-        <table><tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
-        <tr><th>العلامات الحيوية</th><td colspan="3">الضغط: ${v.bp || '-'} | السكر: ${v.sugar || '-'} | الحرارة: ${v.temp || '-'} | الوزن: ${v.weight || '-'} كجم</td></tr>
-        <tr><th>التشخيص الطبي</th><td colspan="3"><strong>${window.escapeHtml(tk.diagnosis || '-')}</strong></td></tr></table>
+        <div><strong style="font-size:15px;color:#064e3b;">🩺 د. ${esc(docName)}</strong><br><small>${esc(tk.specialty_or_service || 'عيادات المجمع الطبي')}</small></div>
+        <div style="text-align:left;font-size:12px;">تذكرة: <strong>${esc(tk.ticket_code)}</strong><br>التاريخ: ${esc(tk.visit_date || '')}</div></div>
+        <table><tr><th>اسم المريض</th><td>${esc(tk.patient_name)}</td><th>الرقم القومي</th><td>${esc(tk.national_id || '-')}</td></tr>
+        <tr><th>العلامات الحيوية</th><td colspan="3">الضغط: ${esc(v.bp || '-')} | السكر: ${esc(v.sugar || '-')} | الحرارة: ${esc(v.temp || '-')} | الوزن: ${esc(v.weight || '-')} كجم</td></tr>
+        <tr><th>التشخيص الطبي</th><td colspan="3"><strong>${esc(tk.diagnosis || '-')}</strong></td></tr></table>
         <h4>℞ العلاج الموصوف:</h4><table><thead><tr><th>م</th><th>الدواء</th><th>العدد</th><th>الجرعة</th><th>المدة</th></tr></thead><tbody>${rxRows}</tbody></table>
         ${LEGAL_DISCLAIMER_FOOTER}<p style="margin-top:16px;text-align:left;"><strong>توقيع وختم الطبيب المعالج: ..............................</strong></p>`;
     } else if (docKind === 'lab') {
       bodyHtml = `<div style="background:#eff6ff;border:1px solid #0284c7;border-radius:8px;padding:8px 12px;margin:8px 0;display:flex;justify-content:space-between;">
-        <div><strong style="font-size:15px;color:#0369a1;">🔬 معمل التحاليل الطبية ومركز الأشعة</strong><br><small>المسؤول الفني: ${window.escapeHtml(labName)}</small></div>
-        <div style="text-align:left;font-size:12px;">تذكرة: <strong>${window.escapeHtml(tk.ticket_code)}</strong><br>التاريخ: ${window.escapeHtml(tk.visit_date || '')}</div></div>
-        <table><tr><th>اسم المريض</th><td>${window.escapeHtml(tk.patient_name)}</td><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td></tr>
-        <tr><th>الفحص المطلوب</th><td colspan="3">${window.escapeHtml(tk.referred_to_unit || tk.specialty_or_service || '')}</td></tr>
-        <tr><th>النتيجة والتقرير الطبي</th><td colspan="3"><strong>${window.escapeHtml(tk.lab_rad_results || 'قيد الفحص')}</strong></td></tr></table>
+        <div><strong style="font-size:15px;color:#0369a1;">🔬 معمل التحاليل الطبية ومركز الأشعة</strong><br><small>المسؤول الفني: ${esc(labName)}</small></div>
+        <div style="text-align:left;font-size:12px;">تذكرة: <strong>${esc(tk.ticket_code)}</strong><br>التاريخ: ${esc(tk.visit_date || '')}</div></div>
+        <table><tr><th>اسم المريض</th><td>${esc(tk.patient_name)}</td><th>الرقم القومي</th><td>${esc(tk.national_id || '-')}</td></tr>
+        <tr><th>الفحص المطلوب</th><td colspan="3">${esc(tk.referred_to_unit || tk.specialty_or_service || '')}</td></tr>
+        <tr><th>النتيجة والتقرير الطبي</th><td colspan="3"><strong>${esc(tk.lab_rad_results || 'قيد الفحص')}</strong></td></tr></table>
         ${LEGAL_DISCLAIMER_FOOTER}<p style="margin-top:16px;text-align:left;"><strong>توقيع وختم أخصائي المعمل / الأشعة: ..............................</strong></p>`;
     } else {
       bodyHtml = `<h3 style="text-align:center;text-decoration:underline;margin:8px 0;">📄 بطاقة السجل الطبي الشامل للمريض</h3>
-        <table><tr><th>اسم المريض</th><td><strong>${window.escapeHtml(tk.patient_name)}</strong></td><th>كود التذكرة</th><td>${window.escapeHtml(tk.ticket_code)}</td></tr>
-        <tr><th>الرقم القومي</th><td>${window.escapeHtml(tk.national_id || '-')}</td><th>ربط الأسرة</th><td>${window.escapeHtml(v.family_relation || 'غير مربوط بأسرة')}</td></tr>
-        <tr><th>العلامات الحيوية</th><td colspan="3">ضغط: ${v.bp || '-'} | سكر: ${v.sugar || '-'} | حرارة: ${v.temp || '-'} | وزن: ${v.weight || '-'} | حساسية: ${v.allergy || 'لا يوجد'}</td></tr>
-        <tr><th>التشخيص والطبيب</th><td colspan="3">${window.escapeHtml(tk.diagnosis || '-')} (د. ${window.escapeHtml(docName)})</td></tr>
-        <tr><th>التحاليل والأشعة</th><td colspan="3">${window.escapeHtml(tk.lab_rad_results || 'لا يوجد')}</td></tr>
-        <tr><th>الأدوية المنصرفة</th><td colspan="3">${rx.map(r => `${r.drug} (${r.qty} - ${r.dose})`).join(' | ') || 'لا يوجد'}</td></tr>
-        <tr><th>التسوية المالية</th><td colspan="3">الرسوم: ${v.base_fee || tk.fee_amount} ج.م | الخصم: ${v.discount_pct || 0}% | الصافي المسدد: <strong>${tk.fee_amount} ج.م</strong></td></tr></table>${LEGAL_DISCLAIMER_FOOTER}`;
+        <table><tr><th>اسم المريض</th><td><strong>${esc(tk.patient_name)}</strong></td><th>كود التذكرة</th><td>${esc(tk.ticket_code)}</td></tr>
+        <tr><th>الرقم القومي</th><td>${esc(tk.national_id || '-')}</td><th>ربط الأسرة</th><td>${esc(v.family_relation || 'غير مربوط بأسرة')}</td></tr>
+        <tr><th>العلامات الحيوية</th><td colspan="3">ضغط: ${esc(v.bp || '-')} | سكر: ${esc(v.sugar || '-')} | حرارة: ${esc(v.temp || '-')} | وزن: ${esc(v.weight || '-')} | حساسية: ${esc(v.allergy || 'لا يوجد')}</td></tr>
+        <tr><th>التشخيص والطبيب</th><td colspan="3">${esc(tk.diagnosis || '-')} (د. ${esc(docName)})</td></tr>
+        <tr><th>التحاليل والأشعة</th><td colspan="3">${esc(tk.lab_rad_results || 'لا يوجد')}</td></tr>
+        <tr><th>الأدوية المنصرفة</th><td colspan="3">${rx.map(r => `${esc(r.drug)} (${esc(r.qty)} - ${esc(r.dose)})`).join(' | ') || 'لا يوجد'}</td></tr>
+        <tr><th>التسوية المالية</th><td colspan="3">الرسوم: ${esc(v.base_fee ?? tk.fee_amount)} ج.م | الخصم: ${esc(v.discount_pct || 0)}% | الصافي المسدد: <strong>${esc(tk.fee_amount)} ج.م</strong></td></tr></table>${LEGAL_DISCLAIMER_FOOTER}`;
     }
-    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${tk.ticket_code}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${window.getOfficialHeaderHtml(cfg)}${bodyHtml}${window.getOfficialFooterHtml(cfg)}</div><script>window.onload=function(){window.print();};<\/script></body></html>`;
+    const headerHtml = typeof window.getOfficialHeaderHtml === 'function' ? window.getOfficialHeaderHtml(cfg) : '';
+    const footerHtml = typeof window.getOfficialFooterHtml === 'function' ? window.getOfficialFooterHtml(cfg) : '';
+    const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${esc(tk.ticket_code)}</title><style>@page{size:A4;margin:14mm;}body{font-family:'Segoe UI',Tahoma,Arial;direction:rtl;margin:0;color:#0f172a;}.box{border:1px solid #cbd5e1;padding:18px 20px 46px;min-height:calc(100vh - 40px);box-sizing:border-box;position:relative;}.official-print-footer{position:fixed;bottom:14mm;left:14mm;right:14mm;}table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;}th,td{border:1px solid #334155;padding:6px 8px;text-align:right;}th{background:#064e3b;color:#fff;}</style></head><body><div class="box">${headerHtml}${bodyHtml}${footerHtml}</div><script>window.onload=function(){window.print();};<\/script></body></html>`;
     const w = window.open('', '_blank', 'width=950,height=1000');
     if (w) { w.document.open(); w.document.write(html); w.document.close(); }
   };
@@ -840,8 +851,8 @@
     const labels = { monthly: 'أجر شهري', percentage: 'نسبة', volunteer: 'تطوع بدون أجر', mixed: 'أساسي + نسبة' };
     const staffList = staff || [];
     const rowsHtml = (sheets && sheets.length)
-      ? sheets.map(s => `<tr><td><strong>${window.escapeHtml(s.staff_name)}</strong><br><small>${window.escapeHtml(s.job_title || '')}</small></td><td>${labels[s.contract_type] || s.contract_type}</td><td>${Number(s.base_salary) + Number(s.allowances)} ج.م</td><td>${s.social_ins_worker} ج.م</td><td>${s.income_tax} ج.م</td><td><strong style="color:#047857;">${s.net_payable} ج.م</strong></td><td><small>${window.escapeHtml(s.payout_method || '')}: ${window.escapeHtml(s.account_or_wallet_no || '-')}</small></td></tr>`).join('')
-      : staffList.map(st => `<tr><td><strong>${window.escapeHtml(st.staff_name)}</strong><br><small>${window.escapeHtml(st.job_title)}</small></td><td>${labels[st.contract_type] || st.contract_type}</td><td>${Number(st.base_salary) + Number(st.allowances)} ج.م</td><td>${st.insured_salary > 0 ? Math.round(st.insured_salary * 0.11) + ' ج.م' : 'غير مؤمن'}</td><td>تُحسب عند التوليد</td><td>—</td><td><small>${window.escapeHtml(st.bank_name || '')} (${window.escapeHtml(st.account_or_wallet_no || '-')})</small></td></tr>`).join('');
+      ? sheets.map(s => `<tr><td><strong>${esc(s.staff_name)}</strong><br><small>${esc(s.job_title || '')}</small></td><td>${esc(labels[s.contract_type] || s.contract_type)}</td><td>${Number(s.base_salary) + Number(s.allowances)} ج.م</td><td>${esc(s.social_ins_worker)} ج.م</td><td>${esc(s.income_tax)} ج.م</td><td><strong style="color:#047857;">${esc(s.net_payable)} ج.م</strong></td><td><small>${esc(s.payout_method || '')}: ${esc(s.account_or_wallet_no || '-')}</small></td></tr>`).join('')
+      : staffList.map(st => `<tr><td><strong>${esc(st.staff_name)}</strong><br><small>${esc(st.job_title)}</small></td><td>${esc(labels[st.contract_type] || st.contract_type)}</td><td>${Number(st.base_salary) + Number(st.allowances)} ج.م</td><td>${st.insured_salary > 0 ? Math.round(st.insured_salary * 0.11) + ' ج.م' : 'غير مؤمن'}</td><td>تُحسب عند التوليد</td><td>—</td><td><small>${esc(st.bank_name || '')} (${esc(st.account_or_wallet_no || '-')})</small></td></tr>`).join('');
 
     box.innerHTML = `<div class="card" style="border-top:4px solid #1e3a8a;">
       <h3 style="margin:0 0 10px;color:#1e3a8a;">💳 الموارد البشرية والرواتب والأجور والتأمينات (طبقاً للقانون المصري)</h3>
@@ -883,168 +894,174 @@
   };
 
   window.addEventListener('DOMContentLoaded', () => setTimeout(() => window.applyMedicalVisibilityInNav(), 500));
+
   // =========================================================================
-// نظام أرشفة ملفات المرضى على Google Drive + طلبات النسخ بالكود للمرضى
-// =========================================================================
-(function() {
-  // 1. حقن زر (📁 أرشيف الملفات وطلبات المرضى) في تبويبات المجمع الطبي
-  const archNavObs = new MutationObserver(() => {
-    const repBtn = document.querySelector('button[onclick="renderAdvancedMedicalReports()"]');
-    if (repBtn && !document.getElementById('btn-med-archive-tab')) {
-      const btn = document.createElement('button');
-      btn.id = 'btn-med-archive-tab';
-      btn.type = 'button';
-      btn.className = 'nav-btn';
-      btn.style.cssText = 'background:#4338ca; color:#fff; font-weight:700;';
-      btn.textContent = '📁 أرشيف الروشتات والتحاليل';
-      btn.onclick = () => window.renderMedicalPatientArchiveView();
-      repBtn.parentElement.appendChild(btn);
-    }
-  });
-  archNavObs.observe(document.body, { childList: true, subtree: true });
-
-  // 2. شاشة الأرشيف الطبي للطاقم والأدمن (ممنوعة تماماً عن الجمهور)
-  window.renderMedicalPatientArchiveView = async function(searchNid = '') {
-    const host = document.getElementById('medical-sub-view-host');
-    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
-    if (!host || !u || !u.id) return;
-
-    let q = window.supabaseClient.from('medical_patient_archive').select('*').order('created_at', { ascending: false }).limit(50);
-    if (searchNid.trim()) q = q.or(`patient_nid.eq.${searchNid.trim()},ticket_or_case_code.ilike.%${searchNid.trim()}%`);
-    const { data: docs } = await q;
-    const list = Array.isArray(docs) ? docs : [];
-    const pendingReqs = list.filter(d => d.request_status === 'requested');
-
-    const reqRows = pendingReqs.map(r =>
-      `<tr style="background:#fefce8;">
-        <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${r.patient_name}</strong><br><small>قومي: ${r.patient_nid}</small></td>
-        <td style="padding:7px;border:1px solid #cbd5e1;">${r.ticket_or_case_code}</td>
-        <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${r.doc_category}</strong><br><small>${r.doc_title || ''}</small></td>
-        <td style="padding:7px;border:1px solid #cbd5e1;">${r.delivery_channel === 'email' ? '✉️ ' + (r.patient_email || '-') : '💬 ' + (r.patient_phone || '-')}</td>
-        <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">
-          <button type="button" onclick="approveAndSendArchivedDoc('${r.id}')" class="action-btn" style="margin:0;padding:4px 10px;font-size:11.5px;background:#15803d;">✅ موافقة وإرسال</button>
-        </td>
-      </tr>`
-    ).join('');
-
-    const docRows = list.map(d =>
-      `<tr>
-        <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${d.patient_name}</strong><br><small>قومي: ${d.patient_nid} | كود: ${d.ticket_or_case_code}</small></td>
-        <td style="padding:7px;border:1px solid #cbd5e1;"><span style="background:#e0e7ff;color:#3730a3;padding:2px 8px;border-radius:6px;font-weight:700;">${d.doc_category}</span><br><small>${d.doc_title || ''}</small></td>
-        <td style="padding:7px;border:1px solid #cbd5e1;">${(d.created_at || '').slice(0, 10)}<br><small>بواسطة: ${d.uploaded_by || '-'}</small></td>
-        <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;"><a href="${d.drive_file_url}" target="_blank" class="nav-btn" style="background:#0284c7;color:#fff;text-decoration:none;font-size:11.5px;padding:4px 9px;">👁️ فتح من Drive</a></td>
-      </tr>`
-    ).join('') || '<tr><td colspan="4" style="text-align:center;padding:12px;">لا توجد ملفات مؤرشفة مطابقة</td></tr>';
-
-    host.innerHTML = `
-      <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">
-        <h4 style="margin:0 0 10px;color:#312e81;">📁 أرشيف ملفات المرضى على Google Drive (روشتات • تحاليل • أشعة • تقارير)</h4>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;background:#f8fafc;padding:10px;border-radius:10px;margin-bottom:12px;">
-          <input id="arc-nid" maxlength="14" placeholder="الرقم القومي للمريض *" style="margin:0;">
-          <input id="arc-name" placeholder="اسم المريض ثلاثياً *" style="margin:0;">
-          <input id="arc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">
-          <input id="arc-phone" maxlength="11" placeholder="رقم الواتساب (اختياري)" style="margin:0;">
-          <select id="arc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي شامل</option></select>
-          <input id="arc-title" placeholder="وصف المستند (مثال: صورة دم)" style="margin:0;">
-          <input type="file" id="arc-file" accept="image/*,application/pdf" style="margin:0;">
-          <button type="button" id="btn-arc-upload" onclick="uploadMedicalDocToDrive()" class="action-btn" style="margin:0;background:#4338ca;">☁️ أرشفة على Drive</button>
-        </div>
-        ${pendingReqs.length ? `<h5 style="color:#b45309;margin:10px 0 6px;">🔔 طلبات مرضى بانتظار موافقة الإدارة للإرسال (${pendingReqs.length}):</h5><div style="overflow-x:auto;margin-bottom:14px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#d97706;color:#fff;"><th>المريض</th><th>الكود</th><th>المطلوب</th><th>وسيلة الإرسال</th><th>اعتماد</th></tr></thead><tbody>${reqRows}</tbody></table></div>` : ''}
-        <div style="display:flex;gap:8px;margin-bottom:10px;">
-          <input id="arc-search-inp" value="${searchNid}" placeholder="ابحث بالرقم القومي أو كود المريض لعرض كل تاريخه المرضي..." style="margin:0;flex:1;">
-          <button type="button" onclick="renderMedicalPatientArchiveView(document.getElementById('arc-search-inp').value)" class="nav-btn">🔍 عرض سجل المريض</button>
-        </div>
-        <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#312e81;color:#fff;"><th>بيانات المريض</th><th>نوع المستند</th><th>تاريخ الأرشفة</th><th>الملف</th></tr></thead><tbody>${docRows}</tbody></table></div>
-      </div>`;
-  };
-  // 3. رفع الملف إلى Google Drive داخل مجلد المريض وحفظ رابطه في الأرشيف
-  window.uploadMedicalDocToDrive = async function() {
-    const nid = (document.getElementById('arc-nid')?.value || '').trim();
-    const name = (document.getElementById('arc-name')?.value || '').trim();
-    const code = (document.getElementById('arc-code')?.value || '').trim().toUpperCase();
-    const phone = (document.getElementById('arc-phone')?.value || '').trim();
-    const cat = document.getElementById('arc-cat')?.value || 'روشتة';
-    const title = (document.getElementById('arc-title')?.value || '').trim();
-    const file = document.getElementById('arc-file')?.files?.[0];
-    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
-
-    if (nid.length < 14 || !name || !code || !file) {
-      return alert('⚠️ يرجى إدخال الرقم القومي (14 رقماً)، اسم المريض، الكود، واختيار الملف.');
-    }
-    const btn = document.getElementById('btn-arc-upload');
-    if (btn) btn.textContent = '⏳ جارٍ الرفع والأرشفة...';
-
-    try {
-      const driveUrl = typeof window.uploadFileToGoogleDrive === 'function'
-        ? await window.uploadFileToGoogleDrive(file, `المجمع_الطبي_${nid}_${name}`, `${cat}_${title || code}`)
-        : '';
-      if (!driveUrl) throw new Error('تعذر الحصول على رابط Google Drive');
-
-      await window.supabaseClient.from('medical_patient_archive').insert([{
-        patient_nid: nid, patient_name: name, patient_phone: phone || null,
-        ticket_or_case_code: code, doc_category: cat, doc_title: title || cat,
-        drive_file_url: driveUrl, uploaded_by: u?.name || 'الطاقم الطبي'
-      }]);
-      alert('✅ تمت أرشفة الملف على Google Drive وربطه بسجل المريض بنجاح!');
-      window.renderMedicalPatientArchiveView(nid);
-    } catch (err) {
-      alert('❌ خطأ أثناء الأرشفة: ' + err.message);
-    } finally {
-      if (btn) btn.textContent = '☁️ أرشفة على Drive';
-    }
-  };
-
-  // 4. موافقة الأدمن على طلب المريض وإرسال رابط المستند عبر واتساب أو البريد الإلكتروني
-  window.approveAndSendArchivedDoc = async function(docId) {
-    const { data: d } = await window.supabaseClient.from('medical_patient_archive').select('*').eq('id', docId).single();
-    if (!d) return;
-    await window.supabaseClient.from('medical_patient_archive').update({ request_status: 'approved' }).eq('id', docId);
-    const msg = `مرحباً أ/ ${d.patient_name}\nبناءً على طلبكم كود (${d.ticket_or_case_code})، تم اعتماد إرسال (${d.doc_category} - ${d.doc_title || ''}) من المجمع الطبي لمؤسسة الحافظ:\n${d.drive_file_url}`;
-
-    if (d.delivery_channel === 'email' && d.patient_email) {
-      await fetch(String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim(), {
-        method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'send_email', to: d.patient_email, subject: `${d.doc_category} - المجمع الطبي لمؤسسة الحافظ`, text: msg })
-      });
-      alert('✅ تم الاعتماد وإرسال المستند لبريد المريض بنجاح.');
-    } else if (d.patient_phone && typeof window.triggerInstantWhatsApp === 'function') {
-      window.triggerInstantWhatsApp(d.patient_phone, msg);
-    }
-    window.renderMedicalPatientArchiveView();
-  };
-
-  // 5. بوابة الجمهور في الصفحة الرئيسية: طلب نسخة من روشتة / تحليل / تقرير بالكود (دون كشف الأرشيف)
-  window.submitPublicDocRequest = async function() {
-    const code = (document.getElementById('req-doc-code')?.value || '').trim();
-    const nid = (document.getElementById('req-doc-nid')?.value || '').trim();
-    const cat = document.getElementById('req-doc-cat')?.value || 'روشتة';
-    const ch = document.getElementById('req-doc-ch')?.value || 'whatsapp';
-    const contact = (document.getElementById('req-doc-contact')?.value || '').trim();
-    if (!code || nid.length < 14 || !contact) return alert('⚠️ يرجى إدخال الكود، الرقم القومي (14 رقماً)، ورقم الواتساب أو البريد.');
-
-    const { data, error } = await window.supabaseClient.rpc('public_request_medical_doc', {
-      p_code: code, p_nid: nid, p_category: cat, p_channel: ch, p_contact: contact
+  // نظام أرشفة ملفات المرضى على Google Drive + طلبات النسخ بالكود للمرضى
+  // =========================================================================
+  (function() {
+    // 1. حقن زر (📁 أرشيف الملفات وطلبات المرضى) في تبويبات المجمع الطبي
+    const archNavObs = new MutationObserver(() => {
+      const repBtn = document.querySelector('button[onclick="renderAdvancedMedicalReports()"]');
+      if (repBtn && repBtn.parentElement && !document.getElementById('btn-med-archive-tab')) {
+        const btn = document.createElement('button');
+        btn.id = 'btn-med-archive-tab';
+        btn.type = 'button';
+        btn.className = 'nav-btn';
+        btn.style.cssText = 'background:#4338ca; color:#fff; font-weight:700;';
+        btn.textContent = '📁 أرشيف الروشتات والتحاليل';
+        btn.onclick = () => window.renderMedicalPatientArchiveView();
+        repBtn.parentElement.appendChild(btn);
+      }
     });
-    if (error || !data?.ok) return alert('❌ ' + (data?.msg || error?.message || 'تعذر تسجيل الطلب.'));
-    alert('✅ ' + data.msg);
-    ['req-doc-code', 'req-doc-nid', 'req-doc-contact'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  };
+    if (document.body) {
+      archNavObs.observe(document.body, { childList: true, subtree: true });
+    }
 
-   window.addEventListener('DOMContentLoaded', () => {
-    const bookCard = document.getElementById('public-medical-booking-card');
-    if (!bookCard || document.getElementById('public-doc-request-box')) return;
-    bookCard.insertAdjacentHTML('beforeend',
-      '<div id="public-doc-request-box" style="margin-top:16px;padding-top:14px;border-top:2px dashed #cbd5e1;">' +
-        '<h4 style="margin:0 0 8px;color:#312e81;">📄 طلب نسخة من (روشتة / تحليل / أشعة / تقرير) للحالات المسجلة</h4>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">' +
-          '<input id="req-doc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">' +
-          '<input id="req-doc-nid" maxlength="14" placeholder="الرقم القومي (14 رقماً) *" style="margin:0;">' +
-          '<select id="req-doc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي</option></select>' +
-          '<select id="req-doc-ch" style="margin:0;"><option value="whatsapp">💬 استلام عبر واتساب</option><option value="email">✉️ استلام عبر البريد</option></select>' +
-          '<input id="req-doc-contact" placeholder="رقم الواتساب أو البريد *" style="margin:0;">' +
-          '<button type="button" onclick="submitPublicDocRequest()" class="action-btn" style="margin:0;background:#4338ca;">📩 إرسال طلب للإدارة</button>' +
-        '</div>' +
-      '</div>'
-       );
-  });
+    // 2. شاشة الأرشيف الطبي للطاقم والأدمن (ممنوعة تماماً عن الجمهور)
+    window.renderMedicalPatientArchiveView = async function(searchNid = '') {
+      const host = document.getElementById('medical-sub-view-host');
+      const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+      if (!host || !u || !u.id || !window.supabaseClient) return;
+
+      let q = window.supabaseClient.from('medical_patient_archive').select('*').order('created_at', { ascending: false }).limit(50);
+      if (searchNid.trim()) q = q.or(`patient_nid.eq.${searchNid.trim()},ticket_or_case_code.ilike.%${searchNid.trim()}%`);
+      const { data: docs } = await q;
+      const list = Array.isArray(docs) ? docs : [];
+      const pendingReqs = list.filter(d => d.request_status === 'requested');
+
+      const reqRows = pendingReqs.map(r =>
+        `<tr style="background:#fefce8;">
+          <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${esc(r.patient_name)}</strong><br><small>قومي: ${esc(r.patient_nid)}</small></td>
+          <td style="padding:7px;border:1px solid #cbd5e1;">${esc(r.ticket_or_case_code)}</td>
+          <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${esc(r.doc_category)}</strong><br><small>${esc(r.doc_title || '')}</small></td>
+          <td style="padding:7px;border:1px solid #cbd5e1;">${r.delivery_channel === 'email' ? '✉️ ' + esc(r.patient_email || '-') : '💬 ' + esc(r.patient_phone || '-')}</td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">
+            <button type="button" onclick="approveAndSendArchivedDoc('${esc(r.id)}')" class="action-btn" style="margin:0;padding:4px 10px;font-size:11.5px;background:#15803d;">✅ موافقة وإرسال</button>
+          </td>
+        </tr>`
+      ).join('');
+
+      const docRows = list.map(d => {
+        const safeUrl = /^https?:\/\//i.test(String(d.drive_file_url || '')) ? esc(d.drive_file_url) : '#';
+        return `<tr>
+          <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${esc(d.patient_name)}</strong><br><small>قومي: ${esc(d.patient_nid)} | كود: ${esc(d.ticket_or_case_code)}</small></td>
+          <td style="padding:7px;border:1px solid #cbd5e1;"><span style="background:#e0e7ff;color:#3730a3;padding:2px 8px;border-radius:6px;font-weight:700;">${esc(d.doc_category)}</span><br><small>${esc(d.doc_title || '')}</small></td>
+          <td style="padding:7px;border:1px solid #cbd5e1;">${esc((d.created_at || '').slice(0, 10))}<br><small>بواسطة: ${esc(d.uploaded_by || '-')}</small></td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;"><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="nav-btn" style="background:#0284c7;color:#fff;text-decoration:none;font-size:11.5px;padding:4px 9px;">👁️ فتح من Drive</a></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="4" style="text-align:center;padding:12px;">لا توجد ملفات مؤرشفة مطابقة</td></tr>';
+
+      host.innerHTML = `
+        <div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">
+          <h4 style="margin:0 0 10px;color:#312e81;">📁 أرشيف ملفات المرضى على Google Drive (روشتات • تحاليل • أشعة • تقارير)</h4>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;background:#f8fafc;padding:10px;border-radius:10px;margin-bottom:12px;">
+            <input id="arc-nid" maxlength="14" placeholder="الرقم القومي للمريض *" style="margin:0;">
+            <input id="arc-name" placeholder="اسم المريض ثلاثياً *" style="margin:0;">
+            <input id="arc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">
+            <input id="arc-phone" maxlength="11" placeholder="رقم الواتساب (اختياري)" style="margin:0;">
+            <select id="arc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي شامل</option></select>
+            <input id="arc-title" placeholder="وصف المستند (مثال: صورة دم)" style="margin:0;">
+            <input type="file" id="arc-file" accept="image/*,application/pdf" style="margin:0;">
+            <button type="button" id="btn-arc-upload" onclick="uploadMedicalDocToDrive()" class="action-btn" style="margin:0;background:#4338ca;">☁️ أرشفة على Drive</button>
+          </div>
+          ${pendingReqs.length ? `<h5 style="color:#b45309;margin:10px 0 6px;">🔔 طلبات مرضى بانتظار موافقة الإدارة للإرسال (${pendingReqs.length}):</h5><div style="overflow-x:auto;margin-bottom:14px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#d97706;color:#fff;"><th>المريض</th><th>الكود</th><th>المطلوب</th><th>وسيلة الإرسال</th><th>اعتماد</th></tr></thead><tbody>${reqRows}</tbody></table></div>` : ''}
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <input id="arc-search-inp" value="${esc(searchNid)}" placeholder="ابحث بالرقم القومي أو كود المريض لعرض كل تاريخه المرضي..." style="margin:0;flex:1;">
+            <button type="button" onclick="renderMedicalPatientArchiveView(document.getElementById('arc-search-inp').value)" class="nav-btn">🔍 عرض سجل المريض</button>
+          </div>
+          <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#312e81;color:#fff;"><th>بيانات المريض</th><th>نوع المستند</th><th>تاريخ الأرشفة</th><th>الملف</th></tr></thead><tbody>${docRows}</tbody></table></div>
+        </div>`;
+    };
+
+    // 3. رفع الملف إلى Google Drive داخل مجلد المريض وحفظ رابطه في الأرشيف
+    window.uploadMedicalDocToDrive = async function() {
+      const nid = (document.getElementById('arc-nid')?.value || '').trim();
+      const name = (document.getElementById('arc-name')?.value || '').trim();
+      const code = (document.getElementById('arc-code')?.value || '').trim().toUpperCase();
+      const phone = (document.getElementById('arc-phone')?.value || '').trim();
+      const cat = document.getElementById('arc-cat')?.value || 'روشتة';
+      const title = (document.getElementById('arc-title')?.value || '').trim();
+      const file = document.getElementById('arc-file')?.files?.[0];
+      const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+
+      if (nid.length < 14 || !name || !code || !file) {
+        return alert('⚠️ يرجى إدخال الرقم القومي (14 رقماً)، اسم المريض، الكود، واختيار الملف.');
+      }
+      const btn = document.getElementById('btn-arc-upload');
+      if (btn) btn.textContent = '⏳ جارٍ الرفع والأرشفة...';
+
+      try {
+        const driveUrl = typeof window.uploadFileToGoogleDrive === 'function'
+          ? await window.uploadFileToGoogleDrive(file, `المجمع_الطبي_${nid}_${name}`, `${cat}_${title || code}`)
+          : '';
+        if (!driveUrl) throw new Error('تعذر الحصول على رابط Google Drive');
+
+        await window.supabaseClient.from('medical_patient_archive').insert([{
+          patient_nid: nid, patient_name: name, patient_phone: phone || null,
+          ticket_or_case_code: code, doc_category: cat, doc_title: title || cat,
+          drive_file_url: driveUrl, uploaded_by: u?.name || 'الطاقم الطبي'
+        }]);
+        alert('✅ تمت أرشفة الملف على Google Drive وربطه بسجل المريض بنجاح!');
+        window.renderMedicalPatientArchiveView(nid);
+      } catch (err) {
+        alert('❌ خطأ أثناء الأرشفة: ' + err.message);
+      } finally {
+        if (btn) btn.textContent = '☁️ أرشفة على Drive';
+      }
+    };
+
+    // 4. موافقة الأدمن على طلب المريض وإرسال رابط المستند عبر واتساب أو البريد الإلكتروني
+    window.approveAndSendArchivedDoc = async function(docId) {
+      const { data: d } = await window.supabaseClient.from('medical_patient_archive').select('*').eq('id', docId).single();
+      if (!d) return;
+      await window.supabaseClient.from('medical_patient_archive').update({ request_status: 'approved' }).eq('id', docId);
+      const msg = `مرحباً أ/ ${d.patient_name}\nبناءً على طلبكم كود (${d.ticket_or_case_code})، تم اعتماد إرسال (${d.doc_category} - ${d.doc_title || ''}) من المجمع الطبي لمؤسسة الحافظ:\n${d.drive_file_url}`;
+
+      if (d.delivery_channel === 'email' && d.patient_email) {
+        await fetch(String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim(), {
+          method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'send_email', to: d.patient_email, subject: `${d.doc_category} - المجمع الطبي لمؤسسة الحافظ`, text: msg })
+        });
+        alert('✅ تم الاعتماد وإرسال المستند لبريد المريض بنجاح.');
+      } else if (d.patient_phone && typeof window.triggerInstantWhatsApp === 'function') {
+        window.triggerInstantWhatsApp(d.patient_phone, msg);
+      }
+      window.renderMedicalPatientArchiveView();
+    };
+
+    // 5. بوابة الجمهور: طلب نسخة من روشتة / تحليل / تقرير بالكود (دون كشف الأرشيف)
+    window.submitPublicDocRequest = async function() {
+      const code = (document.getElementById('req-doc-code')?.value || '').trim();
+      const nid = (document.getElementById('req-doc-nid')?.value || '').trim();
+      const cat = document.getElementById('req-doc-cat')?.value || 'روشتة';
+      const ch = document.getElementById('req-doc-ch')?.value || 'whatsapp';
+      const contact = (document.getElementById('req-doc-contact')?.value || '').trim();
+      if (!code || nid.length < 14 || !contact) return alert('⚠️ يرجى إدخال الكود، الرقم القومي (14 رقماً)، ورقم الواتساب أو البريد.');
+
+      const { data, error } = await window.supabaseClient.rpc('public_request_medical_doc', {
+        p_code: code, p_nid: nid, p_category: cat, p_channel: ch, p_contact: contact
+      });
+      if (error || !data?.ok) return alert('❌ ' + (data?.msg || error?.message || 'تعذر تسجيل الطلب.'));
+      alert('✅ ' + data.msg);
+      ['req-doc-code', 'req-doc-nid', 'req-doc-contact'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const bookCard = document.getElementById('med-public-booking-box') || document.getElementById('public-medical-booking-card');
+      if (!bookCard || document.getElementById('public-doc-request-box')) return;
+      bookCard.insertAdjacentHTML('beforeend',
+        '<div id="public-doc-request-box" style="grid-column:1/-1;margin-top:8px;padding-top:14px;border-top:2px dashed #cbd5e1;">' +
+          '<h4 style="margin:0 0 8px;color:#312e81;">📄 طلب نسخة من (روشتة / تحليل / أشعة / تقرير) للحالات المسجلة</h4>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">' +
+            '<input id="req-doc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">' +
+            '<input id="req-doc-nid" maxlength="14" placeholder="الرقم القومي (14 رقماً) *" style="margin:0;">' +
+            '<select id="req-doc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي</option></select>' +
+            '<select id="req-doc-ch" style="margin:0;"><option value="whatsapp">💬 استلام عبر واتساب</option><option value="email">✉️ استلام عبر البريد</option></select>' +
+            '<input id="req-doc-contact" placeholder="رقم الواتساب أو البريد *" style="margin:0;">' +
+            '<button type="button" onclick="submitPublicDocRequest()" class="action-btn" style="margin:0;background:#4338ca;">📩 إرسال طلب للإدارة</button>' +
+          '</div>' +
+        '</div>'
+      );
+    });
+  })();
 })();
