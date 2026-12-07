@@ -4521,8 +4521,11 @@ window.hasStaffPermission = function(permKey) {
      <button type="button" onclick="adminSaveActiveAidTypes()" class="action-btn" style="margin-top:10px; background:#047857;">💾 حفظ البرامج المتاحة حالياً</button>
    </div>
       </div>`;
+      window._CAMP_TAB_HTML_CACHE = box.innerHTML;
+    } catch (err) {
+      box.innerHTML = `<p style="color:#b91c1c; font-size:13px;">❌ تعذر تحميل البيانات: ${window.escapeHtml(err.message || err)}</p>`;
+    }
   };
-
   window.resetCampaignForm = function() {
     document.getElementById('edit-camp-id').value = '';
     document.getElementById('new-camp-title').value = '';
