@@ -5171,35 +5171,35 @@ window.renderAdminPartnersAndVolunteersTab();
       officialTab.insertAdjacentHTML('afterend', `
       // تطبيق الصلاحيات المفصولة (الأدمن يرى الكل، وغيره يرى المصرح له فقط)
     if (!isSuperAdmin(user)) {
-      const tabPermMap = {
-        cases: () => window.hasStaffPermission('cases_view') || window.hasStaffPermission('cases_edit') || window.hasStaffPermission('cases_approve'),
-        members: () => false,
-        announcements: () => window.hasStaffPermission('site_content'),
-        achievements: () => window.hasStaffPermission('site_content'),
-        grievances: () => window.hasStaffPermission('cases_view'),
-        official: () => window.hasStaffPermission('minutes_archive'),
-        donations: () => window.hasStaffPermission('donations_manage'),
-        finance: () => window.hasStaffPermission('finance_manage'),
-        archive: () => window.hasStaffPermission('minutes_archive'),
-        medical: () => ['med_reception','med_triage','med_clinic','med_lab_rad','med_pharmacy','med_surgery_wards','med_view_history','med_edit_tickets','med_waiting_screen','med_local_server','med_doc_requests','med_reports'].some(k => window.hasStaffPermission(k)),
-        payroll: () => window.hasStaffPermission('payroll_manage'),
-        campaign: () => window.hasStaffPermission('site_content'),
-        'partners-vol': () => window.hasStaffPermission('site_content'),
-        backup: () => false
-      };
+  const tabPermMap = {
+    cases: () => window.hasStaffPermission('cases_view') || window.hasStaffPermission('cases_edit') || window.hasStaffPermission('cases_approve'),
+    members: () => false,
+    announcements: () => window.hasStaffPermission('site_content'),
+    achievements: () => window.hasStaffPermission('site_content'),
+    grievances: () => window.hasStaffPermission('cases_view'),
+    official: () => window.hasStaffPermission('minutes_archive'),
+    donations: () => window.hasStaffPermission('donations_manage'),
+    finance: () => window.hasStaffPermission('finance_manage'),
+    archive: () => window.hasStaffPermission('minutes_archive'),
+    medical: () => ['med_reception', 'med_doctor', 'med_lab_rad', 'med_pharmacy', 'med_surgery_wards', 'med_view_history', 'med_edit_tickets', 'med_waiting_screen', 'med_local_server', 'med_doc_requests', 'med_reports'].some(k => window.hasStaffPermission(k)),
+    payroll: () => window.hasStaffPermission('payroll_manage'),
+    campaign: () => window.hasStaffPermission('site_content'),
+    'partners-vol': () => window.hasStaffPermission('site_content'),
+    backup: () => false
+  };
 
-      let firstAllowed = null;
-      Object.entries(tabPermMap).forEach(([tKey, checkFn]) => {
-        const btn = document.getElementById('tab-btn-' + tKey);
-        const allowed = checkFn();
-        if (btn) btn.classList.toggle('hidden', !allowed);
-        if (allowed && !firstAllowed) firstAllowed = tKey;
-      });
-      if (firstAllowed && firstAllowed !== 'cases') {
-        window.switchAdminTab(firstAllowed);
-      }
-    }
-      
+  let firstAllowed = null;
+  Object.entries(tabPermMap).forEach(([tKey, checkFn]) => {
+    const btn = document.getElementById('tab-btn-' + tKey);
+    const allowed = checkFn();
+    if (btn) btn.classList.toggle('hidden', !allowed);
+    if (allowed && !firstAllowed) firstAllowed = tKey;
+  });
+
+  if (firstAllowed && firstAllowed !== 'cases') {
+    window.switchAdminTab(firstAllowed);
+  }
+}
         <div id="admin-tab-donations" class="hidden" style="margin-top:12px;"></div>
         <div id="admin-tab-finance" class="hidden" style="margin-top:12px;"></div>
         <div id="admin-tab-archive" class="hidden" style="margin-top:12px;"></div>
