@@ -1030,20 +1030,21 @@
     ['req-doc-code', 'req-doc-nid', 'req-doc-contact'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   };
 
-  window.addEventListener('DOMContentLoaded', () => {
+   window.addEventListener('DOMContentLoaded', () => {
     const bookCard = document.getElementById('public-medical-booking-card');
     if (!bookCard || document.getElementById('public-doc-request-box')) return;
-    bookCard.insertAdjacentHTML('beforeend', `
-      <div id="public-doc-request-box" style="margin-top:16px;padding-top:14px;border-top:2px dashed #cbd5e1;">
-        <h4 style="margin:0 0 8px;color:#312e81;">📄 طلب نسخة من (روشتة / تحليل / أشعة / تقرير) للحالات المسجلة</h4>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
-          <input id="req-doc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">
-          <input id="req-doc-nid" maxlength="14" placeholder="الرقم القومي (14 رقماً) *" style="margin:0;">
-          <select id="req-doc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي</option></select>
-          <select id="req-doc-ch" style="margin:0;"><option value="whatsapp">💬 استلام عبر واتساب</option><option value="email">✉️ استلام عبر البريد</option></select>
-          <input id="req-doc-contact" placeholder="رقم الواتساب أو البريد *" style="margin:0;">
-          <button type="button" onclick="submitPublicDocRequest()" class="action-btn" style="margin:0;background:#4338ca;">📩 إرسال طلب للإدارة</button>
-        </div>
-      </div>`);
+    bookCard.insertAdjacentHTML('beforeend',
+      '<div id="public-doc-request-box" style="margin-top:16px;padding-top:14px;border-top:2px dashed #cbd5e1;">' +
+        '<h4 style="margin:0 0 8px;color:#312e81;">📄 طلب نسخة من (روشتة / تحليل / أشعة / تقرير) للحالات المسجلة</h4>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">' +
+          '<input id="req-doc-code" placeholder="كود التذكرة أو الحالة *" style="margin:0;">' +
+          '<input id="req-doc-nid" maxlength="14" placeholder="الرقم القومي (14 رقماً) *" style="margin:0;">' +
+          '<select id="req-doc-cat" style="margin:0;"><option value="روشتة">💊 روشتة طبية</option><option value="تحليل">🔬 نتيجة تحليل</option><option value="أشعة">🩻 تقرير أشعة</option><option value="تقرير طبي">📄 تقرير طبي</option></select>' +
+          '<select id="req-doc-ch" style="margin:0;"><option value="whatsapp">💬 استلام عبر واتساب</option><option value="email">✉️ استلام عبر البريد</option></select>' +
+          '<input id="req-doc-contact" placeholder="رقم الواتساب أو البريد *" style="margin:0;">' +
+          '<button type="button" onclick="submitPublicDocRequest()" class="action-btn" style="margin:0;background:#4338ca;">📩 إرسال طلب للإدارة</button>' +
+        '</div>' +
+      '</div>'
+    );
   });
 })();
