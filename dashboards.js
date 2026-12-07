@@ -4550,7 +4550,7 @@ window.hasStaffPermission = function(permKey) {
     document.getElementById('new-camp-title').focus();
   };
 
-  window.adminSaveOrPublishCampaign = async function() {
+    window.adminSaveOrPublishCampaign = async function() {
     const editId = (document.getElementById('edit-camp-id')?.value || '').trim();
     const title = (document.getElementById('new-camp-title')?.value || '').trim();
     const unit = (document.getElementById('new-camp-unit')?.value || 'بطانية').trim();
@@ -4577,10 +4577,26 @@ window.hasStaffPermission = function(permKey) {
         : await window.supabaseClient.from('campaigns').insert([payload]);
       if (error) throw error;
 
+      // 1. تحديث ذاكرة الصفحة الرئيسية الفورية (0 ثانية انتظار)
+      try {
+        localStorage.setItem('hf_last_campaign_cache', JSON.stringify(payload));
+        const pct = Math.min(100, Math.round((current_amount / (target_amount || 1)) * 100));
+        const rem = Math.max(0, target_amount - current_amount);
+        if (document.getElementById('camp-title')) document.getElementById('camp-title').textContent = title;
+        if (document.getElementById('camp-desc')) document.getElementById('camp-desc').textContent = description;
+        if (document.getElementById('camp-progress-fill')) document.getElementById('camp-progress-fill').style.width = pct + '%';
+        if (document.getElementById('camp-stats')) {
+          document.getElementById('camp-stats').innerHTML = `تم تحقيق: <strong>${current_amount} ${unit}</strong> (${pct}%) من إجمالي <strong>${target_amount} ${unit}</strong> — المتبقي: <strong>${rem} ${unit}</strong>`;
+        }
+      } catch (_) {}
+
+      // 2. مسح كاش الإعدادات وإعادة رسم التبويب فوراً
+      window._CAMP_TAB_HTML_CACHE = null;
       alert(editId ? '✅ تم تعديل الحملة بنجاح!' : '✅ تم نشر الحملة الجديدة بصورتها بنجاح!');
-      window.renderAdminCampaignAndSettingsTab();
+      await window.renderAdminCampaignAndSettingsTab(true);
     } catch (err) {
       alert('❌ تعذر الحفظ: ' + (err.message || err));
+    } finally {
       if (btn) { btn.disabled = false; btn.textContent = '🚀 نشر / حفظ الحملة'; }
     }
   };
