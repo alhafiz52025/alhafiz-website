@@ -681,3 +681,4 @@ footer a:hover { text-decoration: underline; }
   #wizard-container .grid-4 {
     grid-template-columns: 1fr !important;
   }
+}
