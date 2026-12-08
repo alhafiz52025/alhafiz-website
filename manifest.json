@@ -4,6 +4,9 @@
   "description": "المنصة الرسمية لمؤسسة الحافظ والمجمع الطبي بإهناسيا",
   "start_url": "./index.html",
   "display": "standalone",
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "background_color": "#064e3b",
   "theme_color": "#064e3b",
   "dir": "rtl",
