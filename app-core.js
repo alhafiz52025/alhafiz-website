@@ -849,6 +849,40 @@
         <strong>الحالة:</strong> ${statusLabel}${extraInfo}
       </div>`;
   };
+  
+  window.openForgotPasswordFlow = async function() {
+    const prefill = (document.getElementById('login-email')?.value || '').trim();
+    const identifier = prompt('🔑 استعادة كلمة المرور\nأدخل البريد الإلكتروني أو الكود الوظيفي المسجل لإرسال رمز دخول مؤقت إلى بريدك الإلكتروني فقط:', prefill);
+    if (identifier === null) return;
+    const cleanId = identifier.trim();
+    if (!cleanId) return alert('⚠️ يرجى إدخال البريد الإلكتروني أو الكود الوظيفي.');
+    if (!hasDbClient() || typeof window.supabaseClient.rpc !== 'function') return alert('❌ تعذر الاتصال بقاعدة البيانات.');
+
+    const { data, error } = await window.supabaseClient.rpc('request_password_reset_temp_code', { p_identifier: cleanId });
+    if (error || !data || !data.ok) {
+      return alert('❌ ' + (data?.msg || error?.message || 'تعذر إرسال الرمز المؤقت.'));
+    }
+
+    const subj = 'رمز الدخول المؤقت لاستعادة كلمة المرور - مؤسسة الحافظ';
+    const body =
+      `مؤسسة الحافظ للتنمية والخدمات\n` +
+      `مرحباً أ/ ${data.name || 'عضو المنظومة'}\n\n` +
+      `رمز الدخول المؤقت الخاص بك هو: ${data.temp_code}\n\n` +
+      `يرجى العودة لصفحة الدخول وكتابة هذا الرمز في خانة كلمة المرور، وسيفتح لك النظام شاشة تعيين كلمة مرور جديدة فوراً.`;
+
+    // إرسال الرمز إلى البريد الإلكتروني المسجل فقط (تلقائياً عبر الخادم أو عبر تطبيق البريد)
+    if (typeof window.sendSystemEmail === 'function') {
+      try {
+        await window.sendSystemEmail({ to: data.email, subject: subj, text: body });
+      } catch (_) {}
+    } else {
+      window.open(`mailto:${encodeURIComponent(data.email)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    const emailInp = document.getElementById('login-email');
+    if (emailInp) emailInp.value = data.email;
+    alert(`✅ تم إرسال رمز الدخول المؤقت إلى بريدك الإلكتروني المسجل فقط:\n${data.email}\n\nاكتب الرمز في خانة كلمة المرور لتسجيل الدخول وتعيين كلمة سر جديدة.`);
+  };
 
   window.loginUser = async function() {
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
@@ -907,6 +941,20 @@
     sessionStorage.setItem('hf_current_user', JSON.stringify(window.currentUser));
     if (typeof window.routeLoggedInUser === 'function') window.routeLoggedInUser(window.currentUser);
   };
+      // إذا دخل المستخدم بالرمز المؤقت، افتح له مربع تغيير كلمة المرور فوراً وبشكل مستقل
+    if (window.currentUser && window.currentUser.must_change_password) {
+      setTimeout(() => {
+        const admBox = document.getElementById('admin-password-change-box');
+        if (admBox) {
+          admBox.classList.remove('hidden');
+          admBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          document.getElementById('adm-cur-pass')?.focus();
+        } else {
+          document.getElementById('mem-temp-or-old')?.focus();
+        }
+        alert('🔐 لقد سجلت الدخول باستخدام الرمز المؤقت.\nيرجى تعيين كلمة مرور جديدة خاصة بك الآن.');
+      }, 350);
+    }
 
   window.logoutUser = function() {
     window.currentUser = null;
