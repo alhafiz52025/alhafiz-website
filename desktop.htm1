@@ -10,6 +10,9 @@
   <script>
     window.__HF_DESKTOP_MODE = true;
   </script>
+<style>
+  #public-clinic-booking-card, [id*="booking"] { display: none !important; }
+</style>
 </head>
 <body style="background:#f1f5f9; min-height:100vh; margin:0;">
   <!-- شريط علوي مبسط خاص ببرنامج سطح المكتب -->
