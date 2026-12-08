@@ -101,6 +101,28 @@
       border-color: #34d399 !important;
       box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25) !important;
     }
+    /* ضبط التخطيط ومنع تداخل الشاشات في الموبايل عند الترجمة */
+body.lang-en, body.lang-ar {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+body.lang-en .nav-btn, body.lang-en .action-btn,
+body.lang-ar .nav-btn, body.lang-ar .action-btn {
+  white-space: normal !important;
+  word-break: break-word;
+  line-height: 1.35;
+}
+@media (max-width: 768px) {
+  body.lang-en .grid-2, body.lang-en .grid-3, body.lang-en .grid-4,
+  body.lang-ar .grid-2, body.lang-ar .grid-3, body.lang-ar .grid-4 {
+    grid-template-columns: 1fr !important;
+  }
+  body.lang-en table, body.lang-ar table {
+    display: block;
+    overflow-x: auto;
+    width: 100%;
+  }
+}
     
   </style>
 </head>
