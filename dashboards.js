@@ -4226,7 +4226,7 @@ window.hasStaffPermission = function(permKey) {
     }
   };
 
-  window.openPartnerRegister = function() {
+   window.openPartnerRegister = function() {
     document.getElementById('login-box')?.classList.add('hidden');
     const box = document.getElementById('partner-register-box');
     if (!box) return;
@@ -4234,16 +4234,33 @@ window.hasStaffPermission = function(permKey) {
     box.innerHTML = `
       <h4 style="color:var(--primary-dark); margin-top:0;">+ طلب انضمام جديد للمنظومة</h4>
       <select id="req-role">
-        <option value="researcher">باحث ميداني</option>
-        <option value="volunteer">متطوع</option>
-        <option value="partner">جهة شريكة / جمعية</option>
-        <option value="donor">جهة مانحة</option>
+        <optgroup label="🏛️ العمل الخيري والإدارة">
+          <option value="researcher">باحث ميداني</option>
+          <option value="volunteer">متطوع</option>
+          <option value="partner">جهة شريكة / جمعية</option>
+          <option value="donor">جهة مانحة</option>
+        </optgroup>
+        <optgroup label="🏥 الطاقم الطبي والفني">
+          <option value="med_doctor">طبيب معالج</option>
+          <option value="med_nurse">تمريض وفرز طبي</option>
+          <option value="med_reception">موظف استقبال وخزينة</option>
+          <option value="med_lab">أخصائي معمل وأشعة</option>
+          <option value="med_pharmacist">صيدلي</option>
+          <option value="med_accountant">محاسب طبي ورواتب</option>
+        </optgroup>
+        <optgroup label="🛠️ الخدمات المعاونة والتشغيل">
+          <option value="srv_security">أمن وحراسة</option>
+          <option value="srv_cleaner">عامل نظافة وتعقيم</option>
+          <option value="srv_buffet">عامل بوفيه وضيافة</option>
+          <option value="srv_driver">سائق / مندوب تحصيل</option>
+          <option value="srv_maintenance">فني صيانة وتشغيل</option>
+        </optgroup>
       </select>
       <input id="req-name" placeholder="الاسم الكامل أو اسم الجهة *">
       <input id="req-phone" maxlength="11" placeholder="رقم الهاتف / واتساب (11 رقم) *">
       <input id="req-email" type="email" placeholder="البريد الإلكتروني (إلزامي) *">
       <input id="req-pass" type="password" placeholder="كلمة المرور المقترحة *">
-      <button type="button" onclick="submitNewMembershipRequest()" class="action-btn" style="width:100%; margin-bottom:8px;">إرسال طلب الانضمام</button>
+      <button type="button" onclick="submitNewMembershipRequest()" class="action-btn" style="width:100%; margin-bottom:8px;">إرسال طلب الانضمام (بانتظار الاعتماد)</button>
       <button type="button" onclick="location.reload()" class="nav-btn" style="width:100%;">رجوع</button>`;
   };
 
