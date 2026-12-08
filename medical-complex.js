@@ -305,73 +305,7 @@
         </div>
         <div id="medical-sub-view-host"></div>
       </div>`;
-        // إخفاء إعدادات الظهور والأزرار الداخلية غير المصرح بها عن غير الأدمن
-    c// تطبيق الصلاحيات الصارمة وفتح أول قسم مصرح به فقط
-    enforceMedicalComplexPermissions();
-    const firstAllowedBtn = Array.from(box.querySelectorAll('button')).find(b =>
-      b.style.display !== 'none' &&
-      !b.onclick?.toString().includes('saveMedicalComplexConfig') &&
-      (b.getAttribute('onclick')?.includes('switchMedicalSubView') ||
-       b.getAttribute('onclick')?.includes('renderAdvancedMedicalReports') ||
-       b.id === 'btn-med-archive-tab' ||
-       b.id === 'btn-med-readonly-hist' ||
-       b.id === 'btn-med-shared-screen')
-    );
-    if (firstAllowedBtn) {
-      firstAllowedBtn.click();
-    } else {
-      const host = document.getElementById('medical-sub-view-host');
-      if (host) host.innerHTML = '<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:16px;border-radius:10px;font-weight:800;text-align:center;">⛔ لا توجد صلاحيات مفعّلة لحسابك داخل المجمع الطبي حالياً.</div>';
-    }
-  };
-
-      // 2. إخفاء الأزرار الفرعية غير المصرح بها
-      const rules = [
-        { sel: 'button[onclick*="switchMedicalSubView(\'tickets\')"]', ok: () => hasP('med_reception') || hasP('med_triage') || hasP('med_clinic') || hasP('med_lab_rad') || hasP('med_pharmacy') },
-        { sel: 'button[onclick*="switchMedicalSubView(\'surgery\')"]', ok: () => hasP('med_surgery_wards') },
-        { sel: 'button[onclick*="switchMedicalSubView(\'dialysis\')"]', ok: () => hasP('med_surgery_wards') },
-        { sel: 'button[onclick*="switchMedicalSubView(\'pharmacy\')"]', ok: () => hasP('med_pharmacy') },
-        { sel: 'button[onclick*="switchMedicalSubView(\'halls\')"]', ok: () => hasP('med_reception') },
-        { sel: 'button[onclick*="switchMedicalSubView(\'protocols\')"]', ok: () => hasP('med_clinic') || hasP('med_triage') },
-        { sel: 'button[onclick*="switchMedicalSubView(\'sterilization\')"]', ok: () => hasP('med_surgery_wards') || hasP('med_triage') },
-        { sel: 'button[onclick*="renderPatientMedicalRecordSearch"]', ok: () => hasP('med_view_history') || hasP('med_clinic') },
-        { sel: 'button[onclick*="renderAdvancedMedicalReports"]', ok: () => hasP('med_reports') },
-        { sel: 'button[onclick*="renderPatientArchivePortal"]', ok: () => hasP('med_doc_requests') || hasP('med_lab_rad') || hasP('med_clinic') },
-        { sel: '#btn-med-shared-screen', ok: () => hasP('shared_cases') || hasP('med_waiting_screen') || hasP('med_doc_requests') }
-     ];
-
-      rules.forEach(r => {
-        const el = document.querySelector(r.sel);
-        if (el && !r.ok()) el.classList.add('hidden');
-      });
-
-      // 3. إخفاء نموذج إصدار تذكرة جديدة (شباك الاستقبال) إذا لم يكن لديه صلاحية استقبال
-      if (!hasP('med_reception')) {
-        setTimeout(() => {
-          const recBtn = document.querySelector('button[onclick*="createMedicalTicket"]');
-          const recCard = recBtn?.closest('div[style*="background"]');
-          if (recCard) recCard.classList.add('hidden');
-        }, 150);
-      }
-    }
-    window.switchMedicalSubView('tickets');
-  };
-
-  window.saveMedicalComplexConfig = async function() {
-    const units = {};
-    MEDICAL_UNITS_META.forEach(u => { units[u.key] = document.getElementById('mc-unit-' + u.key)?.value || 'coming_soon'; });
-    const nextCfg = {
-      visibility_mode: document.getElementById('mc-vis-mode')?.value || 'coming_soon',
-      banner_title: (document.getElementById('mc-banner-title')?.value || '').trim(),
-      banner_subtitle: (document.getElementById('mc-banner-sub')?.value || '').trim(),
-      units
-    };
-    const { error } = await window.supabaseClient.from('site_settings').upsert([{ id: 1, medical_complex_config: nextCfg }], { onConflict: 'id' });
-    if (error) return alert('❌ تعذر الحفظ: ' + error.message);
-    if (window.SITE_CONFIG_CACHE) window.SITE_CONFIG_CACHE.medical_complex_config = nextCfg;
-    window.applyMedicalVisibilityInNav();
-    alert('✅ تم حفظ إعدادات المجمع الطبي ووحداته بنجاح!');
-  };
+   window.saveMedicalComplexConfig
   let LAST_RECEPTION_FAMILY_INFO = null;
 
   window.switchMedicalSubView = async function(view) {
