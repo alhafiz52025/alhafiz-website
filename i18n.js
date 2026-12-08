@@ -705,6 +705,7 @@
     return out;
   }
 
+   let activeAutoCount = 0;
   async function autoTranslateNode(node, orig) {
     const clean = orig.trim();
     if (!clean || clean.length < 3 || !/[\u0600-\u06FF]/.test(clean)) return;
@@ -712,17 +713,23 @@
       if (window.currentSiteLang === 'en') node.nodeValue = orig.replace(clean, AUTO_CACHE[clean]);
       return;
     }
+    if (activeAutoCount >= 6) return;
+    activeAutoCount++;
     try {
-      const res = await fetch(`https://googleapis.com{encodeURIComponent(clean)}`);
+      const api = 'https://googleapis.com' + encodeURIComponent(clean);
+      const res = await fetch(api);
       if (!res.ok) return;
       const data = await res.json();
-      const tr = data?.[0]?.map(p => p[0]).join('') || '';
+      const tr = Array.isArray(data?.[0]) ? data[0].map(p => p[0]).join('') : '';
       if (tr) {
         AUTO_CACHE[clean] = tr;
         try { localStorage.setItem('hf_auto_tr', JSON.stringify(AUTO_CACHE)); } catch (_) {}
         if (window.currentSiteLang === 'en') node.nodeValue = orig.replace(clean, tr);
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      activeAutoCount--;
+    }
   }
 
   function convertString(raw, targetLang, nodeRef = null) {
