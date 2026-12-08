@@ -305,7 +305,41 @@
         </div>
         <div id="medical-sub-view-host"></div>
       </div>`;
-   window.saveMedicalComplexConfig
+
+    enforceMedicalComplexPermissions();
+    const firstAllowedBtn = Array.from(box.querySelectorAll('button')).find(b =>
+      b.style.display !== 'none' &&
+      !b.onclick?.toString().includes('saveMedicalComplexConfig') &&
+      (b.getAttribute('onclick')?.includes('switchMedicalSubView') ||
+       b.getAttribute('onclick')?.includes('renderAdvancedMedicalReports') ||
+       b.id === 'btn-med-archive-tab' ||
+       b.id === 'btn-med-readonly-hist' ||
+       b.id === 'btn-med-shared-screen')
+    );
+    if (firstAllowedBtn) {
+      firstAllowedBtn.click();
+    } else {
+      const host = document.getElementById('medical-sub-view-host');
+      if (host) host.innerHTML = '<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:16px;border-radius:10px;font-weight:800;text-align:center;">⛔ لا توجد صلاحيات مفعّلة لحسابك داخل المجمع الطبي حالياً.</div>';
+    }
+  };
+
+  window.saveMedicalComplexConfig = async function() {
+    const units = {};
+    MEDICAL_UNITS_META.forEach(u => { units[u.key] = document.getElementById('mc-unit-' + u.key)?.value || 'coming_soon'; });
+    const nextCfg = {
+      visibility_mode: document.getElementById('mc-vis-mode')?.value || 'coming_soon',
+      banner_title: (document.getElementById('mc-banner-title')?.value || '').trim(),
+      banner_subtitle: (document.getElementById('mc-banner-sub')?.value || '').trim(),
+      units
+    };
+    const { error } = await window.supabaseClient.from('site_settings').upsert([{ id: 1, medical_complex_config: nextCfg }], { onConflict: 'id' });
+    if (error) return alert('❌ تعذر الحفظ: ' + error.message);
+    if (window.SITE_CONFIG_CACHE) window.SITE_CONFIG_CACHE.medical_complex_config = nextCfg;
+    window.applyMedicalVisibilityInNav();
+    alert('✅ تم حفظ إعدادات المجمع الطبي ووحداته بنجاح!');
+  };
+
   let LAST_RECEPTION_FAMILY_INFO = null;
 
   window.switchMedicalSubView = async function(view) {
@@ -1046,7 +1080,8 @@
       );
     });
   })();
-    window.autoArchiveIssuedMedicalDocument = async function(ticketObj, docCategory, docTitle, innerHtml) {
+
+  window.autoArchiveIssuedMedicalDocument = async function(ticketObj, docCategory, docTitle, innerHtml) {
     if (!ticketObj || !window.supabaseClient) return;
     try {
       const cfg = typeof window.getFoundationSettings === 'function'
@@ -1162,6 +1197,7 @@
       );
     }
   };
+
   window.canViewMedicalPatientHistory = function() {
     const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
     if (!u) return false;
@@ -1283,6 +1319,7 @@
     const stageToOpen = u?.role === 'med_lab' ? 'lab' : 'clinic';
     window.openMedicalStageModal(created.id, stageToOpen);
   };
+
   const _origSwitchSub = window.switchMedicalSubView;
   window.switchMedicalSubView = async function(view) {
     if (view === 'patient_history') {
@@ -1352,7 +1389,8 @@
       }
     }
   };
- window.openEditMedicalTicketModal = async function(ticketId) {
+
+  window.openEditMedicalTicketModal = async function(ticketId) {
     if (typeof window.hasStaffPermission === 'function' && !window.hasStaffPermission('med_edit_tickets')) {
       return alert('⛔ غير مصرح: صلاحية تعديل تذاكر المجمع الطبي غير مفعّلة لحسابك.');
     }
@@ -1414,6 +1452,7 @@
     window.switchMedicalSubView('tickets');
     alert('✅ تم تعديل التذكرة وتوثيق الحركة.');
   };
+
   window.renderSharedCasesAndScreenControl = async function() {
     const host = document.getElementById('medical-sub-view-host');
     if (!host) return;
@@ -1518,7 +1557,8 @@
       });
     }
   };
-   // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي تلقائياً عند كل تحديث
+
+  // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي تلقائياً عند كل تحديث
   function enforceMedicalComplexPermissions() {
     const medTab = document.getElementById('admin-tab-medical');
     if (!medTab || medTab.classList.contains('hidden')) return;
