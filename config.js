@@ -100,4 +100,35 @@ window.HYBRID_SERVER_CONFIG = {
   enableStandaloneOffline: true,
   enableAudioAlerts: true
 };
+// === إرسال رسائل البريد الإلكتروني تلقائياً في الخلفية عبر Google Apps Script ===
+window.sendSystemEmail = async function({ to, subject, text, body }) {
+  const cleanTo = String(to || '').trim();
+  const cleanText = String(text || body || '').trim();
+  if (!cleanTo || !cleanText) return false;
+
+  const webAppUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
+  if (!webAppUrl) return false;
+
+  try {
+    const formBody = new URLSearchParams();
+    formBody.append('payload', JSON.stringify({
+      action: 'send_email',
+      to: cleanTo,
+      subject: subject || 'مؤسسة الحافظ للتنمية والخدمات',
+      text: cleanText
+    }));
+
+    const res = await fetch(webAppUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: formBody.toString()
+    });
+    const json = await res.json();
+    return Boolean(json && json.status === 'success');
+  } catch (err) {
+    console.warn('sendSystemEmail error:', err);
+    return false;
+  }
+};
+
 
