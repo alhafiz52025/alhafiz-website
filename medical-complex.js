@@ -1518,8 +1518,8 @@
       });
     }
   };
-    // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي تلقائياً عند كل تحديث
-     function enforceMedicalComplexPermissions() {
+   // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي تلقائياً عند كل تحديث
+  function enforceMedicalComplexPermissions() {
     const medTab = document.getElementById('admin-tab-medical');
     if (!medTab || medTab.classList.contains('hidden')) return;
 
@@ -1535,7 +1535,7 @@
     const perms = Array.isArray(u.permissions) ? u.permissions : [];
     const hasP = (k) => perms.includes(k);
 
-    // 1. إخفاء بطاقة إعدادات الظهور للجمهور بالكامل عن غير الأدمن (باستخدام اسم الدالة الصحيح saveMedicalComplexConfig)
+    // 1. إخفاء بطاقة إعدادات الظهور للجمهور بالكامل عن غير الأدمن
     const pubSaveBtn = medTab.querySelector('button[onclick*="saveMedicalComplexConfig"]');
     if (pubSaveBtn) {
       const pubCard = pubSaveBtn.closest('div[style*="background"]');
