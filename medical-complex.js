@@ -457,32 +457,29 @@
           <div style="margin:6px 0;font-size:12px;font-weight:800;">${b.is_occupied ? `🔴 مشغول: ${esc(b.patient_name || '')}<br><small>خروج متوقع: ${esc(b.expected_discharge_date || '-')}</small>` : '🟢 متاح وجاهز'}</div>
           <button type="button" onclick="adminToggleWardBed('${esc(b.id)}', ${!!b.is_occupied})" class="nav-btn" style="font-size:11px;">${b.is_occupied ? '✅ تسجيل خروج' : '➕ تسكين وتحديد المدة'}</button>
         </div>`).join('')}</div>`;
-    } else if (view === 'inventory') {
+        } else if (view === 'inventory') {
+      const u = window.currentUser || (() => { try { return JSON.parse(sessionStorage.getItem('hf_current_user') || 'null'); } catch (_) { return null; } })();
+      const isAdm = u && (['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase().trim()) || String(u.email || '').toLowerCase().trim() === 'alhafiz52025@gmail.com');
+
       const { data: inv } = await window.supabaseClient.from('medical_inventory').select('*').order('item_name');
-      const rows = (inv || []).map(i => `<tr><td>${esc(i.store_type)}</td><td><strong>${esc(i.item_name)}</strong></td><td>${esc(i.quantity)}</td></tr>`).join('');
+      const filteredInv = isAdm ? (inv || []) : (inv || []).filter(i => i.store_type !== 'workshop_materials');
+      const storeNames = { pharmacy: '💊 الصيدلية', medical_supplies: '🩺 مستلزمات طبية', workshop_materials: '🧵 المشغل' };
+      const rows = filteredInv.map(i => `<tr><td>${esc(storeNames[i.store_type] || i.store_type)}</td><td><strong>${esc(i.item_name)}</strong></td><td>${esc(i.quantity)}</td></tr>`).join('');
+
       host.innerHTML = `
         <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:10px;">
           <div class="grid-4">
-            <select id="inv-store" style="margin:0;"><option value="pharmacy">💊 الصيدلية</option><option value="medical_supplies">🩺 مستلزمات</option><option value="workshop_materials">🧵 المشغل</option></select>
-            <input id="inv-name" placeholder="الصنف *" style="margin:0;">
+            <select id="inv-store" style="margin:0;">
+              <option value="pharmacy">💊 الصيدلية</option>
+              <option value="medical_supplies">🩺 مستلزمات طبية</option>
+              ${isAdm ? '<option value="workshop_materials">🧵 المشغل</option>' : ''}
+            </select>
+            <input id="inv-name" placeholder="اسم الصنف / الدواء *" style="margin:0;">
             <input id="inv-qty" type="number" placeholder="الكمية *" style="margin:0;">
             <button type="button" onclick="adminAddMedicalInventory()" class="action-btn" style="margin:0;">➕ إضافة</button>
           </div>
         </div>
         <table><thead><tr><th>المخزن</th><th>الصنف</th><th>الرصيد</th></tr></thead><tbody>${rows}</tbody></table>`;
-    } else if (view === 'sterilization') {
-      const { data: logs } = await window.supabaseClient.from('medical_sterilization_logs').select('*').order('created_at', { ascending: false });
-      const rows = (logs || []).map(l => `<tr><td>${esc(l.log_type)}</td><td>${esc(l.unit_name)}</td><td>${esc(l.weight_or_details || '')}</td><td>${esc(l.log_date || '')}</td></tr>`).join('');
-      host.innerHTML = `
-        <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:10px;">
-          <div class="grid-4">
-            <select id="stz-type" style="margin:0;"><option value="sterilization">🧼 تعقيم (CSSD)</option><option value="hazardous_waste">☣️ نفايات طبية</option></select>
-            <input id="stz-unit" placeholder="القسم *" style="margin:0;">
-            <input id="stz-details" placeholder="التفاصيل *" style="margin:0;">
-            <button type="button" onclick="adminAddSterilizationLog()" class="action-btn" style="margin:0;">💾 تسجيل</button>
-          </div>
-        </div>
-        <table><thead><tr><th>النوع</th><th>القسم</th><th>التفاصيل</th><th>التاريخ</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
   };
 
