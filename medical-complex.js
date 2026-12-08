@@ -338,7 +338,7 @@
         { sel: 'button[onclick*="renderAdvancedMedicalReports"]', ok: () => hasP('med_reports') },
         { sel: 'button[onclick*="renderPatientArchivePortal"]', ok: () => hasP('med_doc_requests') || hasP('med_lab_rad') || hasP('med_clinic') },
         { sel: '#btn-med-shared-screen', ok: () => hasP('shared_cases') || hasP('med_waiting_screen') || hasP('med_doc_requests') }
-      ];
+     ];
 
       rules.forEach(r => {
         const el = document.querySelector(r.sel);
@@ -372,7 +372,6 @@
     window.applyMedicalVisibilityInNav();
     alert('✅ تم حفظ إعدادات المجمع الطبي ووحداته بنجاح!');
   };
-
   let LAST_RECEPTION_FAMILY_INFO = null;
 
   window.switchMedicalSubView = async function(view) {
