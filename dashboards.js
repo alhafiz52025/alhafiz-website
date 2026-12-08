@@ -22,11 +22,12 @@
     })();
   }
 
-  function isSuperAdmin(userObj) {
+    function isSuperAdmin(userObj) {
     const u = getCurrentSessionUser(userObj);
     if (!u) return false;
     const role = String(u.role || '').trim().toLowerCase();
-    return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role);
+    const email = String(u.email || '').trim().toLowerCase();
+    return ['admin', 'super_admin', 'مدير', 'أدمن'].includes(role) || email === 'alhafiz52025@gmail.com';
   }
 
   function isCurrentUserAdmin(userObj) {
@@ -35,7 +36,12 @@
     if (isSuperAdmin(u)) return true;
     const role = String(u.role || '').trim().toLowerCase();
     const perms = Array.isArray(u.permissions) ? u.permissions : [];
-    return role === 'board_staff' || perms.length > 0;
+    const staffRoles = [
+      'board_staff', 'med_reception', 'med_nurse', 'med_doctor', 'med_lab',
+      'med_pharmacist', 'med_accountant', 'srv_security', 'srv_cleaner',
+      'srv_buffet', 'srv_driver', 'srv_maintenance'
+    ];
+    return staffRoles.includes(role) || perms.length > 0;
   }
 
  // دالة موحدة لفحص الصلاحية (الأدمن يملك الصلاحية المطلقة تلقائياً)
@@ -2705,9 +2711,15 @@ window.hasStaffPermission = function(permKey) {
     const photoFile = document.getElementById('new-u-photo')?.files?.item(0);
     const notify = Boolean(document.getElementById('new-u-notify')?.checked);
 
-    if (!full_name || !email) {
+       if (!full_name || !email) {
       return alert('⚠️ أدخل الاسم الكامل والبريد الإلكتروني.');
     }
+
+    const duplicate = (window.ALL_ADMIN_USERS || []).find(u =>
+      String(u.email || '').trim().toLowerCase() === email && String(u.id) !== String(editId)
+    );
+    if (duplicate) return alert(`⛔ البريد (${email}) مسجل بالفعل باسم (${duplicate.full_name}).`);
+
     const btn = document.getElementById('btn-save-user');
     if (btn) {
       btn.disabled = true;
@@ -5233,7 +5245,7 @@ window.renderAdminPartnersAndVolunteersTab();
     window.renderAdminArchiveTab();
   };
 
-  // حقن التبويبات وتطبيق الصلاحيات الدقيقة لأعضاء المجلس والعاملين
+   // حقن التبويبات وتطبيق الصلاحيات الدقيقة لأعضاء المجلس والطاقم الطبي والعاملين
   const origRenderAdmin = window.renderAdminFullDashboard;
   window.renderAdminFullDashboard = async function(user) {
     await origRenderAdmin(user);
@@ -5262,36 +5274,45 @@ window.renderAdminPartnersAndVolunteersTab();
       `);
     }
 
-    // تطبيق الصلاحيات المفصولة (الأدمن يرى الكل، وغيره يرى المصرح له فقط)
-    if (!isSuperAdmin(user)) {
-      const tabPermMap = {
-        cases: () => window.hasStaffPermission('cases_view') || window.hasStaffPermission('cases_edit') || window.hasStaffPermission('cases_approve'),
-        members: () => false,
-        announcements: () => window.hasStaffPermission('site_content'),
-        achievements: () => window.hasStaffPermission('site_content'),
-        grievances: () => window.hasStaffPermission('cases_view'),
-        official: () => window.hasStaffPermission('minutes_archive'),
-        donations: () => window.hasStaffPermission('donations_manage'),
-        finance: () => window.hasStaffPermission('finance_manage'),
-        archive: () => window.hasStaffPermission('minutes_archive'),
-        medical: () => ['med_reception', 'med_triage', 'med_clinic', 'med_lab_rad', 'med_pharmacy', 'med_surgery_wards', 'med_view_history', 'med_edit_tickets', 'med_waiting_screen', 'med_local_server', 'med_doc_requests', 'med_reports'].some(k => window.hasStaffPermission(k)),
-        payroll: () => window.hasStaffPermission('payroll_manage'),
-        campaign: () => window.hasStaffPermission('site_content'),
-        'partners-vol': () => window.hasStaffPermission('site_content'),
-        backup: () => false
-      };
+    const allTabKeys = ['cases', 'members', 'announcements', 'achievements', 'grievances', 'official', 'donations', 'finance', 'archive', 'medical', 'payroll', 'campaign', 'partners-vol', 'backup'];
 
-      let firstAllowed = null;
-      Object.entries(tabPermMap).forEach(([tKey, checkFn]) => {
-        const btn = document.getElementById('tab-btn-' + tKey);
-        const allowed = checkFn();
-        if (btn) btn.classList.toggle('hidden', !allowed);
-        if (allowed && !firstAllowed) firstAllowed = tKey;
-      });
+    if (isSuperAdmin(user)) {
+      allTabKeys.forEach(tKey => document.getElementById('tab-btn-' + tKey)?.classList.remove('hidden'));
+      return;
+    }
 
-      if (firstAllowed && firstAllowed !== 'cases') {
-        window.switchAdminTab(firstAllowed);
-      }
+    const hasP = (k) => window.hasStaffPermission(k, user);
+    const medKeys = ['med_reception', 'med_triage', 'med_clinic', 'med_lab_rad', 'med_pharmacy', 'med_surgery_wards', 'med_view_history', 'med_edit_tickets', 'med_waiting_screen', 'med_local_server', 'med_doc_requests', 'med_reports', 'shared_cases'];
+
+    const tabPermMap = {
+      cases: () => hasP('cases_view') || hasP('cases_edit') || hasP('cases_approve'),
+      members: () => false,
+      announcements: () => hasP('site_content'),
+      achievements: () => hasP('site_content'),
+      grievances: () => hasP('cases_view'),
+      official: () => hasP('minutes_archive'),
+      donations: () => hasP('donations_manage'),
+      finance: () => hasP('finance_manage'),
+      archive: () => hasP('minutes_archive'),
+      medical: () => medKeys.some(k => hasP(k)),
+      payroll: () => hasP('payroll_manage'),
+      campaign: () => hasP('site_content'),
+      'partners-vol': () => hasP('site_content'),
+      backup: () => false
+    };
+
+    let firstAllowed = null;
+    allTabKeys.forEach(tKey => {
+      const btn = document.getElementById('tab-btn-' + tKey);
+      const allowed = Boolean(tabPermMap[tKey] && tabPermMap[tKey]());
+      if (btn) btn.classList.toggle('hidden', !allowed);
+      if (allowed && !firstAllowed) firstAllowed = tKey;
+    });
+
+    if (firstAllowed) {
+      window.switchAdminTab(firstAllowed);
+    } else {
+      allTabKeys.forEach(tKey => document.getElementById('admin-tab-' + tKey)?.classList.add('hidden'));
     }
   };
 
@@ -5313,7 +5334,8 @@ window.renderAdminPartnersAndVolunteersTab();
     else if (tab === 'partners-vol') window.renderAdminPartnersAndVolunteersTab();
     else if (tab === 'backup') window.renderAdminBackupRestoreTab();
   };
-   const origGetRoleAr = window.getRoleLabelAr;
+
+  const origGetRoleAr = window.getRoleLabelAr;
   window.getRoleLabelAr = function(role) {
     const extraRoles = {
       med_reception: 'استقبال وخزينة المجمع الطبي',
@@ -5329,141 +5351,5 @@ window.renderAdminPartnersAndVolunteersTab();
       srv_maintenance: 'فني صيانة وتشغيل'
     };
     return extraRoles[role] || (typeof origGetRoleAr === 'function' ? origGetRoleAr(role) : role);
-  };
-
-  const origRouteUser = window.routeLoggedInUser;
-  window.routeLoggedInUser = function(user) {
-    const medAndSrvRoles = [
-      'med_reception', 'med_nurse', 'med_doctor', 'med_lab', 'med_pharmacist', 'med_accountant',
-      'srv_security', 'srv_cleaner', 'srv_buffet', 'srv_driver', 'srv_maintenance'
-    ];
-    if (user && medAndSrvRoles.includes(user.role)) {
-      const dash = document.getElementById('dashboard-area');
-      document.getElementById('login-box')?.classList.add('hidden');
-      if (dash) {
-        const isServiceOnly = String(user.role).startsWith('srv_') && (!Array.isArray(user.permissions) || user.permissions.length === 0);
-        dash.classList.remove('hidden');
-        dash.innerHTML = [
-          '<div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:4px solid #047857;">',
-          `<div><h3 style="margin:0;color:#064e3b;">🏥 بوابة العاملين والطاقم الطبي — مرحباً أ/ ${window.escapeHtml(user.name)}</h3>`,
-          `<small style="color:#475569;">الدور الوظيفي: <strong>${window.getRoleLabelAr(user.role)}</strong> | ${window.escapeHtml(user.email)}</small></div>`,
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
-          '<button type="button" onclick="document.getElementById(\'med-pass-box\')?.classList.toggle(\'hidden\')" class="nav-btn btn-gold">🔑 تغيير كلمة المرور</button>',
-          '<button type="button" onclick="logoutUser()" class="nav-btn" style="background:#dc2626;color:#fff;">🚪 تسجيل الخروج</button>',
-          '</div></div>',
-          `<div id="med-pass-box" class="card no-print ${user.must_change_password ? '' : 'hidden'}" style="background:#f8fafc;margin-top:10px;">`,
-          '<h4 style="margin:0 0 8px;color:#064e3b;">🔑 تغيير كلمة المرور الخاصة بك</h4>',
-          '<form onsubmit="event.preventDefault(); changeMemberOwnPassword();" class="grid-3">',
-          '<input id="mem-temp-or-old" type="password" placeholder="الرمز المؤقت أو كلمة السر الحالية" style="margin:0;">',
-          '<input id="mem-new-pass" type="password" placeholder="كلمة السر الجديدة (6 أحرف+)" style="margin:0;">',
-          '<button type="submit" class="action-btn" style="margin:0;">💾 حفظ</button></form></div>',
-          isServiceOnly ? '<div class="card" style="text-align:center;color:#064e3b;"><strong>✅ حسابك الوظيفي نشط ومُدرج في كشف الرواتب والأجور بالمؤسسة.</strong></div>' : '<div id="admin-tab-medical"></div>',
-          '<div id="admin-tab-payroll" style="margin-top:12px;"></div>'
-        ].join('');
-
-        if (!isServiceOnly && typeof window.renderAdminMedicalComplexTab === 'function') {
-          window.renderAdminMedicalComplexTab().then(() => {
-            if (user.role === 'med_pharmacist' && typeof window.switchMedicalSubView === 'function') {
-              window.switchMedicalSubView('inventory');
-            }
-          });
-        }
-        if (user.role === 'med_accountant' && typeof window.renderAdminPayrollTab === 'function') {
-          window.renderAdminPayrollTab();
-        }
-      }
-      return;
-    }
-    if (typeof origRouteUser === 'function') origRouteUser(user);
-  };
-  // تعديل بيانات أو تاريخ حالة المؤسسة (للأدمن أو من يحمل صلاحية cases_edit)
-  window.openEditFoundationCaseModal = function(caseId) {
-    if (!window.hasStaffPermission('cases_edit')) {
-      return alert('⛔ غير مصرح: صلاحية تعديل حالات المؤسسة غير مفعّلة لحسابك.');
-    }
-    const f = (window.ALL_ADMIN_CASES || []).find(x => String(x.id) === String(caseId));
-    if (!f) return alert('⚠️ الحالة غير موجودة.');
-    const curDate = (f.created_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
-
-    let modal = document.getElementById('hf-edit-case-modal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'hf-edit-case-modal';
-      modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;';
-      document.body.appendChild(modal);
-    }
-    modal.classList.remove('hidden');
-
-    const aidOpts = (window.AID_TYPES || []).map(a =>
-      `<option value="${escapeAttr(a)}" ${f.intervention_type === a ? 'selected' : ''}>${window.escapeHtml(a)}</option>`
-    ).join('');
-
-    modal.innerHTML = [
-      '<div style="background:#fff;color:#0f172a;max-width:560px;width:100%;border-radius:14px;padding:20px;">',
-      `<h4 style="margin:0 0 10px;color:#064e3b;">✏️ تعديل بيانات الحالة (${window.escapeHtml(f.tracking_code || '')})</h4>`,
-      '<div class="grid-2">',
-      `<div><label style="font-size:12px;">اسم مقدم الطلب:</label><input id="ec-name" value="${escapeAttr(f.applicant_name || '')}" style="margin:0;"></div>`,
-      `<div><label style="font-size:12px;">تاريخ تسجيل الحالة:</label><input id="ec-date" type="date" value="${escapeAttr(curDate)}" style="margin:0;"></div>`,
-      '</div>',
-      '<div class="grid-2" style="margin-top:8px;">',
-      `<div><label style="font-size:12px;">القرية / المنطقة:</label><input id="ec-village" value="${escapeAttr(f.village_hamlet || '')}" style="margin:0;"></div>`,
-      `<div><label style="font-size:12px;">نوع المساعدة:</label><select id="ec-aid" style="margin:0;">${aidOpts}</select></div>`,
-      '</div>',
-      `<div style="margin-top:8px;"><label style="font-size:12px;">ملاحظات الباحث / الإدارة:</label><textarea id="ec-notes" rows="2" style="margin:0;">${window.escapeHtml(f.researcher_notes || '')}</textarea></div>`,
-      '<div style="margin-top:8px;"><label style="font-size:12px;color:#b91c1c;">سبب التعديل (يُسجل في سجل الرقابة) *:</label><input id="ec-reason" placeholder="مثال: تصحيح تاريخ البحث الميداني" style="margin:0;"></div>',
-      '<div style="display:flex;gap:8px;margin-top:12px;">',
-      `<button type="button" onclick="saveEditedFoundationCase('${escapeAttr(f.id)}')" class="action-btn">💾 حفظ التعديل وتوثيقه</button>`,
-      '<button type="button" onclick="document.getElementById(\'hf-edit-case-modal\').classList.add(\'hidden\')" class="nav-btn">إغلاق</button>',
-      '</div></div>'
-    ].join('');
-  };
-
-  window.saveEditedFoundationCase = async function(caseId) {
-    if (!window.hasStaffPermission('cases_edit')) return alert('⛔ غير مصرح.');
-    const f = (window.ALL_ADMIN_CASES || []).find(x => String(x.id) === String(caseId));
-    if (!f) return;
-
-    const applicant_name = (document.getElementById('ec-name')?.value || '').trim();
-    const newDate = (document.getElementById('ec-date')?.value || '').trim();
-    const village_hamlet = (document.getElementById('ec-village')?.value || '').trim();
-    const intervention_type = document.getElementById('ec-aid')?.value || f.intervention_type;
-    const researcher_notes = (document.getElementById('ec-notes')?.value || '').trim();
-    const reason = (document.getElementById('ec-reason')?.value || '').trim();
-
-    if (!reason) return alert('⚠️ يرجى كتابة سبب التعديل لتسجيله في سجل الرقابة.');
-
-    const patch = {
-      applicant_name: applicant_name || f.applicant_name,
-      village_hamlet: village_hamlet || f.village_hamlet,
-      intervention_type,
-      researcher_notes,
-      updated_at: new Date().toISOString()
-    };
-    if (newDate) patch.created_at = new Date(newDate + 'T10:00:00').toISOString();
-
-    const { error } = await window.supabaseClient.from('families').update(patch).eq('id', caseId);
-    if (error) return alert('❌ تعذر حفظ التعديل: ' + error.message);
-
-    Object.assign(f, patch);
-    await window.logAdminAudit('تعديل بيانات حالة', `${f.tracking_code}: ${reason} (التاريخ: ${newDate})`);
-    document.getElementById('hf-edit-case-modal')?.classList.add('hidden');
-    window.filterAndRenderCasesTable();
-    alert('✅ تم حفظ التعديلات وتوثيقها في سجل الرقابة.');
-  };
-
-  // حقن زر التعديل في جدول الحالات تلقائياً لمن يملك صلاحية cases_edit
-  const _origFilterCases = window.filterAndRenderCasesTable;
-  window.filterAndRenderCasesTable = function() {
-    if (typeof _origFilterCases === 'function') _origFilterCases();
-    if (!window.hasStaffPermission('cases_edit')) return;
-    document.querySelectorAll('#admin-cases-table-wrap tbody tr').forEach(tr => {
-      const viewBtn = tr.querySelector('button[onclick*="openFullCaseDetailsModal"]');
-      if (viewBtn && !tr.querySelector('.btn-edit-fcase')) {
-        const m = String(viewBtn.getAttribute('onclick') || '').match(/'([^']+)'/);
-        if (m && m[1]) {
-          viewBtn.insertAdjacentHTML('afterend', `<button type="button" onclick="openEditFoundationCaseModal('${m[1]}')" class="nav-btn btn-edit-fcase" style="background:#4f46e5;color:#fff;padding:3px 6px;font-size:11px;">✏️</button>`);
-        }
-      }
-    });
   };
 })();
