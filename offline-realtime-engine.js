@@ -177,10 +177,9 @@
   }
 
   // تغليف قاعدة البيانات للعمل بدون نت مع الحفاظ على عمل السحابة الطبيعي 100%
-  function wrapDatabaseClient() {
+    function wrapDatabaseClient() {
     const client = window.supabaseClient;
     if (!client || typeof client.from !== 'function' || client.__hybridWrapped) return false;
-
     const rawClient = window.rawSupabaseClient || client;
     window.rawSupabaseClient = rawClient;
     const origFrom = rawClient.from.bind(rawClient);
@@ -188,81 +187,41 @@
     client.from = function(table) {
       const q = origFrom(table);
       if (!q || typeof q.then !== 'function') return q;
-
       const origThen = q.then.bind(q);
       let op = 'select';
-      let payload = null;
       const filters = [];
 
       if (typeof q.insert === 'function') {
-        const origInsert = q.insert.bind(q);
-        q.insert = function(rows) {
-          op = 'insert';
-          payload = rows;
-          return origInsert(rows);
-        };
+        const oi = q.insert.bind(q);
+        q.insert = function(rows) { op = 'insert'; return oi(rows); };
       }
-
       if (typeof q.update === 'function') {
-        const origUpdate = q.update.bind(q);
-        q.update = function(patch) {
-          op = 'update';
-          payload = patch;
-          return origUpdate(patch);
-        };
+        const ou = q.update.bind(q);
+        q.update = function(patch) { op = 'update'; return ou(patch); };
       }
-
       if (typeof q.eq === 'function') {
-        const origEq = q.eq.bind(q);
-        q.eq = function(col, val) {
-          filters.push({ col, val });
-          return origEq(col, val);
-        };
+        const oe = q.eq.bind(q);
+        q.eq = function(col, val) { filters.push({ col, val }); return oe(col, val); };
       }
 
       q.then = async function(resolve, reject) {
-        if (currentMode === 'offline_standalone') {
-          let cached = await readLocalTableCache(table);
-          if (op === 'insert') {
-            const added = (Array.isArray(payload) ? payload : [payload]).map(r => ({
-              id: r.id || ('OFF-' + Date.now() + '-' + Math.floor(Math.random() * 999)),
-              created_at: new Date().toISOString(),
-              ...r
-            }));
-            cached = [...added, ...cached];
-            await saveLocalTableCache(table, cached);
-            await enqueueSync(table, 'insert', added);
-            return typeof resolve === 'function'
-              ? resolve({ data: added.length === 1 ? added[0] : added, error: null })
-              : { data: added.length === 1 ? added[0] : added, error: null };
+        if (currentMode === 'offline_standalone' || !navigator.onLine) {
+          if (op === 'insert' || op === 'update') {
+            alert('⚠️ الرجاء الاتصال بالإنترنت لإكمال هذه العملية وإرسال البيانات للإدارة.');
+            const errRes = { data: null, error: { message: 'لا يوجد اتصال بالإنترنت حالياً' } };
+            return typeof resolve === 'function' ? resolve(errRes) : errRes;
           }
-          if (op === 'update' && filters.length > 0) {
-            const f = filters[0];
-            cached = cached.map(r => String(r[f.col]) === String(f.val) ? { ...r, ...payload } : r);
-            await saveLocalTableCache(table, cached);
-            await enqueueSync(table, 'update', payload, f.col, f.val);
-            return typeof resolve === 'function'
-              ? resolve({ data: cached, error: null })
-              : { data: cached, error: null };
-          }
-          let out = cached;
+          let out = await readLocalTableCache(table);
           filters.forEach(f => { out = out.filter(r => String(r[f.col]) === String(f.val)); });
-          return typeof resolve === 'function'
-            ? resolve({ data: out, error: null, count: out.length })
-            : { data: out, error: null, count: out.length };
+          return typeof resolve === 'function' ? resolve({ data: out, error: null, count: out.length }) : { data: out, error: null, count: out.length };
         }
-
         return origThen(async (res) => {
-          if (res && !res.error && op === 'select' && Array.isArray(res.data)) {
-            await saveLocalTableCache(table, res.data);
-          }
+          if (res && !res.error && op === 'select' && Array.isArray(res.data)) await saveLocalTableCache(table, res.data);
           return typeof resolve === 'function' ? resolve(res) : res;
         }, reject);
       };
-
       return q;
     };
-
     client.__hybridWrapped = true;
     return true;
   }
@@ -429,8 +388,13 @@
     const u = getActiveUser();
     let bar = document.getElementById('hf-hybrid-status-bar');
 
-    // إخفاء الشريط تماماً عن الزوار والعملاء (يظهر فقط بعد دخول الأدمن أو الطاقم الطبي)
-    if (!u || !u.id) {
+        const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isDesktopApp = Boolean(window.__HF_DESKTOP_MODE);
+    const role = String(u?.role || '').toLowerCase();
+    const showForRole = isAdminRole(role) || role.startsWith('med_');
+
+    // إخفاء الشريط تماماً عن الزوار، وتطبيق الموبايل، والباحثين والمتطوعين
+    if (!u || !u.id || (isMobileDevice && !isDesktopApp) || !showForRole) {
       if (bar) bar.remove();
       return;
     }
@@ -570,9 +534,41 @@
   };
 
   window.addEventListener('DOMContentLoaded', async () => {
+       // 1. إشعار تحديث التطبيق التلقائي
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update().catch(() => {});
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller && !document.getElementById('hf-upd-bar')) {
+              const b = document.createElement('div');
+              b.id = 'hf-upd-bar';
+              b.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;max-width:420px;margin:auto;z-index:100000;background:#064e3b;color:#fff;border:2px solid #facc15;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:800;';
+              b.innerHTML = '<span>🔄 يتوفر تحديث جديد للتطبيق</span><button type="button" onclick="location.reload(true)" style="background:#facc15;color:#064e3b;border:none;border-radius:6px;padding:4px 10px;font-weight:800;cursor:pointer;">تحديث الآن</button>';
+              document.body.appendChild(b);
+            }
+          });
+        });
+      }).catch(() => {});
     }
+
+    // 2. حرية الاختيار على متصفح الموبايل (الاستمرار في المتصفح أم الانتقال للتطبيق)
+    const isMob = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isMob && !isApp && !sessionStorage.getItem('hf_mob_choice')) {
+      const m = document.createElement('div');
+      m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:100001;display:flex;align-items:center;justify-content:center;padding:16px;';
+      m.innerHTML = '<div style="background:#fff;color:#0f172a;max-width:360px;width:100%;border-radius:14px;padding:18px;text-align:center;border-top:4px solid #047857;"><h4 style="margin:0 0 6px;color:#064e3b;">مؤسسة الحافظ للتنمية والخدمات</h4><p style="font-size:13px;color:#475569;margin:0 0 14px;">هل تريد الاستمرار في المتصفح أم الانتقال إلى التطبيق؟</p><button type="button" id="btn-go-app" class="action-btn" style="width:100%;margin-bottom:8px;">📱 الانتقال إلى التطبيق</button><button type="button" id="btn-stay-web" class="nav-btn" style="width:100%;">🌐 الاستمرار في المتصفح</button></div>';
+      document.body.appendChild(m);
+      document.getElementById('btn-stay-web').onclick = () => { sessionStorage.setItem('hf_mob_choice', 'web'); m.remove(); };
+      document.getElementById('btn-go-app').onclick = () => {
+        sessionStorage.setItem('hf_mob_choice', 'app'); m.remove();
+        if (/Android/i.test(navigator.userAgent)) location.href = `intent://${location.host}${location.pathname}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
+      };
+    }
+
     await initIndexedDB();
     wrapDatabaseClient();
     setupOfflineStaffLogin();
