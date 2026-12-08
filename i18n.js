@@ -691,7 +691,7 @@
     return out;
   }
 
-    function convertString(raw, targetLang) {
+     function convertString(raw, targetLang) {
     if (typeof raw !== 'string' || !raw.trim()) return raw;
     const dict = window.FULL_DICTIONARY || {};
     const trimmed = raw.trim();
@@ -700,7 +700,8 @@
       if (Object.prototype.hasOwnProperty.call(dict, trimmed)) {
         return raw.replace(trimmed, dict[trimmed]);
       }
-      return raw;
+      // ترجمة الجمل المركبة والأجزاء المتغيرة بدلاً من تركها بالعربية
+      return convertByPairs(raw, arToEnPairs);
     } else {
       for (let i = 0; i < enToArPairs.length; i++) {
         const [arKey, enVal] = enToArPairs[i];
@@ -708,10 +709,9 @@
           return raw.replace(trimmed, arKey);
         }
       }
-      return raw;
+      return convertByPairs(raw, enToArPairs);
     }
   }
-
 
   function updateButtonText(targetLang) {
     const btn = document.getElementById('lang-toggle-btn');
@@ -720,9 +720,13 @@
     }
   }
 
+  let domObserver = null;
+
   function runDomPass(targetLang) {
     if (isTranslatingNow || !document.body) return;
     isTranslatingNow = true;
+    // إيقاف المراقب مؤقتاً أثناء التعديل لمنع أي تجمد أو بطء عند العودة للعربية
+    if (domObserver) domObserver.disconnect();
 
     try {
       rebuildPairLists();
@@ -791,21 +795,28 @@
           if (!Object.prototype.hasOwnProperty.call(saved, attrName)) continue;
           const origAttr = saved[attrName];
           const nextAttr = toEn ? convertString(origAttr, 'en') : origAttr;
-           if (el.getAttribute(attrName) !== nextAttr) {
+          if (el.getAttribute(attrName) !== nextAttr) {
             el.setAttribute(attrName, nextAttr);
           }
         }
       }
     } finally {
       isTranslatingNow = false;
+      // إعادة تفعيل المراقب فقط إذا كانت اللغة إنجليزية
+      if (domObserver && window.currentSiteLang === 'en' && document.body) {
+        domObserver.observe(document.body, { childList: true, subtree: true });
+      }
     }
-  }  window.t = function (arText, enText) {
+  }
+
+  window.t = function (arText, enText) {
     if (window.currentSiteLang === 'en') {
       if (typeof enText === 'string' && enText.length > 0) return enText;
       const dict = window.FULL_DICTIONARY || {};
       if (typeof arText === 'string' && Object.prototype.hasOwnProperty.call(dict, arText)) {
         return dict[arText];
       }
+      return convertByPairs(arText, arToEnPairs);
     }
     return arText;
   };
@@ -814,6 +825,10 @@
     const nextLang = lang === 'en' ? 'en' : 'ar';
     safeWriteLang(nextLang);
     runDomPass(nextLang);
+    // إعادة رسم القوائم الديناميكية إن وجدت
+    if (typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
+      window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
+    }
   };
 
   window.translateWholePage = function (lang) {
@@ -831,23 +846,22 @@
 
   function bindObserver() {
     if (typeof MutationObserver !== 'function' || !document.body) return;
-    const obs = new MutationObserver(() => {
+    domObserver = new MutationObserver(() => {
       if (isTranslatingNow || window.currentSiteLang !== 'en') return;
       clearTimeout(observerTimer);
       observerTimer = setTimeout(() => {
         runDomPass('en');
-      }, 60);
+      }, 120);
     });
-    obs.observe(document.body, { childList: true, subtree: true });
+    if (window.currentSiteLang === 'en') {
+      domObserver.observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   function init() {
-    runDomPass('ar');
     bindObserver();
     const saved = safeReadLang();
-    if (saved === 'en') {
-      runDomPass('en');
-    }
+    runDomPass(saved);
   }
 
   if (document.readyState === 'loading') {
