@@ -1478,8 +1478,8 @@ window.hasStaffPermission = function(permKey) {
     window.renderMemberPortal(window.currentUser);
   };
 
-  window.adminChangeOwnPassword = async function() {
-    if (!isCurrentUserAdmin()) return alert('⛔ متاح للأدمن فقط.');
+    window.adminChangeOwnPassword = async function() {
+    if (!isCurrentUserAdmin()) return alert('⛔ غير مصرح.');
     const curPass = (document.getElementById('adm-cur-pass')?.value || '').trim();
     const newPass = (document.getElementById('adm-new-pass')?.value || '').trim();
     const confPass = (document.getElementById('adm-conf-pass')?.value || '').trim();
@@ -1487,30 +1487,44 @@ window.hasStaffPermission = function(permKey) {
     if (!newPass || newPass.length < 6) return alert('⚠️ كلمة السر الجديدة يجب أن تكون 6 أحرف أو أكثر.');
     if (newPass !== confPass) return alert('⚠️ تأكيد كلمة السر الجديدة غير متطابق.');
 
-    const u = window.currentUser || {};
-    if (window.supabaseClient && u.email) {
-      const { data, error: fetchErr } = await window.supabaseClient.from('users_profiles').select('*').eq('email', u.email).maybeSingle();
-      if (!fetchErr && data && data.password_hash && curPass && data.password_hash !== curPass) {
-        return alert('❌ كلمة السر الحالية غير صحيحة.');
-      }
-      if (data && data.id) {
-        const { error } = await window.supabaseClient.from('users_profiles').update({
-          password_hash: newPass,
-          must_change_password: false
-        }).eq('id', data.id);
-        if (error) return alert('❌ تعذر تحديث كلمة السر في قاعدة البيانات: ' + error.message);
-      }
+    const u = getCurrentSessionUser();
+    if (!u || !window.supabaseClient) return alert('⚠️ تعذر التعرف على الجلسة الحالية.');
+
+    // البحث عن السجل الفعلي للمستخدم في قاعدة البيانات بالمعرّف أو البريد أو الكود
+    let query = window.supabaseClient.from('users_profiles').select('*');
+    if (u.id) query = query.eq('id', u.id);
+    else if (u.email) query = query.ilike('email', String(u.email).trim());
+    else if (u.member_code) query = query.eq('member_code', String(u.member_code).trim());
+
+    const { data, error: fetchErr } = await query.maybeSingle();
+    if (fetchErr || !data) {
+      return alert('❌ لم يتم العثور على سجل الحساب في قاعدة البيانات لتحديث كلمة السر.');
     }
 
-    if (window.currentUser) {
-      window.currentUser.password_hash = newPass;
-      sessionStorage.setItem('hf_current_user', JSON.stringify(window.currentUser));
+    if (curPass && data.password_hash && data.password_hash !== curPass && data.temp_code !== curPass) {
+      return alert('❌ كلمة السر الحالية غير صحيحة.');
     }
+
+    const { data: updatedRows, error } = await window.supabaseClient
+      .from('users_profiles')
+      .update({ password_hash: newPass, temp_code: null, must_change_password: false })
+      .eq('id', data.id)
+      .select();
+
+    if (error) return alert('❌ تعذر تحديث كلمة السر: ' + error.message);
+    if (!updatedRows || updatedRows.length === 0) {
+      return alert('⚠️ لم يتم حفظ التعديل بسبب سياسة الأمان (RLS) في Supabase. تأكد من تشغيل أمر CREATE POLICY الخاص بالتحديث.');
+    }
+
+    u.password_hash = newPass;
+    u.must_change_password = false;
+    window.currentUser = u;
+    sessionStorage.setItem('hf_current_user', JSON.stringify(u));
 
     document.getElementById('adm-cur-pass').value = '';
     document.getElementById('adm-new-pass').value = '';
     document.getElementById('adm-conf-pass').value = '';
-    alert('✅ تم تغيير الرقم السري للأدمن بنجاح.');
+    alert('✅ تم تغيير كلمة المرور وحفظها في قاعدة البيانات بنجاح. يمكنك الدخول بها الآن.');
   };
 
   window.adminIssueMemberTempCode = async function(userId, email, fullName, phone) {
