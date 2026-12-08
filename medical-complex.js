@@ -1580,7 +1580,7 @@
     }
   };
     // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي تلقائياً عند كل تحديث
-  function enforceMedicalComplexPermissions() {
+    function enforceMedicalComplexPermissions() {
     const medTab = document.getElementById('admin-tab-medical');
     if (!medTab || medTab.classList.contains('hidden')) return;
 
@@ -1596,15 +1596,14 @@
     const perms = Array.isArray(u.permissions) ? u.permissions : [];
     const hasP = (k) => perms.includes(k);
 
-    // 1. إخفاء صندوق إعدادات الظهور للجمهور عن غير الأدمن
-    medTab.querySelectorAll('div, fieldset, section').forEach(box => {
-      const txt = box.textContent || '';
-      if (txt.includes('إعدادات الظهور للجمهور') && box.querySelector('button')) {
-        box.style.display = 'none';
-      }
-    });
+    // 1. إخفاء بطاقة إعدادات الظهور للجمهور فقط (باستخدام زر الحفظ الخاص بها)
+    const pubSaveBtn = medTab.querySelector('button[onclick*="saveMedicalPublicSettings"]');
+    if (pubSaveBtn) {
+      const pubBox = pubSaveBtn.parentElement?.parentElement;
+      if (pubBox && pubBox !== medTab) pubBox.style.display = 'none';
+    }
 
-    // 2. إخفاء الأزرار الفرعية التي لا يملك الموظف صلاحيتها
+    // 2. إخفاء الأزرار الفرعية غير المصرح بها فقط
     const btnMap = [
       { match: ['التذاكر', 'الاستقبال', 'العيادات'], ok: () => hasP('med_reception') || hasP('med_triage') || hasP('med_clinic') || hasP('med_lab_rad') || hasP('med_pharmacy') },
       { match: ['العمليات', 'الحضّانات', 'الغسيل'], ok: () => hasP('med_surgery_wards') },
@@ -1627,11 +1626,15 @@
       }
     });
 
-    // 3. إخفاء نموذج حجز تذكرة جديدة (شباك الاستقبال) إذا لم يكن لديه صلاحية الاستقبال
+    // 3. إخفاء نموذج حجز تذكرة جديدة فقط إذا لم يكن لديه صلاحية الاستقبال
     if (!hasP('med_reception')) {
       const createBtn = medTab.querySelector('button[onclick*="createMedicalTicket"]');
-      const recBox = createBtn?.closest('div');
-      if (recBox) recBox.style.display = 'none';
+      if (createBtn) {
+        const recBox = createBtn.closest('div[style*="background"]');
+        if (recBox && recBox !== medTab && recBox.id !== 'medical-sub-view-host') {
+          recBox.style.display = 'none';
+        }
+      }
     }
   }
 
