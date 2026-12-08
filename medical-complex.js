@@ -1580,7 +1580,7 @@
     }
   };
     // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي تلقائياً عند كل تحديث
-    function enforceMedicalComplexPermissions() {
+      function enforceMedicalComplexPermissions() {
     const medTab = document.getElementById('admin-tab-medical');
     if (!medTab || medTab.classList.contains('hidden')) return;
 
@@ -1596,24 +1596,30 @@
     const perms = Array.isArray(u.permissions) ? u.permissions : [];
     const hasP = (k) => perms.includes(k);
 
-    // 1. إخفاء بطاقة إعدادات الظهور للجمهور فقط (باستخدام زر الحفظ الخاص بها)
+    // 1. إخفاء بطاقة إعدادات الظهور للجمهور بالكامل عن غير الأدمن
     const pubSaveBtn = medTab.querySelector('button[onclick*="saveMedicalPublicSettings"]');
     if (pubSaveBtn) {
-      const pubBox = pubSaveBtn.parentElement?.parentElement;
-      if (pubBox && pubBox !== medTab) pubBox.style.display = 'none';
+      let el = pubSaveBtn.parentElement;
+      while (el && el.parentElement !== medTab && el.parentElement?.id !== 'admin-tab-medical') {
+        if (el.tagName === 'DIV' && (el.textContent || '').includes('إعدادات الظهور للجمهور')) {
+          el.style.display = 'none';
+          break;
+        }
+        el = el.parentElement;
+      }
     }
 
-    // 2. إخفاء الأزرار الفرعية غير المصرح بها فقط
+    // 2. مطابقة جميع أزرار المجمع الطبي الفرعية بصلاحياتها الدقيقة
     const btnMap = [
-      { match: ['التذاكر', 'الاستقبال', 'العيادات'], ok: () => hasP('med_reception') || hasP('med_triage') || hasP('med_clinic') || hasP('med_lab_rad') || hasP('med_pharmacy') },
+      { match: ['الاستقبال', 'العيادات', 'التذاكر'], ok: () => hasP('med_reception') || hasP('med_triage') || hasP('med_clinic') || hasP('med_lab_rad') || hasP('med_pharmacy') },
       { match: ['العمليات', 'الحضّانات', 'الغسيل'], ok: () => hasP('med_surgery_wards') },
-      { match: ['الصيدلية', 'المخزن'], ok: () => hasP('med_pharmacy') },
-      { match: ['القاعات', 'الشاشات'], ok: () => hasP('med_reception') },
+      { match: ['الصيدلية والمخازن', 'الصيدلية'], ok: () => hasP('med_pharmacy') },
+      { match: ['قاعة الاجتماعات', 'الضيافة', 'القاعات'], ok: () => hasP('med_reception') },
       { match: ['البروتوكولات'], ok: () => hasP('med_clinic') || hasP('med_triage') },
       { match: ['التعقيم'], ok: () => hasP('med_surgery_wards') || hasP('med_triage') },
       { match: ['السجل المرضي'], ok: () => hasP('med_view_history') || hasP('med_clinic') },
       { match: ['التقارير'], ok: () => hasP('med_reports') },
-      { match: ['أرشيف ملفات المرضى', 'Google Drive'], ok: () => hasP('med_doc_requests') || hasP('med_lab_rad') || hasP('med_clinic') },
+      { match: ['أرشيف الروشتات', 'أرشيف ملفات المرضى', 'Google Drive'], ok: () => hasP('med_doc_requests') || hasP('med_lab_rad') || hasP('med_clinic') },
       { match: ['الحالات المشتركة', 'شاشة الانتظار'], ok: () => hasP('shared_cases') || hasP('med_waiting_screen') || hasP('med_doc_requests') }
     ];
 
@@ -1626,7 +1632,7 @@
       }
     });
 
-    // 3. إخفاء نموذج حجز تذكرة جديدة فقط إذا لم يكن لديه صلاحية الاستقبال
+    // 3. إخفاء نموذج حجز تذكرة جديدة (شباك الاستقبال) إذا لم يكن لديه صلاحية الاستقبال
     if (!hasP('med_reception')) {
       const createBtn = medTab.querySelector('button[onclick*="createMedicalTicket"]');
       if (createBtn) {
@@ -1638,6 +1644,5 @@
     }
   }
 
-  setInterval(enforceMedicalComplexPermissions, 400);
-
+  setInterval(enforceMedicalComplexPermissions, 300);
 })();
