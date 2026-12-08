@@ -5341,6 +5341,11 @@ window.renderAdminPartnersAndVolunteersTab();
       allTabKeys.forEach(tKey => document.getElementById('admin-tab-' + tKey)?.classList.add('hidden'));
     }
   };
+      // إخفاء بطاقات إحصائيات الحالات والتظلمات عن الموظفين الذين ليس لديهم صلاحية الحالات
+    const statsGrid = document.getElementById('stat-card-total')?.closest('.grid-4');
+    if (statsGrid) {
+      statsGrid.classList.toggle('hidden', !(hasP('cases_view') || hasP('cases_edit') || hasP('cases_approve')));
+    }
 
   const origSwitchTab = window.switchAdminTab;
   window.switchAdminTab = function(tab) {
