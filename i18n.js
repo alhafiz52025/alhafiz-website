@@ -646,8 +646,7 @@
     "(المشهرة برقم": "(Registered under No.",
     "2202 لسنة 2025": "2202 of 2025",
     "بوزارة التضامن الاجتماعي) إحدى أبرز المؤسسات الخيرية والتنموية في": "with the Ministry of Social Solidarity) one of the leading charitable and developmental foundations in",
-    "و": "and",
-    "مؤسسة أهلية مشهرة برقم 2202 لسنة 2025 - مركز إهناسيا، بني سويف": "A civil foundation registered under No. 2202 of 2025 - Ihnasia District, Beni Suef",
+       "مؤسسة أهلية مشهرة برقم 2202 لسنة 2025 - مركز إهناسيا، بني سويف": "A civil foundation registered under No. 2202 of 2025 - Ihnasia District, Beni Suef",
     "نعمل كمظلة تنموية تربط كبرى المؤسسات المانحة بالجمعيات القاعدية، بنظام إلكتروني دقيق يمنع الازدواجية ويضمن وصول الدعم لمستحقيه في مركز إهناسيا وبني سويف وجميع محافظات مصر.": "We serve as a developmental umbrella connecting major donor institutions with grassroots NGOs, using an accurate digital system that prevents duplication and ensures support reaches eligible recipients in Ihnasia, Beni Suef, and across Egypt.",
     "مشهرة برقم 2202 لسنة 2025 بوزارة التضامن الاجتماعي — منشأة عبد الصمد، مركز إهناسيا، بني سويف.": "Registered under No. 2202 of 2025 with the Ministry of Social Solidarity — Manshaat Abdel-Samad, Ihnasia, Beni Suef.",
     "💬 واتساب: 01000880156 | إدارة: 01155540066": "💬 WhatsApp: 01000880156 | Admin: 01155540066"
@@ -691,182 +690,116 @@
     return out;
   }
 
-     function convertString(raw, targetLang) {
+      let domObserver = null;
+  let AUTO_CACHE = {};
+  try { AUTO_CACHE = JSON.parse(localStorage.getItem('hf_auto_tr') || '{}'); } catch (_) {}
+
+  function convertBySafePhrases(text, pairs) {
+    if (typeof text !== 'string' || !text.trim()) return text;
+    let out = text;
+    for (let i = 0; i < pairs.length; i++) {
+      const [fromStr, toStr] = pairs[i];
+      if (fromStr.trim().length < 7) continue;
+      if (out.indexOf(fromStr) !== -1) out = out.split(fromStr).join(toStr);
+    }
+    return out;
+  }
+
+  async function autoTranslateNode(node, orig) {
+    const clean = orig.trim();
+    if (!clean || clean.length < 3 || !/[\u0600-\u06FF]/.test(clean)) return;
+    if (AUTO_CACHE[clean]) {
+      if (window.currentSiteLang === 'en') node.nodeValue = orig.replace(clean, AUTO_CACHE[clean]);
+      return;
+    }
+    try {
+      const res = await fetch(`https://googleapis.com{encodeURIComponent(clean)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const tr = data?.[0]?.map(p => p[0]).join('') || '';
+      if (tr) {
+        AUTO_CACHE[clean] = tr;
+        try { localStorage.setItem('hf_auto_tr', JSON.stringify(AUTO_CACHE)); } catch (_) {}
+        if (window.currentSiteLang === 'en') node.nodeValue = orig.replace(clean, tr);
+      }
+    } catch (_) {}
+  }
+
+  function convertString(raw, targetLang, nodeRef = null) {
     if (typeof raw !== 'string' || !raw.trim()) return raw;
     const dict = window.FULL_DICTIONARY || {};
     const trimmed = raw.trim();
 
     if (targetLang === 'en') {
-      if (Object.prototype.hasOwnProperty.call(dict, trimmed)) {
-        return raw.replace(trimmed, dict[trimmed]);
-      }
-      // ترجمة الجمل المركبة والأجزاء المتغيرة بدلاً من تركها بالعربية
-      return convertByPairs(raw, arToEnPairs);
+      if (Object.prototype.hasOwnProperty.call(dict, trimmed)) return raw.replace(trimmed, dict[trimmed]);
+      if (AUTO_CACHE[trimmed]) return raw.replace(trimmed, AUTO_CACHE[trimmed]);
+      const phr = convertBySafePhrases(raw, arToEnPairs);
+      if (phr !== raw) return phr;
+      if (nodeRef && /[\u0600-\u06FF]/.test(trimmed)) autoTranslateNode(nodeRef, raw);
+      return raw;
     } else {
       for (let i = 0; i < enToArPairs.length; i++) {
-        const [arKey, enVal] = enToArPairs[i];
-        if (trimmed === enVal) {
-          return raw.replace(trimmed, arKey);
-        }
+        if (trimmed === enToArPairs[i][1]) return raw.replace(trimmed, enToArPairs[i][0]);
       }
-      return convertByPairs(raw, enToArPairs);
+      return convertBySafePhrases(raw, enToArPairs);
     }
   }
 
   function updateButtonText(targetLang) {
     const btn = document.getElementById('lang-toggle-btn');
-    if (btn) {
-      btn.textContent = targetLang === 'en' ? 'العربية' : 'English';
-    }
+    if (btn) btn.textContent = targetLang === 'en' ? 'العربية' : 'English';
   }
-
-  let domObserver = null;
 
   function runDomPass(targetLang) {
     if (isTranslatingNow || !document.body) return;
     isTranslatingNow = true;
-    // إيقاف المراقب مؤقتاً أثناء التعديل لمنع أي تجمد أو بطء عند العودة للعربية
     if (domObserver) domObserver.disconnect();
-
     try {
       rebuildPairLists();
-      const normalizedLang = targetLang === 'en' ? 'en' : 'ar';
-      const toEn = normalizedLang === 'en';
-      window.currentSiteLang = normalizedLang;
-
-      document.documentElement.lang = normalizedLang;
+      const toEn = targetLang === 'en';
+      window.currentSiteLang = toEn ? 'en' : 'ar';
+      document.documentElement.lang = window.currentSiteLang;
       document.documentElement.dir = toEn ? 'ltr' : 'rtl';
       document.body.dir = toEn ? 'ltr' : 'rtl';
       document.body.classList.toggle('lang-en', toEn);
       document.body.classList.toggle('lang-ar', !toEn);
-
-      if (typeof document.title === 'string') {
-        if (!TEXT_ORIGINALS.has(document)) {
-          TEXT_ORIGINALS.set(document, document.title);
-        }
-        const baseTitle = TEXT_ORIGINALS.get(document);
-        const nextTitle = toEn ? convertString(baseTitle, 'en') : baseTitle;
-        if (document.title !== nextTitle) {
-          document.title = nextTitle;
-        }
-      }
-
-      updateButtonText(normalizedLang);
+      updateButtonText(window.currentSiteLang);
 
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
       let node = walker.nextNode();
       while (node) {
-        const parent = node.parentElement;
-        const tag = parent ? parent.tagName : '';
+        const tag = node.parentElement ? node.parentElement.tagName : '';
         if (tag !== 'SCRIPT' && tag !== 'STYLE' && tag !== 'NOSCRIPT') {
-          if (!TEXT_ORIGINALS.has(node)) {
-            TEXT_ORIGINALS.set(node, node.nodeValue);
-          }
-          const originalText = TEXT_ORIGINALS.get(node);
-          const nextText = toEn ? convertString(originalText, 'en') : originalText;
-          if (node.nodeValue !== nextText) {
-            node.nodeValue = nextText;
-          }
+          if (!TEXT_ORIGINALS.has(node)) TEXT_ORIGINALS.set(node, node.nodeValue);
+          const orig = TEXT_ORIGINALS.get(node);
+          const next = toEn ? convertString(orig, 'en', node) : orig;
+          if (node.nodeValue !== next) node.nodeValue = next;
         }
         node = walker.nextNode();
       }
-
-      const attrs = ['placeholder', 'title', 'aria-label', 'alt'];
-      const els = document.body.getElementsByTagName('*');
-      for (let i = 0; i < els.length; i++) {
-        const el = els[i];
-        const tag = el.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
-
-        if (!ATTR_ORIGINALS.has(el)) {
-          const saved = {};
-          for (let a = 0; a < attrs.length; a++) {
-            const attrName = attrs[a];
-            if (el.hasAttribute(attrName)) {
-              saved[attrName] = el.getAttribute(attrName);
-            }
-          }
-          ATTR_ORIGINALS.set(el, saved);
-        }
-
-        const saved = ATTR_ORIGINALS.get(el);
-        for (let a = 0; a < attrs.length; a++) {
-          const attrName = attrs[a];
-          if (!Object.prototype.hasOwnProperty.call(saved, attrName)) continue;
-          const origAttr = saved[attrName];
-          const nextAttr = toEn ? convertString(origAttr, 'en') : origAttr;
-          if (el.getAttribute(attrName) !== nextAttr) {
-            el.setAttribute(attrName, nextAttr);
-          }
-        }
-      }
     } finally {
       isTranslatingNow = false;
-      // إعادة تفعيل المراقب فقط إذا كانت اللغة إنجليزية
-      if (domObserver && window.currentSiteLang === 'en' && document.body) {
-        domObserver.observe(document.body, { childList: true, subtree: true });
-      }
+      if (domObserver && window.currentSiteLang === 'en') domObserver.observe(document.body, { childList: true, subtree: true });
     }
   }
 
-  window.t = function (arText, enText) {
-    if (window.currentSiteLang === 'en') {
-      if (typeof enText === 'string' && enText.length > 0) return enText;
-      const dict = window.FULL_DICTIONARY || {};
-      if (typeof arText === 'string' && Object.prototype.hasOwnProperty.call(dict, arText)) {
-        return dict[arText];
-      }
-      return convertByPairs(arText, arToEnPairs);
-    }
-    return arText;
-  };
-
-  window.applyLanguageDictionary = function (lang) {
-    const nextLang = lang === 'en' ? 'en' : 'ar';
-    safeWriteLang(nextLang);
-    runDomPass(nextLang);
-    // إعادة رسم القوائم الديناميكية إن وجدت
-    if (typeof window.renderHomeImpactBoards === 'function' && window.SITE_CONFIG_CACHE) {
-      window.renderHomeImpactBoards(window.SITE_CONFIG_CACHE);
-    }
-  };
-
-  window.translateWholePage = function (lang) {
-    window.applyLanguageDictionary(lang || window.currentSiteLang);
-  };
-
-  window.refreshSiteLanguage = function () {
-    runDomPass(window.currentSiteLang);
-  };
-
-  window.toggleLanguage = function () {
-    const nextLang = window.currentSiteLang === 'en' ? 'ar' : 'en';
-    window.applyLanguageDictionary(nextLang);
-  };
-
-  function bindObserver() {
-    if (typeof MutationObserver !== 'function' || !document.body) return;
-    domObserver = new MutationObserver(() => {
-      if (isTranslatingNow || window.currentSiteLang !== 'en') return;
-      clearTimeout(observerTimer);
-      observerTimer = setTimeout(() => {
-        runDomPass('en');
-      }, 120);
-    });
-    if (window.currentSiteLang === 'en') {
-      domObserver.observe(document.body, { childList: true, subtree: true });
-    }
-  }
+  window.t = (ar, en) => window.currentSiteLang === 'en' ? (en || window.FULL_DICTIONARY?.[ar] || AUTO_CACHE[ar] || ar) : ar;
+  window.applyLanguageDictionary = (lang) => { const l = lang === 'en' ? 'en' : 'ar'; safeWriteLang(l); runDomPass(l); };
+  window.translateWholePage = (lang) => window.applyLanguageDictionary(lang || window.currentSiteLang);
+  window.refreshSiteLanguage = () => runDomPass(window.currentSiteLang);
+  window.toggleLanguage = () => window.applyLanguageDictionary(window.currentSiteLang === 'en' ? 'ar' : 'en');
 
   function init() {
-    bindObserver();
-    const saved = safeReadLang();
-    runDomPass(saved);
+    if (typeof MutationObserver === 'function' && document.body) {
+      domObserver = new MutationObserver(() => {
+        if (isTranslatingNow || window.currentSiteLang !== 'en') return;
+        clearTimeout(observerTimer);
+        observerTimer = setTimeout(() => runDomPass('en'), 150);
+      });
+    }
+    runDomPass(safeReadLang());
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init, { once: true });
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
 })();
