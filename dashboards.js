@@ -1478,7 +1478,7 @@ window.hasStaffPermission = function(permKey) {
     window.renderMemberPortal(window.currentUser);
   };
 
-    window.adminChangeOwnPassword = async function() {
+     window.adminChangeOwnPassword = async function() {
     if (!isCurrentUserAdmin()) return alert('⛔ غير مصرح.');
     const curPass = (document.getElementById('adm-cur-pass')?.value || '').trim();
     const newPass = (document.getElementById('adm-new-pass')?.value || '').trim();
@@ -1501,22 +1501,33 @@ window.hasStaffPermission = function(permKey) {
       return alert('❌ لم يتم العثور على سجل الحساب في قاعدة البيانات لتحديث كلمة السر.');
     }
 
-    if (curPass && data.password_hash && data.password_hash !== curPass && data.temp_code !== curPass) {
+    // تشفير كلمة السر الحالية والجديدة إذا كانت دالة التشفير مفعلة بالنظام
+    let hashedCur = curPass;
+    let finalPasswordValue = newPass;
+    if (typeof window.hashPassword === 'function') {
+      if (curPass) hashedCur = await window.hashPassword(curPass);
+      finalPasswordValue = await window.hashPassword(newPass);
+    } else if (typeof window.sha256Hex === 'function') {
+      if (curPass) hashedCur = await window.sha256Hex(curPass);
+      finalPasswordValue = await window.sha256Hex(newPass);
+    }
+
+    if (curPass && data.password_hash && data.password_hash !== curPass && data.password_hash !== hashedCur && data.temp_code !== curPass) {
       return alert('❌ كلمة السر الحالية غير صحيحة.');
     }
 
     const { data: updatedRows, error } = await window.supabaseClient
       .from('users_profiles')
-      .update({ password_hash: newPass, temp_code: null, must_change_password: false })
+      .update({ password_hash: finalPasswordValue, temp_code: null, must_change_password: false })
       .eq('id', data.id)
       .select();
 
     if (error) return alert('❌ تعذر تحديث كلمة السر: ' + error.message);
     if (!updatedRows || updatedRows.length === 0) {
-      return alert('⚠️ لم يتم حفظ التعديل بسبب سياسة الأمان (RLS) في Supabase. تأكد من تشغيل أمر CREATE POLICY الخاص بالتحديث.');
+      return alert('⚠️ لم يتم حفظ التعديل بسبب سياسة الأمان (RLS) في Supabase.');
     }
 
-    u.password_hash = newPass;
+    u.password_hash = finalPasswordValue;
     u.must_change_password = false;
     window.currentUser = u;
     sessionStorage.setItem('hf_current_user', JSON.stringify(u));
@@ -1524,8 +1535,9 @@ window.hasStaffPermission = function(permKey) {
     document.getElementById('adm-cur-pass').value = '';
     document.getElementById('adm-new-pass').value = '';
     document.getElementById('adm-conf-pass').value = '';
-    alert('✅ تم تغيير كلمة المرور وحفظها في قاعدة البيانات بنجاح. يمكنك الدخول بها الآن.');
+    alert('✅ تم تغيير كلمة المرور وحفظها بنجاح. يمكنك الدخول بها الآن.');
   };
+
 
   window.adminIssueMemberTempCode = async function(userId, email, fullName, phone) {
     if (!isCurrentUserAdmin()) return alert('⛔ إرسال الرمز المؤقت للأعضاء متاح للأدمن فقط.');
