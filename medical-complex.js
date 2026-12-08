@@ -305,6 +305,49 @@
         </div>
         <div id="medical-sub-view-host"></div>
       </div>`;
+        // إخفاء إعدادات الظهور والأزرار الداخلية غير المصرح بها عن غير الأدمن
+    const isAdm = (window.currentUser && String(window.currentUser.role || '').toLowerCase() === 'admin') ||
+                  (String(window.currentUser?.email || '').toLowerCase() === 'alhafiz52025@gmail.com');
+
+    if (!isAdm) {
+      const hasP = (k) => typeof window.hasStaffPermission === 'function' && window.hasStaffPermission(k);
+
+      // 1. إخفاء صندوق إعدادات الظهور للجمهور بالكامل
+      const pubBtn = document.querySelector('button[onclick*="saveMedicalPublicSettings"]');
+      if (pubBtn) {
+        const pubCard = pubBtn.closest('div[style*="background"]');
+        if (pubCard) pubCard.classList.add('hidden');
+      }
+
+      // 2. إخفاء الأزرار الفرعية غير المصرح بها
+      const rules = [
+        { sel: 'button[onclick*="switchMedicalSubView(\'tickets\')"]', ok: () => hasP('med_reception') || hasP('med_triage') || hasP('med_clinic') || hasP('med_lab_rad') || hasP('med_pharmacy') },
+        { sel: 'button[onclick*="switchMedicalSubView(\'surgery\')"]', ok: () => hasP('med_surgery_wards') },
+        { sel: 'button[onclick*="switchMedicalSubView(\'dialysis\')"]', ok: () => hasP('med_surgery_wards') },
+        { sel: 'button[onclick*="switchMedicalSubView(\'pharmacy\')"]', ok: () => hasP('med_pharmacy') },
+        { sel: 'button[onclick*="switchMedicalSubView(\'halls\')"]', ok: () => hasP('med_reception') },
+        { sel: 'button[onclick*="switchMedicalSubView(\'protocols\')"]', ok: () => hasP('med_clinic') || hasP('med_triage') },
+        { sel: 'button[onclick*="switchMedicalSubView(\'sterilization\')"]', ok: () => hasP('med_surgery_wards') || hasP('med_triage') },
+        { sel: 'button[onclick*="renderPatientMedicalRecordSearch"]', ok: () => hasP('med_view_history') || hasP('med_clinic') },
+        { sel: 'button[onclick*="renderAdvancedMedicalReports"]', ok: () => hasP('med_reports') },
+        { sel: 'button[onclick*="renderPatientArchivePortal"]', ok: () => hasP('med_doc_requests') || hasP('med_lab_rad') || hasP('med_clinic') },
+        { sel: '#btn-med-shared-screen', ok: () => hasP('shared_cases') || hasP('med_waiting_screen') || hasP('med_doc_requests') }
+      ];
+
+      rules.forEach(r => {
+        const el = document.querySelector(r.sel);
+        if (el && !r.ok()) el.classList.add('hidden');
+      });
+
+      // 3. إخفاء نموذج إصدار تذكرة جديدة (شباك الاستقبال) إذا لم يكن لديه صلاحية استقبال
+      if (!hasP('med_reception')) {
+        setTimeout(() => {
+          const recBtn = document.querySelector('button[onclick*="createMedicalTicket"]');
+          const recCard = recBtn?.closest('div[style*="background"]');
+          if (recCard) recCard.classList.add('hidden');
+        }, 150);
+      }
+    }
     window.switchMedicalSubView('tickets');
   };
 
