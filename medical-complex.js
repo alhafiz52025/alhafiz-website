@@ -1559,6 +1559,7 @@
   };
 
   // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي تلقائياً عند كل تحديث
+   // تطبيق الصلاحيات الصارم داخل شاشة المجمع الطبي ولوحة الموظف تلقائياً
   function enforceMedicalComplexPermissions() {
     const medTab = document.getElementById('admin-tab-medical');
     if (!medTab || medTab.classList.contains('hidden')) return;
@@ -1575,6 +1576,18 @@
     const perms = Array.isArray(u.permissions) ? u.permissions : [];
     const hasP = (k) => perms.includes(k);
 
+    // 0. إخفاء بطاقات إحصائيات الحالات الخيرية الأربعة عن غير المصرح لهم بالحالات
+    if (!hasP('cases_view') && !hasP('cases_edit') && !hasP('cases_approve')) {
+      const statsRow = document.getElementById('stat-card-total')?.closest('.grid-4');
+      if (statsRow) statsRow.style.display = 'none';
+    }
+
+    // 0.1 تغيير عنوان المجمع الإداري إلى عنوان تشغيلي خاص بالموظف
+    const medHeading = medTab.querySelector('h3');
+    if (medHeading && (medHeading.textContent || '').includes('التحكم في العرض')) {
+      medHeading.textContent = '🏥 بوابة العمل التشغيلي بالمجمع الطبي';
+    }
+
     // 1. إخفاء بطاقة إعدادات الظهور للجمهور بالكامل عن غير الأدمن
     const pubSaveBtn = medTab.querySelector('button[onclick*="saveMedicalComplexConfig"]');
     if (pubSaveBtn) {
@@ -1582,7 +1595,7 @@
       if (pubCard && pubCard !== medTab) pubCard.style.display = 'none';
     }
 
-    // 2. ربط كل زر في المجمع الطبي بصلاحيته الحصرية فقط دون أي توسيع أو وراثة غير ممنوحة من الأدمن
+    // 2. ربط كل زر في المجمع الطبي بصلاحيته الحصرية فقط
     const btnRules = [
       { sel: 'button[onclick*="switchMedicalSubView(\'tickets\')"]', ok: () => hasP('med_reception') || hasP('med_triage') || hasP('med_clinic') || hasP('med_lab_rad') || hasP('med_pharmacy') },
       { sel: 'button[onclick*="switchMedicalSubView(\'surgery\')"]', ok: () => hasP('med_surgery_wards') },
@@ -1626,16 +1639,10 @@
         btn.style.display = allowed ? '' : 'none';
       });
 
-      // إخفاء زر النداء إذا لم يكن لديه صلاحية شاشة الانتظار أو العيادة أو الاستقبال
       host.querySelectorAll('button[onclick*="callPatientToDepartment"]').forEach(btn => {
         btn.style.display = (hasP('med_waiting_screen') || hasP('med_clinic') || hasP('med_reception')) ? '' : 'none';
       });
-          const medHeading = medTab.querySelector('h3, h4');
-    if (medHeading && (medHeading.textContent || '').includes('التحكم في العرض')) {
-      medHeading.textContent = '🏥 بوابة العمل التشغيلي بالمجمع الطبي';
-    }
 
-      // إخفاء زر التعديل إذا لم يكن لديه med_edit_tickets
       host.querySelectorAll('.btn-edit-med-tk').forEach(btn => {
         btn.style.display = hasP('med_edit_tickets') ? '' : 'none';
       });
