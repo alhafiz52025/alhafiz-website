@@ -1630,6 +1630,10 @@
       host.querySelectorAll('button[onclick*="callPatientToDepartment"]').forEach(btn => {
         btn.style.display = (hasP('med_waiting_screen') || hasP('med_clinic') || hasP('med_reception')) ? '' : 'none';
       });
+          const medHeading = medTab.querySelector('h3, h4');
+    if (medHeading && (medHeading.textContent || '').includes('التحكم في العرض')) {
+      medHeading.textContent = '🏥 بوابة العمل التشغيلي بالمجمع الطبي';
+    }
 
       // إخفاء زر التعديل إذا لم يكن لديه med_edit_tickets
       host.querySelectorAll('.btn-edit-med-tk').forEach(btn => {
