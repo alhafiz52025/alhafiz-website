@@ -5383,4 +5383,71 @@ window.renderAdminPartnersAndVolunteersTab();
     };
     return extraRoles[role] || (typeof origGetRoleAr === 'function' ? origGetRoleAr(role) : role);
   };
+  // إضافة أزرار برنامج سطح المكتب وغرفة العمليات الحية تلقائياً داخل لوحة التحكم
+window.openAdminLiveOperationsRoom = function() {
+  const modal = document.getElementById('policy-modal');
+  const body = document.getElementById('policy-modal-body');
+  if (!modal || !body) return;
+
+  const renderOps = () => {
+    const db = typeof getDB === 'function' ? getDB() : {};
+    const tickets = (db.medical_tickets || []).filter(t => t.status !== 'completed' && t.status !== 'cancelled');
+    const pendingCases = (db.cases || []).filter(c => c.status === 'pending' || c.status === 'new');
+    const recentDon = (db.donations || []).slice(-5).reverse();
+    const queueCount = JSON.parse(localStorage.getItem('hf_offline_sync_queue_v1') || '[]').length;
+
+    body.innerHTML = `
+      <div style="border-bottom:2px solid #047857; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0; color:#064e3b;">📡 غرفة العمليات الحية — مؤسسة الحافظ</h3>
+        <span style="background:#dcfce7; color:#166534; padding:4px 10px; border-radius:20px; font-size:12px; font-weight:800;">🟢 بث حي لحظي (${new Date().toLocaleTimeString('ar-EG')})</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:16px;">
+        <div class="card" style="margin:0; text-align:center; border-top:4px solid #0284c7;">
+          <small style="color:#64748b;">تذاكر العيادات النشطة الآن</small>
+          <strong style="display:block; font-size:22px; color:#0284c7;">${tickets.length}</strong>
+        </div>
+        <div class="card" style="margin:0; text-align:center; border-top:4px solid #d97706;">
+          <small style="color:#64748b;">طلبات مساعدة بانتظار المراجعة</small>
+          <strong style="display:block; font-size:22px; color:#d97706;">${pendingCases.length}</strong>
+        </div>
+        <div class="card" style="margin:0; text-align:center; border-top:4px solid #16a34a;">
+          <small style="color:#64748b;">حركات معلقة للمزامنة السحابية</small>
+          <strong style="display:block; font-size:22px; color:#16a34a;">${queueCount}</strong>
+        </div>
+      </div>
+      <h4 style="color:#064e3b; margin:10px 0 6px;">🏥 حركة العيادات والصيدلية والمختبر الآن:</h4>
+      <div style="max-height:180px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:8px; padding:8px; margin-bottom:14px; font-size:12.5px;">
+        ${tickets.length ? tickets.map(t => `<div style="padding:6px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span><b>${t.patient_name || 'مراجع'}</b> — ${t.clinic || t.service_type || 'كشف'}</span><span style="color:#047857; font-weight:700;">${t.status || 'بالانتظار'}</span></div>`).join('') : '<p style="color:#64748b; margin:4px;">لا توجد تذاكر نشطة في هذه اللحظة.</p>'}
+      </div>
+      <h4 style="color:#064e3b; margin:10px 0 6px;">💚 أحدث 5 تبرعات مسجلة:</h4>
+      <div style="border:1px solid #e2e8f0; border-radius:8px; padding:8px; font-size:12.5px;">
+        ${recentDon.length ? recentDon.map(d => `<div style="padding:6px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span>${d.donor_name || 'فاعل خير'} (${d.project || 'عام'})</span><strong style="color:#16a34a;">${d.amount || 0} ج.م</strong></div>`).join('') : '<p style="color:#64748b; margin:4px;">لا توجد تبرعات مسجلة بعد.</p>'}
+      </div>
+    `;
+  };
+
+  renderOps();
+  modal.classList.remove('hidden');
+  clearInterval(window.__hfLiveOpsTimer);
+  window.__hfLiveOpsTimer = setInterval(() => {
+    if (!modal.classList.contains('hidden')) renderOps();
+    else clearInterval(window.__hfLiveOpsTimer);
+  }, 4000);
+};
+
+// حقن شريط الأدوات السريع تلقائياً داخل لوحة التحكم عند ظهورها
+new MutationObserver(() => {
+  const dash = document.getElementById('dashboard-area');
+  if (!dash || dash.classList.contains('hidden') || document.getElementById('hf-live-ops-bar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'hf-live-ops-bar';
+  bar.className = 'no-print';
+  bar.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; padding:10px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:10px;';
+  bar.innerHTML = `
+    <button type="button" onclick="openAdminLiveOperationsRoom()" class="nav-btn" style="background:#dc2626; color:#fff; font-weight:800;">📡 غرفة العمليات الحية (مباشر)</button>
+    ${!window.__HF_DESKTOP_MODE ? '<a href="./desktop.html" target="_blank" class="nav-btn btn-gold" style="text-decoration:none; font-weight:800;">🖥️ فتح برنامج سطح المكتب المستقل</a>' : ''}
+  `;
+  dash.prepend(bar);
+}).observe(document.body, { childList: true, subtree: true, attributes: true });
+
 })();
