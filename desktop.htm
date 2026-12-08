@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="html-root">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منظومة العمل الموحدة | مؤسسة الحافظ للتنمية والخدمات</title>
+  <link rel="manifest" href="./desktop-manifest.json">
+  <link rel="icon" href="./logo.jpg">
+  <link rel="stylesheet" href="./style.css?v=12">
+  <script>
+    window.__HF_DESKTOP_MODE = true;
+  </script>
+</head>
+<body style="background:#f1f5f9; min-height:100vh; margin:0;">
+  <!-- شريط علوي مبسط خاص ببرنامج سطح المكتب -->
+  <header class="no-print" style="background:#064e3b; color:#fff; padding:10px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; box-shadow:0 2px 10px rgba(0,0,0,0.15);">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <img src="./logo.jpg" alt="مؤسسة الحافظ" style="width:42px; height:42px; border-radius:10px; object-fit:contain; background:#fff; padding:2px;">
+      <div>
+        <strong style="font-size:15px; display:block;">منظومة العمل الموحدة — مؤسسة الحافظ للتنمية والخدمات</strong>
+        <small style="font-size:11.5px; color:#a7f3d0;">بوابة العاملين والطاقم الطبي ومجلس الأمناء (مربوطة لحظياً بالشبكة)</small>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button type="button" id="btn-install-desktop-exe" class="nav-btn btn-gold hidden" style="font-size:12px; font-weight:800;">🖥️ تثبيت كبرنامج على سطح المكتب</button>
+      <button type="button" onclick="toggleDarkMode()" class="nav-btn" style="background:rgba(255,255,255,0.15); color:#fff; font-size:12px;">🌓 المظهر</button>
+    </div>
+  </header>
+  <main class="container" style="max-width:1280px; margin:20px auto; padding:0 14px;">
+    <!-- شاشة الدخول الفورية -->
+    <div id="login-box" class="card" style="max-width:440px; margin:40px auto; border-top:5px solid #047857; box-shadow:0 12px 30px rgba(0,0,0,0.08);">
+      <div style="text-align:center; margin-bottom:14px;">
+        <img src="./logo.jpg" alt="مؤسسة الحافظ" style="width:68px; height:68px; border-radius:14px; object-fit:contain; margin-bottom:6px;">
+        <h3 style="margin:0; color:#064e3b; font-size:18px;">🔐 تسجيل الدخول لمنظومة العمل</h3>
+        <small style="color:#64748b;">أدخل الكود الوظيفي أو البريد الإلكتروني وكلمة المرور</small>
+      </div>
+      <form onsubmit="event.preventDefault(); loginUser();">
+        <label>الكود الوظيفي أو البريد الإلكتروني *</label>
+        <input type="text" id="login-email" autocomplete="username" placeholder="مثال: PHM-101 أو alhafiz52025@gmail.com" required>
+        <label>كلمة المرور *</label>
+        <input type="password" id="login-pass" autocomplete="current-password" placeholder="••••••••" required>
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px; margin:6px 0 12px; cursor:pointer;">
+          <input type="checkbox" id="login-remember-email" checked style="width:auto; margin:0;"> تذكر الكود الوظيفي على هذا الجهاز
+        </label>
+        <div style="display:flex; gap:8px;">
+          <button type="submit" class="action-btn" style="flex:2; font-weight:800;">دخول للوحة العمل ➔</button>
+          <button type="button" onclick="openForgotPasswordFlow()" class="nav-btn" style="flex:1; background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; font-size:12px;">🔑 نسيت كلمة السر</button>
+        </div>
+      </form>
+
+      <!-- مربع التحقق الثنائي 2FA -->
+      <div id="login-2fa-box" class="hidden" style="background:#ecfdf5; border:1px solid #10b981; padding:12px; border-radius:10px; margin-top:12px;">
+        <p id="login-2fa-hint" style="font-size:12px; color:#064e3b; margin-bottom:8px;"></p>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <button type="button" onclick="send2FACodeToWhatsApp()" class="nav-btn btn-gold" style="flex:1; justify-content:center; font-size:12px;">💬 إرسال للواتساب</button>
+          <button type="button" onclick="send2FACodeToEmail()" class="nav-btn" style="flex:1; justify-content:center; background:#1d4ed8; color:#fff; font-size:12px;">✉️ إرسال للبريد</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input id="login-otp-input" maxlength="6" placeholder="الرمز (6 أرقام)" style="margin:0; text-align:center; font-weight:800; letter-spacing:3px;">
+          <button type="button" onclick="complete2FALogin()" class="action-btn">تأكيد</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- مساحة لوحة العمل الخاصة بكل موظف أو الأدمن -->
+    <div id="dashboard-area" class="hidden"></div>
+  </main>
+
+  <!-- نافذة الإجراءات المنبثقة المشتركة -->
+  <div id="policy-modal" class="hidden" style="position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:9999; display:flex; align-items:center; justify-content:center; padding:14px;">
+    <div style="background:var(--card-bg,#fff); color:var(--text-color,#0f172a); max-width:780px; width:100%; max-height:90vh; overflow-y:auto; border-radius:14px; padding:18px; position:relative;">
+      <button type="button" onclick="closePolicyModal()" class="nav-btn" style="position:sticky; top:0; float:left; background:#dc2626; color:#fff; padding:4px 10px;">✕ إغلاق</button>
+      <div id="policy-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- مكتبات الاتصال ومحركات المنظومة -->
+  <script src="https://jsdelivr.net"></script>
+  <script src="./config.js?v=16"></script>
+  <script src="./egypt-data.js?v=10"></script>
+  <script src="./medical-catalog.js?v=10"></script>
+  <script src="./projects-and-installments.js?v=10"></script>
+  <script src="./app-core.js?v=56"></script>
+  <script src="./medical-complex.js?v=17"></script>
+  <script src="./medical-reports.js?v=10"></script>
+  <script src="./field-and-clinic-addons.js?v=10"></script>
+  <script src="./dashboards.js?v=128"></script>
+  <script src="./hr-payroll-dashboard.js?v=10"></script>
+  <script src="./offline-realtime-engine.js?v=6"></script>
+  <script src="./security-hardening.js?v=12"></script>
+
+  <script>
+    // زر تثبيت برنامج الديسك توب كأيقونة مستقلّة على ويندوز
+    let desktopInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      desktopInstallPrompt = e;
+      const btn = document.getElementById('btn-install-desktop-exe');
+      if (btn) {
+        btn.classList.remove('hidden');
+        btn.onclick = async () => {
+          if (!desktopInstallPrompt) return;
+          desktopInstallPrompt.prompt();
+          await desktopInstallPrompt.userChoice;
+          btn.classList.add('hidden');
+        };
+      }
+    });
+  </script>
+</body>
+</html>
