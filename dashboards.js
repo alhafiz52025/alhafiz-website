@@ -4226,66 +4226,94 @@ window.hasStaffPermission = function(permKey) {
     }
   };
 
-   window.openPartnerRegister = function() {
+     window.openPartnerRegister = function() {
     document.getElementById('login-box')?.classList.add('hidden');
     const box = document.getElementById('partner-register-box');
     if (!box) return;
     box.classList.remove('hidden');
     box.innerHTML = `
       <h4 style="color:var(--primary-dark); margin-top:0;">+ طلب انضمام جديد للمنظومة</h4>
-      <select id="req-role">
-        <optgroup label="🏛️ العمل الخيري والإدارة">
-          <option value="researcher">باحث ميداني</option>
-          <option value="volunteer">متطوع</option>
-          <option value="partner">جهة شريكة / جمعية</option>
-          <option value="donor">جهة مانحة</option>
-        </optgroup>
-        <optgroup label="🏥 الطاقم الطبي والفني">
-          <option value="med_doctor">طبيب معالج</option>
-          <option value="med_nurse">تمريض وفرز طبي</option>
-          <option value="med_reception">موظف استقبال وخزينة</option>
-          <option value="med_lab">أخصائي معمل وأشعة</option>
-          <option value="med_pharmacist">صيدلي</option>
-          <option value="med_accountant">محاسب طبي ورواتب</option>
-        </optgroup>
-        <optgroup label="🛠️ الخدمات المعاونة والتشغيل">
-          <option value="srv_security">أمن وحراسة</option>
-          <option value="srv_cleaner">عامل نظافة وتعقيم</option>
-          <option value="srv_buffet">عامل بوفيه وضيافة</option>
-          <option value="srv_driver">سائق / مندوب تحصيل</option>
-          <option value="srv_maintenance">فني صيانة وتشغيل</option>
-        </optgroup>
-      </select>
-      <input id="req-name" placeholder="الاسم الكامل أو اسم الجهة *">
-      <input id="req-phone" maxlength="11" placeholder="رقم الهاتف / واتساب (11 رقم) *">
-      <input id="req-email" type="email" placeholder="البريد الإلكتروني (إلزامي) *">
-      <input id="req-pass" type="password" placeholder="كلمة المرور المقترحة *">
-      <button type="button" onclick="submitNewMembershipRequest()" class="action-btn" style="width:100%; margin-bottom:8px;">إرسال طلب الانضمام (بانتظار الاعتماد)</button>
-      <button type="button" onclick="location.reload()" class="nav-btn" style="width:100%;">رجوع</button>`;
+      <form onsubmit="event.preventDefault(); submitNewMembershipRequest();">
+        <select id="req-role">
+          <optgroup label="🏛️ العمل الخيري والإدارة">
+            <option value="researcher">باحث ميداني</option>
+            <option value="volunteer">متطوع</option>
+            <option value="partner">جهة شريكة / جمعية</option>
+            <option value="donor">جهة مانحة</option>
+          </optgroup>
+          <optgroup label="🏥 الطاقم الطبي والفني">
+            <option value="med_doctor">طبيب معالج</option>
+            <option value="med_nurse">تمريض وفرز طبي</option>
+            <option value="med_reception">موظف استقبال وخزينة</option>
+            <option value="med_lab">أخصائي معمل وأشعة</option>
+            <option value="med_pharmacist">صيدلي</option>
+            <option value="med_accountant">محاسب طبي ورواتب</option>
+          </optgroup>
+          <optgroup label="🛠️ الخدمات المعاونة والتشغيل">
+            <option value="srv_security">أمن وحراسة</option>
+            <option value="srv_cleaner">عامل نظافة وتعقيم</option>
+            <option value="srv_buffet">عامل بوفيه وضيافة</option>
+            <option value="srv_driver">سائق / مندوب تحصيل</option>
+            <option value="srv_maintenance">فني صيانة وتشغيل</option>
+          </optgroup>
+        </select>
+        <input id="req-name" placeholder="الاسم الكامل أو اسم الجهة *" required>
+        <input id="req-job" placeholder="التخصص الطبي / المؤهل / المسمى الوظيفي">
+        <input id="req-phone" maxlength="11" placeholder="رقم الهاتف / واتساب (11 رقم) *" required>
+        <input id="req-email" type="email" autocomplete="username" placeholder="البريد الإلكتروني (إلزامي) *" required>
+        <input id="req-pass" type="password" autocomplete="new-password" placeholder="كلمة المرور المقترحة *" required>
+        <button type="submit" class="action-btn" style="width:100%; margin-bottom:8px;">إرسال طلب الانضمام (بانتظار الاعتماد)</button>
+        <button type="button" onclick="location.reload()" class="nav-btn" style="width:100%;">رجوع</button>
+      </form>`;
   };
 
-  window.submitNewMembershipRequest = async function() {
+    window.submitNewMembershipRequest = async function() {
     const role = document.getElementById('req-role')?.value || 'researcher';
     const full_name = (document.getElementById('req-name')?.value || '').trim();
+    const job_title = (document.getElementById('req-job')?.value || '').trim();
     const phone = (document.getElementById('req-phone')?.value || '').trim();
     const email = (document.getElementById('req-email')?.value || '').trim().toLowerCase();
     const password_hash = (document.getElementById('req-pass')?.value || '').trim();
-    if (!full_name || !phone || !email || !password_hash) return alert('⚠️ استكمل جميع الحقول بما فيها البريد الإلكتروني ورقم الهاتف.');
-    if (!/^01[0125]\d{8}$/.test(phone)) return alert('⚠️ رقم الهاتف يجب أن يتكون من 11 رقماً يبدأ بـ 01.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return alert('⚠️ يرجى إدخال بريد إلكتروني صحيح.');
 
-    const member_code = 'MEM-' + Math.floor(1000 + Math.random() * 9000);
+    if (!full_name || !phone || !email || !password_hash) {
+      return alert('⚠️ استكمل جميع الحقول الأساسية بما فيها البريد الإلكتروني ورقم الهاتف.');
+    }
+    if (!/^01[0125]\d{8}$/.test(phone)) {
+      return alert('⚠️ رقم الهاتف يجب أن يتكون من 11 رقماً يبدأ بـ 01.');
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return alert('⚠️ يرجى إدخال بريد إلكتروني صحيح.');
+    }
+
+    const prefixMap = {
+      volunteer: 'VOL', partner: 'PRT', donor: 'DNR', researcher: 'RES',
+      med_doctor: 'DOC', med_nurse: 'NRS', med_reception: 'REC',
+      med_lab: 'LAB', med_pharmacist: 'PHM', med_accountant: 'ACC',
+      srv_security: 'SEC', srv_cleaner: 'CLN', srv_buffet: 'BUF',
+      srv_driver: 'DRV', srv_maintenance: 'MNT'
+    };
+    const member_code = (prefixMap[role] || 'MEM') + '-' + Math.floor(1000 + Math.random() * 9000);
+
     const { error } = await window.supabaseClient.from('users_profiles').insert([{
-      member_code, full_name, phone, email, password_hash, role, account_status: 'pending'
+      member_code,
+      full_name,
+      job_title,
+      phone,
+      email,
+      password_hash,
+      role,
+      account_status: 'pending'
     }]);
     if (error) return alert('❌ خطأ: ' + error.message);
 
     const officialWhatsApp = (window.FOUNDATION_CONFIG && window.FOUNDATION_CONFIG.whatsappPhone) || '01000880156';
-    const noticeMsg =
-      `مؤسسة الحافظ للتنمية والخدمات (واتساب رسمي: ${officialWhatsApp})\n` +
-      `تم استلام طلب انضمامكم بنجاح بكود (${member_code}) وهو قيد المراجعة.\n` +
-      `الاسم: ${full_name}\n` +
-      `البريد الإلكتروني: ${email}`;
+    const noticeMsg = [
+      `مؤسسة الحافظ للتنمية والخدمات (واتساب رسمي: ${officialWhatsApp})`,
+      `تم استلام طلب انضمامكم بنجاح بكود (${member_code}) وهو قيد المراجعة والاعتماد.`,
+      `الاسم: ${full_name}`,
+      job_title ? `التخصص / الوظيفة: ${job_title}` : '',
+      `البريد الإلكتروني: ${email}`
+    ].filter(Boolean).join('\n');
 
     await sendDualChannelNotice({
       phone,
@@ -4294,9 +4322,10 @@ window.hasStaffPermission = function(permKey) {
       message: noticeMsg
     });
 
-    alert('✅ تم إرسال طلب الانضمام وحفظه في قاعدة البيانات بنجاح.');
+    alert('✅ تم إرسال طلب الانضمام وحفظه في قاعدة البيانات بنجاح. سيتم مراجعته وتفعيله من الإدارة.');
     location.reload();
   };
+
     // === إضافات الإدارة المتكاملة: التبرعات + الحملة المباشرة + الشركاء + المتطوعون + النسخ الاحتياطي والاستعادة ===
   window.ALL_ADMIN_DONATIONS = window.ALL_ADMIN_DONATIONS || [];
   window.ALL_ADMIN_VOLUNTEERS = window.ALL_ADMIN_VOLUNTEERS || [];
