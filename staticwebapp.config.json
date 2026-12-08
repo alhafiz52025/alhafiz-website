@@ -4,6 +4,10 @@
     {
       "route": "/waiting-screen",
       "allowedRoles": ["anonymous"]
+    },
+    {
+      "route": "/desktop",
+      "allowedRoles": ["anonymous"]
     }
   ],
   "navigationFallback": {
@@ -11,6 +15,8 @@
     "exclude": [
       "/waiting-screen",
       "/waiting-screen.html",
+      "/desktop",
+      "/desktop.html",
       "*.{js,css,jpg,png,json,svg,ico}"
     ]
   },
