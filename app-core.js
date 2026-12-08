@@ -853,7 +853,7 @@
   window.loginUser = async function() {
     const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
     const pass = (document.getElementById('login-pass')?.value || '').trim();
-    if (!email || !pass) return alert('⚠️ يرجى إدخال البريد الإلكتروني وكلمة المرور.');
+    if (!email || !pass) return alert('⚠️ يرجى إدخال الكود الوظيفي أو البريد الإلكتروني وكلمة المرور.');
     if (!hasDbClient() || typeof window.supabaseClient.rpc !== 'function') return alert('❌ تعذر الاتصال بقاعدة البيانات.');
 
     const { data, error } = await window.supabaseClient.rpc('verify_staff_credentials', { p_email: email, p_pass: pass });
