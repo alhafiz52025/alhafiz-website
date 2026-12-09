@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "net.azurewebsites.alhafiz_eg.twa",
-        "sha256_cert_fingerprints": ["5D:F2:56:6B:DC:BB:C6:0E:4B:EC:22:1B:60:55:83:E0:E9:0A:D4:B9:06:06:34:C2:97:BB:22:67:1C:7C:A9:72"]
+        "package_name": "dev.pages.alhafiz_eg.twa",
+        "sha256_cert_fingerprints": ["E6:FE:85:F3:62:63:3E:86:C4:8B:5F:48:BC:7E:C1:C3:A0:7C:3A:AD:99:CE:C0:59:88:83:5D:AB:38:2B:74:C9"]
       }
     }]
