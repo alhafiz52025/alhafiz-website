@@ -2,7 +2,7 @@
   "name": "منظومة عمل مؤسسة الحافظ للتنمية والخدمات",
   "short_name": "منظومة الحافظ",
   "description": "برنامج سطح المكتب الموحد للعاملين والطاقم الطبي ومجلس الأمناء",
-  "start_url": "./desktop.htm1",
+  "start_url": "./desktop.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#064e3b",
