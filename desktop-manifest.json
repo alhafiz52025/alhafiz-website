@@ -1,14 +1,17 @@
 {
+  "id": "/desktop",
   "name": "منظومة عمل مؤسسة الحافظ للتنمية والخدمات",
   "short_name": "منظومة الحافظ",
   "description": "برنامج سطح المكتب الموحد للعاملين والطاقم الطبي ومجلس الأمناء",
-  "start_url": "./desktop.htm1",
-  "scope": "./",
+  "start_url": "/desktop",
+  "scope": "/desktop",
   "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
   "background_color": "#064e3b",
   "theme_color": "#064e3b",
   "icons": [
-    { "src": "./logo.jpg", "sizes": "192x192", "type": "image/jpeg" },
-    { "src": "./logo.jpg", "sizes": "512x512", "type": "image/jpeg" }
+    { "src": "/logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }
