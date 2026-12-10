@@ -156,7 +156,7 @@
   </footer>
 
   <script src="config.js"></script>
-  <script>
+    <script>
     const DEFAULT_TICKER = '🏥 أهلاً بكم في المجمع الطبي لمؤسسة الحافظ بإهناسيا • 🩺 يرجى متابعة رقم التذكرة واسم العيادة • 💊 التحويل للصيدلية أو المعمل يتم بنفس رقم التذكرة.';
     const unitFilter = new Set((new URLSearchParams(location.search).get('units') || '').split(',').map(s => s.trim()).filter(Boolean));
 
@@ -171,7 +171,8 @@
     ));
 
     const updateClock = () => {
-      document.getElementById('live-clock').textContent = new Date().toLocaleTimeString('ar-EG');
+      const el = document.getElementById('live-clock');
+      if (el) el.textContent = new Date().toLocaleTimeString('ar-EG');
     };
     updateClock();
     setInterval(updateClock, 1000);
@@ -209,15 +210,15 @@
       let txt = baseTickerText;
       if (activeAlert && activeAlert.message) {
         const isEmerg = activeAlert.kind === 'emergency';
-        bar.style.background = isEmerg ? '#991b1b' : '#92400e';
-        badge.textContent = isEmerg ? 'تنبيه طارئ' : (activeAlert.unit_name || 'تنبيه');
+        if (bar) bar.style.background = isEmerg ? '#991b1b' : '#92400e';
+        if (badge) badge.textContent = isEmerg ? 'تنبيه طارئ' : (activeAlert.unit_name || 'تنبيه');
         const endStr = activeAlert.expires_at
           ? ' • ينتهي ' + new Date(activeAlert.expires_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
           : '';
         txt = activeAlert.message + endStr;
       } else {
-        bar.style.background = '#064e3b';
-        badge.textContent = 'المجمع الطبي';
+        if (bar) bar.style.background = '#064e3b';
+        if (badge) badge.textContent = 'المجمع الطبي';
       }
 
       document.querySelectorAll('.ticker-copy').forEach((el) => { el.textContent = txt; });
@@ -271,61 +272,78 @@
       void card.offsetWidth;
       card.classList.add('blink');
 
-recentCalls = [{ ticketCode, queueLabel, clinicName }, ...recentCalls.filter(c => c.ticketCode !== ticketCode)].slice(0, 5);
-document.getElementById('history-list').innerHTML = recentCalls.map(c =>  <div class="history-item"> <div> <strong style="font-size:21px; display:block;">${esc(c.ticketCode)}</strong> <span style="color:#94a3b8; font-size:15px;">${esc(c.clinicName)}</span> </div> <div style="background:#facc15; color:#0f172a; font-size:22px; font-weight:900; padding:6px 14px; border-radius:10px;">${esc(c.queueLabel)}</div> </div>).join('');
-playChimeAndSpeak(ticketCode, queueLabel, clinicName);
-}
-async function syncSettingsTicker() {
-const rows = await restGet('site_settings?id=eq.1&select=waiting_ticker_text');
-const txt = Array.isArray(rows) && rows[0]?.waiting_ticker_text ? String(rows[0].waiting_ticker_text).trim() : '';
-baseTickerText = txt || DEFAULT_TICKER;
-applyTicker();
-}
-async function syncHallAndTickets() {
-const events = await restGet('hall_events?active=eq.true&order=created_at.desc&limit=20');
-if (Array.isArray(events)) {
-const scoped = unitFilter.size ? events.filter(e => e.kind === 'emergency' || unitFilter.has(e.unit_code)) : events;
-const now = Date.now();
-const alerts = scoped.filter(e => (e.kind === 'emergency' || e.kind === 'notice') && (!e.expires_at || new Date(e.expires_at).getTime() > now));
-activeAlert = alerts.find(e => e.kind === 'emergency') || alerts[0] || null;
-applyTicker();
-const latestEventCall = scoped.find(e => e.kind === 'call' && e.ticket_code);
-if (latestEventCall) {
-renderCallOnScreen({
-ticket_code: latestEventCall.ticket_code,
-queue_number: latestEventCall.ticket_code,
-clinic_name: latestEventCall.unit_name,
-called_at: latestEventCall.created_at
-});
-return;
-}
-}
-const today = new Date().toISOString().slice(0, 10);
-const tickets = await restGet(medical_tickets?visit_date=eq.${today}&order=created_at.desc&limit=15);
-if (!Array.isArray(tickets)) return;
-const called = tickets
-.filter(r => r.vitals_json?.last_called_at)
-.sort((a, b) => String(b.vitals_json.last_called_at).localeCompare(String(a.vitals_json.last_called_at)));
-const latest = called[0];
-if (latest) {
-renderCallOnScreen({
-ticket_code: latest.ticket_code,
-queue_number: latest.queue_number,
-clinic_name: latest.vitals_json.last_called_dept || latest.specialty_or_service || 'العيادة',
-called_at: latest.vitals_json.last_called_at
-});
-}
-}
-applyTicker();
-function startWaitingScreen() {
-soundReady = true;
-document.getElementById('sound-overlay').style.display = 'none';
-const bc = new BroadcastChannel('alhafiz_waiting_screen');
-bc.onmessage = (ev) => {
-if (ev.data?.type === 'CALL_PATIENT') renderCallOnScreen(ev.data.payload);
-};
-syncSettingsTicker();
-syncHallAndTickets();
-setInterval(syncSettingsTicker, 15000);
-setInterval(syncHallAndTickets, 3000);
-}
+      recentCalls = [{ ticketCode, queueLabel, clinicName }, ...recentCalls.filter(c => c.ticketCode !== ticketCode)].slice(0, 5);
+      document.getElementById('history-list').innerHTML = recentCalls.map(c => `
+        <div class="history-item">
+          <div>
+            <strong style="font-size:21px; display:block;">${esc(c.ticketCode)}</strong>
+            <span style="color:#94a3b8; font-size:15px;">${esc(c.clinicName)}</span>
+          </div>
+          <div style="background:#facc15; color:#0f172a; font-size:22px; font-weight:900; padding:6px 14px; border-radius:10px;">${esc(c.queueLabel)}</div>
+        </div>`).join('');
+
+      playChimeAndSpeak(ticketCode, queueLabel, clinicName);
+    }
+
+    async function syncSettingsTicker() {
+      const rows = await restGet('site_settings?id=eq.1&select=waiting_ticker_text');
+      const first = Array.isArray(rows) ? rows[0] : null;
+      const txt = first && first.waiting_ticker_text ? String(first.waiting_ticker_text).trim() : '';
+      baseTickerText = txt || DEFAULT_TICKER;
+      applyTicker();
+    }
+
+    async function syncHallAndTickets() {
+      const events = await restGet('hall_events?active=eq.true&order=created_at.desc&limit=20');
+      if (Array.isArray(events)) {
+        const scoped = unitFilter.size ? events.filter(e => e.kind === 'emergency' || unitFilter.has(e.unit_code)) : events;
+        const now = Date.now();
+        const alerts = scoped.filter(e => (e.kind === 'emergency' || e.kind === 'notice') && (!e.expires_at || new Date(e.expires_at).getTime() > now));
+        activeAlert = alerts.find(e => e.kind === 'emergency') || alerts[0] || null;
+        applyTicker();
+
+        const latestEventCall = scoped.find(e => e.kind === 'call' && e.ticket_code);
+        if (latestEventCall) {
+          renderCallOnScreen({
+            ticket_code: latestEventCall.ticket_code,
+            queue_number: latestEventCall.ticket_code,
+            clinic_name: latestEventCall.unit_name,
+            called_at: latestEventCall.created_at
+          });
+          return;
+        }
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const tickets = await restGet(`medical_tickets?visit_date=eq.${today}&order=created_at.desc&limit=15`);
+      if (!Array.isArray(tickets)) return;
+      const called = tickets
+        .filter(r => r.vitals_json && r.vitals_json.last_called_at)
+        .sort((a, b) => String(b.vitals_json.last_called_at).localeCompare(String(a.vitals_json.last_called_at)));
+      const latest = called[0];
+      if (latest) {
+        renderCallOnScreen({
+          ticket_code: latest.ticket_code,
+          queue_number: latest.queue_number,
+          clinic_name: latest.vitals_json.last_called_dept || latest.specialty_or_service || 'العيادة',
+          called_at: latest.vitals_json.last_called_at
+        });
+      }
+    }
+
+    applyTicker();
+
+    window.startWaitingScreen = function() {
+      soundReady = true;
+      const overlay = document.getElementById('sound-overlay');
+      if (overlay) overlay.style.display = 'none';
+      const bc = new BroadcastChannel('alhafiz_waiting_screen');
+      bc.onmessage = (ev) => {
+        if (ev.data && ev.data.type === 'CALL_PATIENT') renderCallOnScreen(ev.data.payload);
+      };
+      syncSettingsTicker();
+      syncHallAndTickets();
+      setInterval(syncSettingsTicker, 15000);
+      setInterval(syncHallAndTickets, 3000);
+    };
+  </script>
