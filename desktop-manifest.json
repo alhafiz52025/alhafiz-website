@@ -1,10 +1,10 @@
 {
-  "id": "/desktop",
+   "id": "/desktop.html",
   "name": "منظومة عمل مؤسسة الحافظ للتنمية والخدمات",
   "short_name": "منظومة الحافظ",
   "description": "برنامج سطح المكتب الموحد للعاملين والطاقم الطبي ومجلس الأمناء",
-  "start_url": "/desktop",
-  "scope": "/desktop",
+  "start_url": "/desktop.html",
+  "scope": "/desktop.html",
   "display": "standalone",
   "dir": "rtl",
   "lang": "ar",
