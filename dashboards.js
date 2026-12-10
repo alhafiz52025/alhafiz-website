@@ -1759,17 +1759,20 @@ window.hasStaffPermission = function(permKey) {
       const box = document.createElement('div');
       box.className = 'hf-side-group';
       box.innerHTML = `<div class="hf-side-title">${window.escapeHtml(groupName)}</div>`;
-      btns.forEach((origBtn) => {
+            btns.forEach((origBtn) => {
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'hf-side-link' + (origBtn.classList.contains('btn-primary') ? ' is-active' : '');
         item.textContent = (origBtn.textContent || '').trim();
         item.onclick = () => {
+          rawTabs.forEach((b) => b.classList.remove('btn-primary'));
+          origBtn.classList.add('btn-primary');
           origBtn.click();
           window.syncAdminSidebarFromTabs(userObj);
         };
         box.appendChild(item);
       });
+
       side.appendChild(box);
     });
   };
