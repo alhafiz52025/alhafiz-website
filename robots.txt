@@ -1,3 +1,8 @@
 User-agent: *
 Allow: /
-Sitemap: https://alhafiz-eg.azurewebsites.net/sitemap.xml
+Disallow: /desktop
+Disallow: /desktop.html
+Disallow: /waiting-screen
+Disallow: /waiting-screen.html
+
+Sitemap: https://alhafiz-eg.pages.dev/sitemap.xml
