@@ -44,15 +44,37 @@
     return staffRoles.includes(role) || perms.length > 0;
   }
 
- // دالة موحدة لفحص الصلاحية (الأدمن يملك الصلاحية المطلقة تلقائياً)
-window.hasStaffPermission = function(permKey) {
-  const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+ window.hasStaffPermission = function(permKey, userObj) {
+  const u = getCurrentSessionUser(userObj);
   if (!u) return false;
-  const role = String(u.role || '').toLowerCase().trim();
-  if (['admin', 'super_admin', 'مدير', 'أدمن'].includes(role)) return true;
-  const perms = Array.isArray(u.permissions) ? u.permissions : [];
-  return perms.includes(permKey);
+  if (isSuperAdmin(u)) return true;
+
+  // توحيد قراءة الصلاحيات سواء كانت مخزنة في permissions أو perm_keys
+  const p1 = Array.isArray(u.permissions) ? u.permissions : [];
+  const p2 = Array.isArray(u.perm_keys) ? u.perm_keys : [];
+  const allPerms = new Set([...p1, ...p2]);
+
+  if (allPerms.has('*')) return true;
+
+  // ربط المرادفات لمنع تضارب التسميات بين التبويبات
+  const aliases = {
+    'cases.view': ['cases.view', 'cases_view', 'cases_edit', 'cases_approve'],
+    'complaints.view': ['complaints.view', 'cases_view'],
+    'members.view': ['members.view'],
+    'content.view': ['content.view', 'site_content'],
+    'official.view': ['official.view', 'minutes_archive'],
+    'donations.view': ['donations.view', 'donations_manage'],
+    'finance.view': ['finance.view', 'finance_manage'],
+    'payroll.view': ['payroll.view', 'payroll_manage'],
+    'system.archive': ['system.archive', 'minutes_archive']
+  };
+
+  const keysToCheck = aliases[permKey] || [permKey];
+  return keysToCheck.some(k => allPerms.has(k));
 };
+
+window.userHasPerm = window.hasStaffPermission;
+;
 
   window.logAdminAudit = async function(actionTitle, details = '') {
     try {
@@ -463,7 +485,7 @@ window.hasStaffPermission = function(permKey) {
     return `
       <div class="official-print-footer" style="border-top:1.5px solid #064e3b; padding-top:8px; display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#334155; width:100%; background:#fff;">
         <span style="text-align:right;">واتساب رسمي: ${c.phone_whatsapp || '01000880156'} | إدارة: ${c.phone_admin || '01155540066'}</span>
-        <span style="text-align:center; font-weight:700; color:#064e3b; direction:ltr;">https://alhafiz-eg.azurewebsites.net/</span>
+        <span style="text-align:center; font-weight:700; color:#064e3b; direction:ltr;">https://alhafiz-eg.pages.dev/</span>
         <span style="text-align:left; direction:ltr;">${c.admin_email || 'alhafiz52025@gmail.com'}</span>
       </div>`;
   };
@@ -1460,86 +1482,61 @@ window.hasStaffPermission = function(permKey) {
   };
 
   window.changeMemberOwnPassword = async function() {
-    const oldOrTemp = (document.getElementById('mem-temp-or-old')?.value || '').trim();
-    const newPass = (document.getElementById('mem-new-pass')?.value || '').trim();
-    if (!oldOrTemp || newPass.length < 6) return alert('⚠️ أدخل الرمز المؤقت/الحالي وكلمة سر جديدة لا تقل عن 6 أحرف.');
-    if (!window.supabaseClient || !window.currentUser) return;
+  const oldOrTemp = (document.getElementById('mem-temp-or-old')?.value || '').trim();
+  const newPass = (document.getElementById('mem-new-pass')?.value || '').trim();
+  if (!oldOrTemp || newPass.length < 6) {
+    return alert('⚠️ أدخل الرمز المؤقت/الحالي وكلمة سر جديدة لا تقل عن 6 أحرف.');
+  }
+  if (!window.supabaseClient || !window.currentUser) return;
 
-    const { data } = await window.supabaseClient.from('users_profiles').select('*').eq('email', window.currentUser.email).maybeSingle();
-    if (!data || (data.password_hash !== oldOrTemp && data.temp_code !== oldOrTemp)) {
-      return alert('❌ الرمز المؤقت أو كلمة المرور الحالية غير صحيحة.');
-    }
+  const { data, error } = await window.supabaseClient.rpc('change_staff_password_secure', {
+    p_email: window.currentUser.email,
+    p_old_or_temp: oldOrTemp,
+    p_new_pass: newPass
+  });
 
-    const { error } = await window.supabaseClient.from('users_profiles').update({
-      password_hash: newPass, temp_code: null, must_change_password: false
-    }).eq('id', data.id);
-    if (error) return alert('❌ تعذر تحديث كلمة المرور: ' + error.message);
+  if (error || !data?.ok) {
+    return alert('❌ ' + (data?.msg || error?.message || 'تعذر تحديث كلمة المرور.'));
+  }
 
-    window.currentUser.must_change_password = false;
-    sessionStorage.setItem('hf_current_user', JSON.stringify(window.currentUser));
-    alert('✅ تم تحديث كلمة المرور بنجاح.');
-    window.renderMemberPortal(window.currentUser);
-  };
+  window.currentUser.must_change_password = false;
+  sessionStorage.setItem('hf_current_user', JSON.stringify(window.currentUser));
+  alert('✅ تم تحديث كلمة المرور بنجاح.');
+  window.renderMemberPortal(window.currentUser);
+};
 
-     window.adminChangeOwnPassword = async function() {
-    if (!isCurrentUserAdmin()) return alert('⛔ غير مصرح.');
-    const curPass = (document.getElementById('adm-cur-pass')?.value || '').trim();
-    const newPass = (document.getElementById('adm-new-pass')?.value || '').trim();
-    const confPass = (document.getElementById('adm-conf-pass')?.value || '').trim();
+window.adminChangeOwnPassword = async function() {
+  if (!isCurrentUserAdmin()) return alert('⛔ غير مصرح.');
+  const curPass = (document.getElementById('adm-cur-pass')?.value || '').trim();
+  const newPass = (document.getElementById('adm-new-pass')?.value || '').trim();
+  const confPass = (document.getElementById('adm-conf-pass')?.value || '').trim();
 
-    if (!newPass || newPass.length < 6) return alert('⚠️ كلمة السر الجديدة يجب أن تكون 6 أحرف أو أكثر.');
-    if (newPass !== confPass) return alert('⚠️ تأكيد كلمة السر الجديدة غير متطابق.');
+  if (!curPass) return alert('⚠️ أدخل كلمة السر الحالية أو الرمز المؤقت.');
+  if (!newPass || newPass.length < 6) return alert('⚠️ كلمة السر الجديدة يجب أن تكون 6 أحرف أو أكثر.');
+  if (newPass !== confPass) return alert('⚠️ تأكيد كلمة السر الجديدة غير متطابق.');
 
-    const u = getCurrentSessionUser();
-    if (!u || !window.supabaseClient) return alert('⚠️ تعذر التعرف على الجلسة الحالية.');
+  const u = getCurrentSessionUser();
+  if (!u || !window.supabaseClient) return alert('⚠️ تعذر التعرف على الجلسة الحالية.');
 
-    // البحث عن السجل الفعلي للمستخدم في قاعدة البيانات بالمعرّف أو البريد أو الكود
-    let query = window.supabaseClient.from('users_profiles').select('*');
-    if (u.id) query = query.eq('id', u.id);
-    else if (u.email) query = query.ilike('email', String(u.email).trim());
-    else if (u.member_code) query = query.eq('member_code', String(u.member_code).trim());
+  const { data, error } = await window.supabaseClient.rpc('change_staff_password_secure', {
+    p_email: u.email,
+    p_old_or_temp: curPass,
+    p_new_pass: newPass
+  });
 
-    const { data, error: fetchErr } = await query.maybeSingle();
-    if (fetchErr || !data) {
-      return alert('❌ لم يتم العثور على سجل الحساب في قاعدة البيانات لتحديث كلمة السر.');
-    }
+  if (error || !data?.ok) {
+    return alert('❌ ' + (data?.msg || error?.message || 'تعذر تحديث كلمة السر.'));
+  }
 
-    // تشفير كلمة السر الحالية والجديدة إذا كانت دالة التشفير مفعلة بالنظام
-    let hashedCur = curPass;
-    let finalPasswordValue = newPass;
-    if (typeof window.hashPassword === 'function') {
-      if (curPass) hashedCur = await window.hashPassword(curPass);
-      finalPasswordValue = await window.hashPassword(newPass);
-    } else if (typeof window.sha256Hex === 'function') {
-      if (curPass) hashedCur = await window.sha256Hex(curPass);
-      finalPasswordValue = await window.sha256Hex(newPass);
-    }
+  u.must_change_password = false;
+  window.currentUser = u;
+  sessionStorage.setItem('hf_current_user', JSON.stringify(u));
 
-    if (curPass && data.password_hash && data.password_hash !== curPass && data.password_hash !== hashedCur && data.temp_code !== curPass) {
-      return alert('❌ كلمة السر الحالية غير صحيحة.');
-    }
-
-    const { data: updatedRows, error } = await window.supabaseClient
-      .from('users_profiles')
-      .update({ password_hash: finalPasswordValue, temp_code: null, must_change_password: false })
-      .eq('id', data.id)
-      .select();
-
-    if (error) return alert('❌ تعذر تحديث كلمة السر: ' + error.message);
-    if (!updatedRows || updatedRows.length === 0) {
-      return alert('⚠️ لم يتم حفظ التعديل بسبب سياسة الأمان (RLS) في Supabase.');
-    }
-
-    u.password_hash = finalPasswordValue;
-    u.must_change_password = false;
-    window.currentUser = u;
-    sessionStorage.setItem('hf_current_user', JSON.stringify(u));
-
-    document.getElementById('adm-cur-pass').value = '';
-    document.getElementById('adm-new-pass').value = '';
-    document.getElementById('adm-conf-pass').value = '';
-    alert('✅ تم تغيير كلمة المرور وحفظها بنجاح. يمكنك الدخول بها الآن.');
-  };
+  document.getElementById('adm-cur-pass').value = '';
+  document.getElementById('adm-new-pass').value = '';
+  document.getElementById('adm-conf-pass').value = '';
+  alert('✅ تم تغيير كلمة المرور وحفظها بنجاح. يمكنك الدخول بها الآن.');
+};
 
 
   window.adminIssueMemberTempCode = async function(userId, email, fullName, phone) {
@@ -5594,14 +5591,19 @@ window.renderAdminPartnersAndVolunteersTab();
 window.openAdminLiveOperationsRoom = function() {
   const modal = document.getElementById('policy-modal');
   const body = document.getElementById('policy-modal-body');
-  if (!modal || !body) return;
+  if (!modal || !body || !window.supabaseClient) return;
 
-  const renderOps = () => {
-    const db = typeof getDB === 'function' ? getDB() : {};
-    const tickets = (db.medical_tickets || []).filter(t => t.status !== 'completed' && t.status !== 'cancelled');
-    const pendingCases = (db.cases || []).filter(c => c.status === 'pending' || c.status === 'new');
-    const recentDon = (db.donations || []).slice(-5).reverse();
-    const queueCount = JSON.parse(localStorage.getItem('hf_offline_sync_queue_v1') || '[]').length;
+  const renderOps = async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const [tkRes, famRes, donRes] = await Promise.all([
+      window.supabaseClient.from('medical_tickets').select('patient_name, specialty_or_service, status').eq('visit_date', today).neq('status', 'completed'),
+      window.supabaseClient.from('families').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      window.supabaseClient.from('donations').select('donor_name, sharia_category, amount').order('created_at', { ascending: false }).limit(5)
+    ]);
+
+    const tickets = tkRes.data || [];
+    const pendingCount = famRes.count || 0;
+    const recentDon = donRes.data || [];
 
     body.innerHTML = `
       <div style="border-bottom:2px solid #047857; padding-bottom:10px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -5610,25 +5612,21 @@ window.openAdminLiveOperationsRoom = function() {
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:16px;">
         <div class="card" style="margin:0; text-align:center; border-top:4px solid #0284c7;">
-          <small style="color:#64748b;">تذاكر العيادات النشطة الآن</small>
+          <small style="color:#64748b;">تذاكر العيادات النشطة اليوم</small>
           <strong style="display:block; font-size:22px; color:#0284c7;">${tickets.length}</strong>
         </div>
         <div class="card" style="margin:0; text-align:center; border-top:4px solid #d97706;">
           <small style="color:#64748b;">طلبات مساعدة بانتظار المراجعة</small>
-          <strong style="display:block; font-size:22px; color:#d97706;">${pendingCases.length}</strong>
-        </div>
-        <div class="card" style="margin:0; text-align:center; border-top:4px solid #16a34a;">
-          <small style="color:#64748b;">حركات معلقة للمزامنة السحابية</small>
-          <strong style="display:block; font-size:22px; color:#16a34a;">${queueCount}</strong>
+          <strong style="display:block; font-size:22px; color:#d97706;">${pendingCount}</strong>
         </div>
       </div>
-      <h4 style="color:#064e3b; margin:10px 0 6px;">🏥 حركة العيادات والصيدلية والمختبر الآن:</h4>
+      <h4 style="color:#064e3b; margin:10px 0 6px;">🏥 حركة العيادات والصيدلية والمختبر اليوم:</h4>
       <div style="max-height:180px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:8px; padding:8px; margin-bottom:14px; font-size:12.5px;">
-        ${tickets.length ? tickets.map(t => `<div style="padding:6px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span><b>${t.patient_name || 'مراجع'}</b> — ${t.clinic || t.service_type || 'كشف'}</span><span style="color:#047857; font-weight:700;">${t.status || 'بالانتظار'}</span></div>`).join('') : '<p style="color:#64748b; margin:4px;">لا توجد تذاكر نشطة في هذه اللحظة.</p>'}
+        ${tickets.length ? tickets.map(t => `<div style="padding:6px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span><b>${window.escapeHtml(t.patient_name || 'مراجع')}</b> — ${window.escapeHtml(t.specialty_or_service || 'كشف')}</span><span style="color:#047857; font-weight:700;">${window.escapeHtml(t.status || 'بالانتظار')}</span></div>`).join('') : '<p style="color:#64748b; margin:4px;">لا توجد تذاكر نشطة اليوم.</p>'}
       </div>
       <h4 style="color:#064e3b; margin:10px 0 6px;">💚 أحدث 5 تبرعات مسجلة:</h4>
       <div style="border:1px solid #e2e8f0; border-radius:8px; padding:8px; font-size:12.5px;">
-        ${recentDon.length ? recentDon.map(d => `<div style="padding:6px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span>${d.donor_name || 'فاعل خير'} (${d.project || 'عام'})</span><strong style="color:#16a34a;">${d.amount || 0} ج.م</strong></div>`).join('') : '<p style="color:#64748b; margin:4px;">لا توجد تبرعات مسجلة بعد.</p>'}
+        ${recentDon.length ? recentDon.map(d => `<div style="padding:6px; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span>${window.escapeHtml(d.donor_name || 'فاعل خير')} (${window.escapeHtml(d.sharia_category || 'عام')})</span><strong style="color:#16a34a;">${Number(d.amount || 0).toLocaleString('ar-EG')} ج.م</strong></div>`).join('') : '<p style="color:#64748b; margin:4px;">لا توجد تبرعات مسجلة بعد.</p>'}
       </div>
     `;
   };
@@ -5639,7 +5637,7 @@ window.openAdminLiveOperationsRoom = function() {
   window.__hfLiveOpsTimer = setInterval(() => {
     if (!modal.classList.contains('hidden')) renderOps();
     else clearInterval(window.__hfLiveOpsTimer);
-  }, 4000);
+  }, 6000);
 };
 
 // حقن شريط الأدوات السريع تلقائياً داخل لوحة التحكم عند ظهورها
