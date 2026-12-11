@@ -1780,5 +1780,130 @@
   };
 
   window.addEventListener('click', () => setTimeout(mountMedicalSubMenuInSidebar, 60));
+  // =========================================================================
+  // ترقية الرقابة الكاملة للمجمع الطبي: تتبع الإجراءات بالاسم + النداء العاجل + الحذف
+  // =========================================================================
+  function getStaffActorName() {
+    const u = window.currentUser || (() => { try { return JSON.parse(sessionStorage.getItem('hf_current_user') || 'null'); } catch (_) { return null; } })();
+    return (u && (u.name || u.full_name || u.email)) || 'موظف المجمع';
+  }
 
+  // 1. تسجيل اسم موظف الاستقبال عند إصدار التذكرة
+  const _origCreateTk = window.adminCreateMedicalTicket;
+  window.adminCreateMedicalTicket = async function() {
+    const staff = getStaffActorName();
+    await _origCreateTk();
+    const { data: latest } = await window.supabaseClient
+      .from('medical_tickets').select('id, vitals_json').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (latest) {
+      const v = latest.vitals_json || {};
+      if (!v.booked_by) {
+        await window.supabaseClient.from('medical_tickets').update({
+          vitals_json: { ...v, booked_by: staff, booking_source: 'staff' }
+        }).eq('id', latest.id);
+      }
+    }
+  };
+
+  // 2. تسجيل اسم التمريض والصيدلي في مسار التذكرة
+  const _origTriage = window.saveMedicalTriage;
+  window.saveMedicalTriage = async function(id) {
+    const nurse = getStaffActorName();
+    await _origTriage(id);
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('vitals_json').eq('id', id).maybeSingle();
+    if (tk) {
+      await window.supabaseClient.from('medical_tickets').update({
+        vitals_json: { ...(tk.vitals_json || {}), triage_by: nurse }
+      }).eq('id', id);
+    }
+  };
+
+  const _origDispense = window.dispenseMedicalPharmacy;
+  window.dispenseMedicalPharmacy = async function(id) {
+    const pharm = getStaffActorName();
+    await _origDispense(id);
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('vitals_json').eq('id', id).maybeSingle();
+    if (tk) {
+      await window.supabaseClient.from('medical_tickets').update({
+        vitals_json: { ...(tk.vitals_json || {}), dispensed_by: pharm }
+      }).eq('id', id);
+    }
+  };
+
+  // 3. دالة النداء العاجل (Priority Call) + حذف تذكرة تجريبية
+  window.triggerUrgentWaitingCall = async function(ticketId) {
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).maybeSingle();
+    if (!tk) return;
+    const dest = tk.specialty_or_service || 'العيادة';
+    const callPayload = {
+      ticket_code: tk.ticket_code,
+      queue_number: tk.queue_number,
+      patient_name: tk.patient_name,
+      clinic_name: dest,
+      doctor_name: tk.doctor_name || '',
+      is_urgent: true,
+      called_at: new Date().toISOString()
+    };
+    try {
+      const bc = new BroadcastChannel('alhafiz_waiting_screen');
+      bc.postMessage({ type: 'CALL_PATIENT', payload: callPayload });
+      bc.close();
+    } catch (_) {}
+    await window.supabaseClient.from('hall_events').insert([{
+      kind: 'call', ticket_code: tk.ticket_code, unit_name: dest, active: true
+    }]);
+    if (typeof window.playClinicNotificationTone === 'function') window.playClinicNotificationTone();
+    alert(`🚨 تم إطلاق نداء عاجل على الشاشة للتذكرة (${tk.ticket_code}) — دور (${tk.queue_number})`);
+  };
+
+  window.deleteMedicalTicketRecord = async function(ticketId, code) {
+    if (!confirm(`⚠️ هل أنت متأكد من حذف التذكرة (${code}) نهائياً؟`)) return;
+    await window.supabaseClient.from('medical_tickets').delete().eq('id', ticketId);
+    if (typeof window.logAdminAudit === 'function') await window.logAdminAudit('حذف تذكرة طبية', code);
+    window.switchMedicalSubView('tickets');
+  };
+
+  // 4. حقن بطاقة التتبع بالاسم وزر النداء العاجل والحذف في جدول التذاكر
+  const _origSubViewAudit = window.switchMedicalSubView;
+  window.switchMedicalSubView = async function(view) {
+    await _origSubViewAudit(view);
+    if (view !== 'tickets') return;
+
+    const { data: recentTks } = await window.supabaseClient.from('medical_tickets').select('*').order('created_at', { ascending: false }).limit(80);
+    const tkMap = new Map((recentTks || []).map(t => [String(t.id), t]));
+    const host = document.getElementById('medical-sub-view-host');
+
+    host?.querySelectorAll('tbody tr').forEach(tr => {
+      const printBtn = tr.querySelector('button[onclick*="printOfficialMedicalDoc"]');
+      if (!printBtn) return;
+      const m = String(printBtn.getAttribute('onclick') || '').match(/'([^']+)'/);
+      const tkId = m ? m[1] : '';
+      const tk = tkMap.get(tkId);
+      if (!tk) return;
+
+      const v = tk.vitals_json || {};
+      const sourceBadge = v.booked_by
+        ? `<span style="background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:4px;font-size:10.5px;font-weight:700;">👤 استقبال: ${esc(v.booked_by)}</span>`
+        : `<span style="background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:4px;font-size:10.5px;font-weight:700;">🌐 تسجيل خارجي (الموقع)</span>`;
+
+      const trailParts = [sourceBadge];
+      if (v.triage_by) trailParts.push(`🩺 فرز: ${esc(v.triage_by)}`);
+      if (tk.doctor_name) trailParts.push(`👨‍⚕️ د. ${esc(tk.doctor_name)}`);
+      if (tk.lab_rad_file_url) trailParts.push(`🔬 معمل: ${esc(tk.lab_rad_file_url)}`);
+      if (v.dispensed_by) trailParts.push(`💊 صرف: ${esc(v.dispensed_by)}`);
+
+      const stageCell = tr.children[2];
+      if (stageCell && !stageCell.querySelector('.hf-audit-trail')) {
+        stageCell.insertAdjacentHTML('beforeend', `<div class="hf-audit-trail" style="margin-top:4px;font-size:10.5px;line-height:1.5;color:#334155;">${trailParts.join(' ➔ ')}</div>`);
+      }
+
+      const actionsDiv = tr.querySelector('td:last-child > div:last-child');
+      if (actionsDiv && !actionsDiv.querySelector('.btn-tk-del')) {
+        actionsDiv.insertAdjacentHTML('beforeend', `
+          <button type="button" onclick="triggerUrgentWaitingCall('${esc(tk.id)}')" class="nav-btn" style="background:#dc2626;color:#fff;font-size:10px;padding:2px 6px;font-weight:800;">🚨 عاجل</button>
+          <button type="button" onclick="deleteMedicalTicketRecord('${esc(tk.id)}','${esc(tk.ticket_code)}')" class="nav-btn btn-tk-del" style="background:#7f1d1d;color:#fff;font-size:10px;padding:2px 6px;">🗑️</button>
+        `);
+      }
+    });
+  };
  })();
