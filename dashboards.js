@@ -2164,7 +2164,14 @@ window.adminChangeOwnPassword = async function() {
                 <input type="checkbox" class="chk-case-row" value="${escapeAttr(f.id)}" ${isChecked ? 'checked' : ''} onchange="toggleCaseSelection('${escapeAttr(f.id)}', this.checked)" style="width:auto; margin:0;">
               </td>
               <td><strong>${window.escapeHtml(f.tracking_code)}</strong></td>
-              <td>${window.escapeHtml(name)}<br><small>${window.escapeHtml(h.phone || '')}</small>${evalBadge}</td>
+              <td>
+  ${window.escapeHtml(name)}<br><small>${window.escapeHtml(h.phone || '')}</small>${evalBadge}
+  <div style="margin-top:3px;">
+    ${f.created_by_email
+      ? `<span style="background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:4px;font-size:10.5px;font-weight:700;">👤 سجّلها: ${window.escapeHtml(f.created_by_name || f.created_by_email)}</span>`
+      : `<span style="background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:4px;font-size:10.5px;font-weight:700;">🌐 تسجيل خارجي (مواطن)</span>`}
+  </div>
+</td>
               <td>${window.escapeHtml(f.village_hamlet)}<br><small>${window.escapeHtml(f.intervention_type)}</small></td>
               <td>${assignedSummaryHtml}</td>
               <td>${docsBadgeHtml}</td>
