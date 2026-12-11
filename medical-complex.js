@@ -2142,9 +2142,10 @@
             <input id="rec-ext-lookup" placeholder="أدخل كود الحجز (MED / BOK) أو الرقم القومي..." style="margin:0;flex:1;min-width:200px;padding:5px 8px;font-size:12px;">
             <button type="button" onclick="lookupExternalBookingForReception()" class="action-btn" style="margin:0;padding:5px 12px;font-size:12px;background:#1d4ed8;">فحص وتوجيه</button>
           </div>
-          <div id="rec-ext-result"></div>
-        </div>
-      `);
+    <div id="rec-ext-result"></div>
+    </div>
+  `);
     }
   };
- })();
+})();
+
