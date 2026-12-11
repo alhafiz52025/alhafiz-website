@@ -457,7 +457,7 @@
           <div style="margin:6px 0;font-size:12px;font-weight:800;">${b.is_occupied ? `🔴 مشغول: ${esc(b.patient_name || '')}<br><small>خروج متوقع: ${esc(b.expected_discharge_date || '-')}</small>` : '🟢 متاح وجاهز'}</div>
           <button type="button" onclick="adminToggleWardBed('${esc(b.id)}', ${!!b.is_occupied})" class="nav-btn" style="font-size:11px;">${b.is_occupied ? '✅ تسجيل خروج' : '➕ تسكين وتحديد المدة'}</button>
         </div>`).join('')}</div>`;
-        } else if (view === 'inventory') {
+            } else if (view === 'inventory') {
       const u = window.currentUser || (() => { try { return JSON.parse(sessionStorage.getItem('hf_current_user') || 'null'); } catch (_) { return null; } })();
       const isAdm = u && (['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u.role || '').toLowerCase().trim()) || String(u.email || '').toLowerCase().trim() === 'alhafiz52025@gmail.com');
 
@@ -480,6 +480,38 @@
           </div>
         </div>
         <table><thead><tr><th>المخزن</th><th>الصنف</th><th>الرصيد</th></tr></thead><tbody>${rows}</tbody></table>`;
+    } else if (view === 'sterilization') {
+      const { data: logs } = await window.supabaseClient
+        .from('medical_sterilization_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      const rows = (logs || []).map(l => `
+        <tr>
+          <td>${esc((l.created_at || '').slice(0, 10))}</td>
+          <td><strong>${l.log_type === 'sterilization' ? '🧼 تعقيم آلات وأدوات' : '☣️ تسليم نفايات طبية خطرة'}</strong></td>
+          <td>${esc(l.unit_name || '-')}</td>
+          <td>${esc(l.weight_or_details || '-')}</td>
+        </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;">لا توجد سجلات تعقيم أو نفايات مسجلة بعد.</td></tr>';
+
+      host.innerHTML = `
+        <div style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1; margin-bottom:12px;">
+          <h4 style="margin:0 0 8px; color:#064e3b;">🧼 سجل التعقيم ومكافحة العدوى والنفايات الطبية</h4>
+          <div class="grid-4">
+            <select id="stz-type" style="margin:0;">
+              <option value="sterilization">🧼 دورة تعقيم (أوتوكلاف / آلات)</option>
+              <option value="waste">☣️ تسليم نفايات طبية خطرة</option>
+            </select>
+            <input id="stz-unit" placeholder="القسم (العمليات / العيادات / المعمل)" style="margin:0;">
+            <input id="stz-details" placeholder="رقم الدورة / الوزن بالكجم / التفاصيل *" style="margin:0;">
+            <button type="button" onclick="adminAddSterilizationLog()" class="action-btn" style="margin:0;">💾 تسجيل الحركة</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>التاريخ</th><th>نوع السجل</th><th>القسم</th><th>التفاصيل / الوزن</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
     }
   };
 
@@ -1646,5 +1678,107 @@
     }
   }
   window.addEventListener('click', () => setTimeout(enforceMedicalComplexPermissions, 80));
+  // تنظيم أزرار المجمع الطبي كقائمة فرعية تحت "المجمع الطبي والمراكز" في القائمة الجانبية
+  function mountMedicalSubMenuInSidebar() {
+    const medTab = document.getElementById('admin-tab-medical');
+    const sidebar = document.getElementById('hf-admin-sidebar');
+    if (!medTab || !sidebar) return;
+
+    // 1. إخفاء شريط الأزرار الأفقي المزدحم داخل صفحة المجمع الطبي
+    const innerBar = medTab.querySelector('button[onclick*="switchMedicalSubView(\'tickets\')"]')?.parentElement;
+    if (innerBar) {
+      innerBar.style.display = 'none';
+    }
+
+    // 2. العثور على زر "المجمع الطبي والمراكز" في القائمة الجانبية
+    const mainMedSideBtn = Array.from(sidebar.querySelectorAll('.hf-side-link')).find(b =>
+      b.textContent.includes('المجمع الطبي')
+    );
+    if (!mainMedSideBtn) return;
+
+    // إنشاء حاوية القائمة الفرعية مرة واحدة
+    let subWrap = document.getElementById('hf-med-sidebar-submenu');
+    if (!subWrap) {
+      subWrap = document.createElement('div');
+      subWrap.id = 'hf-med-sidebar-submenu';
+      subWrap.style.cssText = 'padding-right:12px; margin:4px 0 8px; border-right:2px solid #10b981; display:flex; flex-direction:column; gap:3px;';
+      mainMedSideBtn.insertAdjacentElement('afterend', subWrap);
+    }
+
+    // إظهار القائمة الفرعية فقط عندما يكون تبويب المجمع الطبي مفتوحاً
+    const isMedOpen = !medTab.classList.contains('hidden');
+    subWrap.style.display = isMedOpen ? 'flex' : 'none';
+    if (!isMedOpen) return;
+
+    const u = window.currentUser || JSON.parse(sessionStorage.getItem('hf_current_user') || 'null');
+    const isAdm = ['admin', 'super_admin', 'مدير', 'أدمن'].includes(String(u?.role || '').toLowerCase().trim()) ||
+                  String(u?.email || '').toLowerCase().trim() === 'alhafiz52025@gmail.com';
+    const perms = Array.isArray(u?.permissions) ? u.permissions : [];
+    const hasP = (k) => isAdm || perms.includes(k);
+
+    const subItems = [
+      { id: 'sub-med-settings', label: '⚙️ إعدادات الظهور والوحدات', show: isAdm, action: () => {
+        const cfgBox = medTab.querySelector('button[onclick*="saveMedicalComplexConfig"]')?.closest('div[style*="background"]');
+        if (cfgBox) cfgBox.style.display = '';
+        const host = document.getElementById('medical-sub-view-host');
+        if (host) host.innerHTML = '';
+      }},
+      { id: 'sub-med-tickets', label: '🎫 الاستقبال والعيادات والمعمل', show: hasP('med_reception') || hasP('med_triage') || hasP('med_clinic') || hasP('med_lab_rad') || hasP('med_pharmacy'), action: () => window.switchMedicalSubView('tickets') },
+      { id: 'sub-med-surgery', label: '🏥 جناح العمليات', show: hasP('med_surgery_wards'), action: () => window.switchMedicalSubView('surgery') },
+      { id: 'sub-med-wards', label: '🩸 الغسيل والحضّانات', show: hasP('med_surgery_wards'), action: () => window.switchMedicalSubView('wards') },
+      { id: 'sub-med-inventory', label: '💊 الصيدلية والمخازن', show: hasP('med_pharmacy'), action: () => window.switchMedicalSubView('inventory') },
+      { id: 'sub-med-hospitality', label: '🏛️ قاعة الاجتماعات والضيافة', show: hasP('med_reception'), action: () => window.switchMedicalSubView('hospitality') },
+      { id: 'sub-med-protocols', label: '📜 البروتوكولات الرسمية', show: isAdm || hasP('med_protocols'), action: () => window.switchMedicalSubView('protocols') },
+      { id: 'sub-med-sterilization', label: '🧼 التعقيم والنفايات', show: isAdm || hasP('med_sterilization') || hasP('med_surgery_wards'), action: () => window.switchMedicalSubView('sterilization') },
+      { id: 'sub-med-history', label: '📋 السجل المرضي (قراءة فقط)', show: hasP('med_view_history'), action: () => window.renderReadOnlyPatientHistoryView() },
+      { id: 'sub-med-reports', label: '📊 التقارير الإحصائية والمالية', show: hasP('med_reports'), action: () => window.renderAdvancedMedicalReports() },
+      { id: 'sub-med-archive', label: '📁 أرشيف الروشتات والتحاليل', show: hasP('med_doc_requests'), action: () => window.renderMedicalPatientArchiveView() },
+      { id: 'sub-med-shared', label: '🔗 الحالات المشتركة والصالة', show: hasP('shared_cases') || hasP('med_waiting_screen') || hasP('med_doc_requests'), action: () => window.renderSharedCasesAndScreenControl() }
+    ];
+
+    subWrap.innerHTML = subItems.filter(it => it.show).map(it => `
+      <button type="button" data-subid="${it.id}" class="hf-sub-med-btn" style="text-align:right; background:transparent; border:none; padding:6px 8px; border-radius:6px; font-size:12px; font-weight:700; color:var(--text-color); cursor:pointer;">
+        ${it.label}
+      </button>
+    `).join('');
+
+    const cfgBox = medTab.querySelector('button[onclick*="saveMedicalComplexConfig"]')?.closest('div[style*="background"]');
+
+    subWrap.querySelectorAll('.hf-sub-med-btn').forEach(btn => {
+      btn.onclick = () => {
+        subWrap.querySelectorAll('.hf-sub-med-btn').forEach(b => {
+          b.style.background = 'transparent';
+          b.style.color = 'var(--text-color)';
+        });
+        btn.style.background = '#d1fae5';
+        btn.style.color = '#065f46';
+
+        const subId = btn.dataset.subid;
+        // إظهار بطاقة الإعدادات فقط عند الضغط على "إعدادات الظهور والوحدات" وإخفائها في باقي الأقسام
+        if (cfgBox) {
+          cfgBox.style.display = (subId === 'sub-med-settings' && isAdm) ? '' : 'none';
+        }
+        const item = subItems.find(x => x.id === subId);
+        if (item) item.action();
+      };
+    });
+
+    // عند فتح المجمع الطبي للأدمن: افتح على "إعدادات الظهور والوحدات" فقط كما طلبت
+    if (isAdm && !medTab.dataset.initializedSub) {
+      medTab.dataset.initializedSub = '1';
+      subWrap.querySelector('[data-subid="sub-med-settings"]')?.click();
+    }
+  }
+
+  // ربط القائمة الفرعية تلقائياً عند فتح تبويب المجمع الطبي أو التنقل في لوحة التحكم
+  const _origRenderMedTab = window.renderAdminMedicalComplexTab;
+  window.renderAdminMedicalComplexTab = async function() {
+    await _origRenderMedTab();
+    const medTab = document.getElementById('admin-tab-medical');
+    if (medTab) delete medTab.dataset.initializedSub;
+    mountMedicalSubMenuInSidebar();
+  };
+
+  window.addEventListener('click', () => setTimeout(mountMedicalSubMenuInSidebar, 60));
 
  })();
