@@ -246,4 +246,86 @@
       window.triggerInstantWhatsApp(u.phone, 'مرحباً أ/ ' + u.full_name + '\nرمز الدخول المؤقت الخاص بك في مؤسسة الحافظ: ' + tempCode);
     }
   };
+    // تقرير الرقابة الشاملة لأداء جميع موظفي المؤسسة والمجمع الطبي والتسوية المالية بالاسم
+  window.openStaffPerformanceAndCashReport = async function() {
+    if (!canManageHR()) return alert('⛔ متاح للأدمن وفريق الموارد البشرية فقط.');
+    const today = new Date().toISOString().slice(0, 10);
+    const firstOfMonth = today.slice(0, 8) + '01';
+
+    const [{ data: users }, { data: fams }, { data: tks }] = await Promise.all([
+      window.supabaseClient.from('users_profiles').select('id, full_name, email, role, job_title').eq('account_status', 'active'),
+      window.supabaseClient.from('families').select('created_by_email, assigned_to_email, status, created_at').gte('created_at', firstOfMonth),
+      window.supabaseClient.from('medical_tickets').select('doctor_name, lab_rad_file_url, fee_amount, visit_date, vitals_json').gte('visit_date', firstOfMonth)
+    ]);
+
+    const staffList = users || [];
+    const families = fams || [];
+    const tickets = tks || [];
+
+    const rowsHtml = staffList.map(u => {
+      const name = (u.full_name || '').trim();
+      const email = (u.email || '').trim().toLowerCase();
+
+      const casesCreated = families.filter(f => String(f.created_by_email || '').toLowerCase() === email).length;
+      const casesAssigned = families.filter(f => String(f.assigned_to_email || '').toLowerCase() === email).length;
+
+      let recCount = 0, recCash = 0, triageCount = 0, docCount = 0, labCount = 0, pharmCount = 0;
+      tickets.forEach(t => {
+        const v = t.vitals_json || {};
+        if (name && String(v.booked_by || '').includes(name)) {
+          recCount++;
+          recCash += Number(t.fee_amount || 0);
+        }
+        if (name && String(v.triage_by || '').includes(name)) triageCount++;
+        if (name && String(t.doctor_name || '').includes(name)) docCount++;
+        if (name && String(t.lab_rad_file_url || '').includes(name)) labCount++;
+        if (name && String(v.dispensed_by || '').includes(name)) pharmCount++;
+      });
+
+      const totalActions = casesCreated + recCount + triageCount + docCount + labCount + pharmCount;
+      return `
+        <tr>
+          <td style="padding:7px;border:1px solid #cbd5e1;"><strong>${name}</strong><br><small>${u.job_title || u.role}</small></td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${casesCreated} تسجيل / ${casesAssigned} إسناد</td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${recCount} تذكرة<br><strong style="color:#047857;">(${recCash} ج.م)</strong></td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${triageCount} فرز</td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${docCount} كشف</td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${labCount} فحص</td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;">${pharmCount} صرف</td>
+          <td style="padding:7px;border:1px solid #cbd5e1;text-align:center;font-weight:900;background:#ecfdf5;">${totalActions}</td>
+        </tr>`;
+    }).join('');
+
+    const w = window.open('', '_blank', 'width=1050,height=780');
+    w.document.write(`
+      <html lang="ar" dir="rtl"><head><title>تقرير رقابة الأداء والعهدة المالية</title>
+      <style>body{font-family:Tahoma,Arial,sans-serif;padding:20px;color:#0f172a;}table{width:100%;border-collapse:collapse;font-size:12.5px;}th,td{border:1px solid #94a3b8;padding:7px;}th{background:#064e3b;color:#fff;}</style></head>
+      <body>
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #064e3b;padding-bottom:10px;margin-bottom:14px;">
+          <div><strong style="font-size:18px;color:#064e3b;">🏛 مؤسسة الحافظ — تقرير رقابة أداء الفريق والتسوية المالية (${firstOfMonth} إلى ${today})</strong></div>
+          <button onclick="window.print()" style="background:#064e3b;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:700;">🖨️ طباعة التقرير</button>
+        </div>
+        <table>
+          <thead><tr><th>الموظف / الطبيب / الباحث</th><th>الحالات الخيرية</th><th>الاستقبال والتحصيل</th><th>التمريض</th><th>العيادات</th><th>المعمل والأشعة</th><th>الصيدلية</th><th>إجمالي الحركات</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </body></html>`);
+    w.document.close();
+  };
+
+  // حقن زر تقرير الرقابة تلقائياً داخل شاشة HR
+  const _origEnhanceHR = window.__hfEnhanceExistingHRScreen;
+  window.__hfEnhanceExistingHRScreen = async function(container) {
+    await _origEnhanceHR(container);
+    if (container && !document.getElementById('btn-hr-perf-audit')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-hr-perf-audit';
+      btn.type = 'button';
+      btn.className = 'action-btn';
+      btn.style.cssText = 'background:#1e3a8a;margin:8px 0;font-size:12.5px;';
+      btn.textContent = '📊 تقرير رقابة أداء جميع العاملين والتسوية المالية بالاسم';
+      btn.onclick = window.openStaffPerformanceAndCashReport;
+      container.insertBefore(btn, container.children[1] || null);
+    }
+  };
 })();
