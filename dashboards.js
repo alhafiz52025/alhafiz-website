@@ -2859,13 +2859,6 @@ window.adminChangeOwnPassword = async function() {
       '<option value="med_lab">أخصائي معمل وأشعة</option>',
       '<option value="med_pharmacist">صيدلي</option>',
       '<option value="med_accountant">محاسب طبي ورواتب</option>',
-      '</optgroup>',
-      '<optgroup label="🛠️ الخدمات المعاونة والتشغيل">',
-      '<option value="srv_security">أمن وحراسة</option>',
-      '<option value="srv_cleaner">عامل نظافة وتعقيم</option>',
-      '<option value="srv_buffet">عامل بوفيه وضيافة</option>',
-      '<option value="srv_driver">سائق / مندوب تحصيل</option>',
-      '<option value="srv_maintenance">فني صيانة وتشغيل</option>',
       '</optgroup></select></div>',
       '<div class="grid-3" style="margin-top:8px;">',
       '<input id="new-u-job" placeholder="المسمى الوظيفي / القسم" style="margin:0;">',
@@ -2940,9 +2933,43 @@ window.adminChangeOwnPassword = async function() {
     const photoFile = document.getElementById('new-u-photo')?.files?.item(0);
     const notify = Boolean(document.getElementById('new-u-notify')?.checked);
 
-       if (!full_name || !email) {
-      return alert('⚠️ أدخل الاسم الكامل والبريد الإلكتروني.');
-    }
+      const isServiceStaff = role.startsWith('srv_');
+if (!full_name) {
+  return alert('⚠️ أدخل الاسم الكامل.');
+}
+if (!isServiceStaff && !email) {
+  return alert('⚠️ أدخل البريد الإلكتروني للطاقم الإداري والطبي.');
+}
+
+// إذا كان عامل خدمات معاونة (أمن/نظافة/بوفيه/سائق/صيانة): يُرحّل لكشف الرواتب مباشرة دون إنشاء حساب دخول
+if (isServiceStaff) {
+  const deptMap = {
+    srv_security: 'الأمن والحراسة',
+    srv_cleaner: 'النظافة والتعقيم',
+    srv_buffet: 'البوفيه والضيافة',
+    srv_driver: 'الحركة والنقل',
+    srv_maintenance: 'الصيانة والتشغيل'
+  };
+  const { error: hrErr } = await window.supabaseClient.from('staff_payroll_profiles').insert([{
+    staff_name: full_name,
+    phone: phone || '',
+    job_title: job_title || deptMap[role] || 'خدمات معاونة',
+    department: deptMap[role] || 'الخدمات المعاونة',
+    contract_type: 'monthly',
+    base_salary: 0,
+    allowances: 0,
+    percentage_rate: 0,
+    insured_salary: 0,
+    is_insured: false,
+    payout_method: 'cash',
+    account_or_wallet_no: phone || '',
+    is_active: true
+  }]);
+  if (hrErr) return alert('❌ خطأ أثناء الإضافة للرواتب: ' + hrErr.message);
+  await window.logAdminAudit('إضافة عامل خدمات للرواتب', `${full_name} (${deptMap[role]})`);
+  window.resetAdminUserForm();
+  return alert(`✅ تم إضافة (${full_name}) مباشرة إلى كشف الرواتب والأجور دون حساب دخول.`);
+}
 
     const duplicate = (window.ALL_ADMIN_USERS || []).find(u =>
       String(u.email || '').trim().toLowerCase() === email && String(u.id) !== String(editId)
