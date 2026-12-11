@@ -101,15 +101,24 @@
       applyTicker();
     }
 
-    function speakCall(queueNo, ticketLabel, destinationLabel, isUrgent) {
+        function extractShortTicket(fullCode) {
+      const s = String(fullCode || '').trim();
+      const parts = s.split('-');
+      return parts.length > 1 ? parts[parts.length - 1] : s;
+    }
+
+    function speakCall(queueNo, ticketLabel, destinationLabel, visitKind, isUrgent) {
       if (typeof window.playClinicNotificationTone === 'function') window.playClinicNotificationTone();
       if (!('speechSynthesis' in window)) return;
+
       setTimeout(() => {
         window.speechSynthesis.cancel();
         const urgentPrefix = isUrgent ? 'نداء عاجل، ' : '';
-        const qPart = (queueNo && String(queueNo) !== '0') ? ('دور رقم ' + queueNo + '، ') : '';
-        const cleanTicket = String(ticketLabel || '').replace(/-/g, ' ');
-        const spoken = urgentPrefix + qPart + 'تذكرة رقم ' + cleanTicket + '، التوجه إلى ' + String(destinationLabel || 'العيادة');
+        const qPart = (queueNo && String(queueNo) !== '0') ? ('الحالة رقم ' + queueNo + '، ') : '';
+        const shortCode = extractShortTicket(ticketLabel);
+        const kindPart = visitKind ? (' ' + visitKind) : '';
+        const spoken = urgentPrefix + qPart + 'تذكرة ' + shortCode + '، التوجه إلى ' + String(destinationLabel || 'العيادة') + kindPart;
+
         const u = new SpeechSynthesisUtterance(spoken);
         u.lang = 'ar-EG';
         u.rate = 0.88;
@@ -120,14 +129,15 @@
     function renderCall(call) {
       if (!call) return;
       const ticketCode = String(call.ticket_code || '').trim();
+      const shortCode = extractShortTicket(ticketCode);
       const queueNum = String(call.queue_number || '').trim();
-      const queueLabel = (queueNum && queueNum !== '0') ? ('دور (' + queueNum + ')') : (ticketCode || '—');
+      const queueLabel = (queueNum && queueNum !== '0') ? ('الحالة رقم (' + queueNum + ')') : ('تذكرة ' + shortCode);
       const clinicName = String(call.clinic_name || call.unit_name || 'العيادة').trim();
-      const docName = String(call.doctor_name || '').trim();
+      const visitKind = String(call.visit_kind || '').trim();
       const isUrgent = Boolean(call.is_urgent);
 
-      const destinationFull = docName && !clinicName.includes(docName)
-        ? (clinicName + ' — د. ' + docName)
+      const destinationFull = visitKind && !clinicName.includes(visitKind)
+        ? (clinicName + ' — ' + visitKind)
         : clinicName;
 
       const key = String(call.called_at || call.created_at || '') + '|' + ticketCode + '|' + destinationFull + '|' + isUrgent;
@@ -143,19 +153,19 @@
       }
 
       document.getElementById('disp-queue').textContent = queueLabel;
-      document.getElementById('disp-code').textContent = 'رقم التذكرة: ' + ticketCode;
+      document.getElementById('disp-code').textContent = 'تذكرة رقم: ' + shortCode + ' (' + ticketCode + ')';
       document.getElementById('disp-clinic').textContent = 'التوجه إلى: ' + destinationFull;
 
-      const entry = { ticketCode: ticketCode, queueLabel: queueNum || ticketCode, destinationFull: destinationFull, isUrgent: isUrgent };
-      recentCalls = [entry, ...recentCalls.filter((c) => c.ticketCode !== ticketCode)].slice(0, 6);
+      const entry = { ticketCode: shortCode, queueLabel: queueNum || shortCode, destinationFull: destinationFull, isUrgent: isUrgent };
+      recentCalls = [entry, ...recentCalls.filter((c) => c.ticketCode !== shortCode)].slice(0, 6);
       document.getElementById('history-list').innerHTML = recentCalls.map((c) => [
         '<div style="background:#0f172a;border-right:6px solid ' + (c.isUrgent ? '#ef4444' : '#f59e0b') + ';padding:12px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">',
-          '<div><b style="font-size:19px;display:block;">' + (c.isUrgent ? '🚨 ' : '') + esc(c.ticketCode) + '</b><span style="color:#94a3b8;font-size:14px;">' + esc(c.destinationFull) + '</span></div>',
+          '<div><b style="font-size:19px;display:block;">' + (c.isUrgent ? '🚨 ' : '') + 'تذكرة ' + esc(c.ticketCode) + '</b><span style="color:#94a3b8;font-size:14px;">' + esc(c.destinationFull) + '</span></div>',
           '<div style="background:#facc15;color:#0f172a;font-size:20px;font-weight:900;padding:5px 12px;border-radius:8px;">' + esc(c.queueLabel) + '</div>',
         '</div>'
       ].join('')).join('');
 
-      speakCall(queueNum, ticketCode, destinationFull, isUrgent);
+      speakCall(queueNum, ticketCode, clinicName, visitKind, isUrgent);
     }
 
     async function syncHallEvents() {
