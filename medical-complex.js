@@ -1645,4 +1645,6 @@
       });
     }
   }
+  window.addEventListener('click', () => setTimeout(enforceMedicalComplexPermissions, 80));
+
  })();
