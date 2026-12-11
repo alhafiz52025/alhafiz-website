@@ -55,6 +55,7 @@
     tickClock();
     setInterval(tickClock, 1000);
 
+        let lastRenderedTicker = '';
     function applyTicker() {
       const bar = document.getElementById('ws-ticker-bar');
       const badge = document.getElementById('ws-ticker-badge');
@@ -72,14 +73,23 @@
         bar.style.background = '#064e3b';
         badge.textContent = 'المجمع الطبي';
       }
+
+      if (displayTxt === lastRenderedTicker) return;
+      lastRenderedTicker = displayTxt;
+
       document.querySelectorAll('.ws-ticker-copy').forEach((el) => { el.textContent = displayTxt; });
 
-const track = document.getElementById('ws-ticker-track');
-if (track) {
-  const durationSec = Math.max(50, Math.round(displayTxt.length * 0.70));
-  track.style.animationDuration = durationSec + 's';
-}
+      const track = document.getElementById('ws-ticker-track');
+      if (track) {
+        requestAnimationFrame(() => {
+          const halfWidth = track.scrollWidth / 2 || window.innerWidth;
+          const pixelsPerSecond = 45; // سرعة هادئة جداً ومريحة للقراءة
+          const durationSec = Math.max(25, Math.round(halfWidth / pixelsPerSecond));
+          track.style.setProperty('animation', `wsContinuousTicker ${durationSec}s linear infinite`, 'important');
+        });
+      }
     }
+
     applyTicker();
 
     async function syncSettingsTicker() {
