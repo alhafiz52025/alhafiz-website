@@ -1906,55 +1906,7 @@
       }
     });
   };
-     // إضافة نوع الزيارة (كشف / إعادة كشف / جلسة) في الاستقبال وربطها بشاشة الانتظار
-  const _origSubVisitKind = window.switchMedicalSubView;
-  window.switchMedicalSubView = async function(view) {
-    await _origSubVisitKind(view);
-    if (view !== 'tickets') return;
-
-    const specInput = document.getElementById('adm-tk-spec');
-    if (specInput && !document.getElementById('adm-tk-visit-kind')) {
-      specInput.insertAdjacentHTML('afterend', `
-        <select id="adm-tk-visit-kind" style="margin:4px 0 0;padding:5px;font-size:12px;background:#ecfdf5;border-color:#10b981;font-weight:700;">
-          <option value="للكشف">🩺 كشف جديد</option>
-          <option value="لإعادة الكشف">🔄 إعادة كشف / متابعة</option>
-          <option value="لجلسة علاج">🦴 جلسة علاج طبيعي</option>
-          <option value="للتحاليل والأشعة">🔬 تحاليل / أشعة</option>
-        </select>
-      `);
-    }
-
-    const shiftBtn = document.querySelector('button[onclick="printDailyShiftClosing()"]');
-    if (shiftBtn && !document.getElementById('btn-open-schedules-mgr')) {
-      shiftBtn.insertAdjacentHTML('beforebegin', `<button type="button" id="btn-open-schedules-mgr" onclick="openMedicalSchedulesManager()" class="nav-btn" style="background:#0369a1;color:#fff;font-size:11.5px;">📅 جدول مواعيد العيادات</button>`);
-    }
-
-    const recHeader = shiftBtn?.parentElement;
-    if (recHeader && !document.getElementById('rec-ext-lookup-bar')) {
-      recHeader.insertAdjacentHTML('afterend', `
-        <div id="rec-ext-lookup-bar" style="background:#eff6ff;border:1px solid #93c5fd;padding:8px 10px;border-radius:8px;margin-top:8px;">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <strong style="font-size:12px;color:#1e3a8a;">🔍 استكمال حجز خارجي (بالموقع):</strong>
-            <input id="rec-ext-lookup" placeholder="أدخل كود الحجز (MED / BOK) أو الرقم القومي..." style="margin:0;flex:1;min-width:200px;padding:5px 8px;font-size:12px;">
-            <button type="button" onclick="lookupExternalBookingForReception()" class="action-btn" style="margin:0;padding:5px 12px;font-size:12px;background:#1d4ed8;">فحص وتوجيه</button>
-          </div>
-          <div id="rec-ext-result"></div>
-        </div>
-      `);
-    }
-  };
-
-  // دمج نوع الزيارة في نص التخصص عند إصدار التذكرة
-  const _origCreateVisitTk = window.adminCreateMedicalTicket;
-  window.adminCreateMedicalTicket = async function() {
-    const specEl = document.getElementById('adm-tk-spec');
-    const kindEl = document.getElementById('adm-tk-visit-kind');
-    if (specEl && kindEl && specEl.value.trim() && !specEl.value.includes('—')) {
-      specEl.value = `${specEl.value.trim()} — ${kindEl.value}`;
-    }
-    await _origCreateVisitTk();
-  };
-})();
+   
   // 1. إدارة جدول الأيام والمواعيد المتاحة للعيادات والأقسام (للأدمن + بوابة الجمهور)
   const WEEK_DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -2166,6 +2118,55 @@
     </div>
   `);
     }
+  };
+    
+  // إضافة نوع الزيارة (كشف / إعادة كشف / جلسة) في الاستقبال وربطها بشاشة الانتظار
+  const _origSubVisitKind = window.switchMedicalSubView;
+  window.switchMedicalSubView = async function(view) {
+    await _origSubVisitKind(view);
+    if (view !== 'tickets') return;
+
+    const specInput = document.getElementById('adm-tk-spec');
+    if (specInput && !document.getElementById('adm-tk-visit-kind')) {
+      specInput.insertAdjacentHTML('afterend', `
+        <select id="adm-tk-visit-kind" style="margin:4px 0 0;padding:5px;font-size:12px;background:#ecfdf5;border-color:#10b981;font-weight:700;">
+          <option value="للكشف">🩺 كشف جديد</option>
+          <option value="لإعادة الكشف">🔄 إعادة كشف / متابعة</option>
+          <option value="لجلسة علاج">🦴 جلسة علاج طبيعي</option>
+          <option value="للتحاليل والأشعة">🔬 تحاليل / أشعة</option>
+        </select>
+      `);
+    }
+
+    const shiftBtn = document.querySelector('button[onclick="printDailyShiftClosing()"]');
+    if (shiftBtn && !document.getElementById('btn-open-schedules-mgr')) {
+      shiftBtn.insertAdjacentHTML('beforebegin', `<button type="button" id="btn-open-schedules-mgr" onclick="openMedicalSchedulesManager()" class="nav-btn" style="background:#0369a1;color:#fff;font-size:11.5px;">📅 جدول مواعيد العيادات</button>`);
+    }
+
+    const recHeader = shiftBtn?.parentElement;
+    if (recHeader && !document.getElementById('rec-ext-lookup-bar')) {
+      recHeader.insertAdjacentHTML('afterend', `
+        <div id="rec-ext-lookup-bar" style="background:#eff6ff;border:1px solid #93c5fd;padding:8px 10px;border-radius:8px;margin-top:8px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <strong style="font-size:12px;color:#1e3a8a;">🔍 استكمال حجز خارجي (بالموقع):</strong>
+            <input id="rec-ext-lookup" placeholder="أدخل كود الحجز (MED / BOK) أو الرقم القومي..." style="margin:0;flex:1;min-width:200px;padding:5px 8px;font-size:12px;">
+            <button type="button" onclick="lookupExternalBookingForReception()" class="action-btn" style="margin:0;padding:5px 12px;font-size:12px;background:#1d4ed8;">فحص وتوجيه</button>
+          </div>
+          <div id="rec-ext-result"></div>
+        </div>
+      `);
+    }
+  };
+
+  // دمج نوع الزيارة في نص التخصص عند إصدار التذكرة
+  const _origCreateVisitTk = window.adminCreateMedicalTicket;
+  window.adminCreateMedicalTicket = async function() {
+    const specEl = document.getElementById('adm-tk-spec');
+    const kindEl = document.getElementById('adm-tk-visit-kind');
+    if (specEl && kindEl && specEl.value.trim() && !specEl.value.includes('—')) {
+      specEl.value = `${specEl.value.trim()} — ${kindEl.value}`;
+    }
+    await _origCreateVisitTk();
   };
 })();
 
