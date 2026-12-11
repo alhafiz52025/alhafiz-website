@@ -828,7 +828,7 @@
   };
 
   async function deleteCaseFilesFromGoogleDrive(trackingCode, initialCode) {
-    const driveUrl = 'https://script.google.com/macros/s/AKfycbwefZy3JgwA9Cc4ZCxSGMEVdi-ZZAvn47Kk6I-RPDFXNpk0xLqJ65Z4qLx_WzWAiL2e/exec';
+    const driveUrl = String(window.GOOGLE_DRIVE_WEB_APP_URL || '').trim();
     if (!driveUrl || !driveUrl.includes('script.google.com/macros/s/')) return;
 
     const codes = Array.from(new Set([trackingCode, initialCode].map(c => String(c || '').trim()).filter(Boolean)));
