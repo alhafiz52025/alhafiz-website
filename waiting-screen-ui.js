@@ -73,6 +73,12 @@
         badge.textContent = 'المجمع الطبي';
       }
       document.querySelectorAll('.ws-ticker-copy').forEach((el) => { el.textContent = displayTxt; });
+
+const track = document.getElementById('ws-ticker-track');
+if (track) {
+  const durationSec = Math.max(16, Math.round(displayTxt.length * 0.22));
+  track.style.animationDuration = durationSec + 's';
+}
     }
     applyTicker();
 
