@@ -442,20 +442,29 @@
   };
 
   // دالة النداء وتنبيه الأقسام (تمريض، طبيب، معمل، أشعة، علاج طبيعي، صيدلية)
-  window.callPatientToDepartment = async function(ticketId, targetDept) {
+    window.callPatientToDepartment = async function(ticketId, targetDept) {
     if (!window.supabaseClient) return;
     const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
     if (!tk) return;
 
-    const deptLabel = targetDept === 'عيادة الطبيب'
-      ? `عيادة ${tk.specialty_or_service || 'الطبيب'}`
+    // تجهيز اسم القسم والتخصص ونوع الزيارة (كشف / إعادة كشف)
+    const rawSpec = String(tk.specialty_or_service || '').trim();
+    const parts = rawSpec.split('—').map(s => s.trim());
+    const specName = parts[0] || 'العيادة';
+    const visitKind = parts[1] || '';
+
+    const deptLabel = (!targetDept || targetDept === 'العيادة' || targetDept === 'عيادة الطبيب')
+      ? `عيادة ${specName}`
       : targetDept;
 
     const callData = {
       ticket_code: tk.ticket_code,
-      queue_number: tk.queue_number,
+      queue_number: tk.queue_number || 1,
       patient_name: tk.patient_name,
       clinic_name: deptLabel,
+      visit_kind: visitKind,
+      doctor_name: tk.doctor_name || '',
+      is_urgent: false,
       called_at: new Date().toISOString()
     };
 
@@ -468,16 +477,16 @@
       localStorage.setItem('hf_latest_patient_call', JSON.stringify(callData));
     } catch (_) {}
 
-    await window.supabaseClient.from('medical_tickets').update({
-      vitals_json: {
-        ...(tk.vitals_json || {}),
-        last_called_at: callData.called_at,
-        last_called_dept: deptLabel
-      }
-    }).eq('id', ticketId);
+    // حفظ النداء في قاعدة البيانات ليظهر على شاشة الانتظار
+    await window.supabaseClient.from('hall_events').insert([{
+      kind: 'call',
+      ticket_code: `${tk.queue_number || 1}|${tk.ticket_code}`,
+      unit_name: visitKind ? `${deptLabel} — ${visitKind}` : deptLabel,
+      active: true
+    }]);
 
     window.playClinicNotificationTone();
-    window.showStaffDepartmentToast(`📢 تم توجيه نداء: ${tk.patient_name} (${tk.ticket_code}) ➔ ${deptLabel}`);
+    window.showStaffDepartmentToast(`📢 تم توجيه نداء: دور (${tk.queue_number || 1}) تذكرة ${tk.ticket_code} ➔ ${deptLabel} ${visitKind}`);
   };
 
   // إشعار مرئي وصوتي يظهر للطاقم الطبي عند تحويل أو استدعاء حالة
