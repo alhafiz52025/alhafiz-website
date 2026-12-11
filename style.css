@@ -696,3 +696,125 @@ footer a:hover { text-decoration: underline; }
   background: #047857;
   color: #ffffff;
 }
+/* =========================================================
+   المرحلة الرابعة: تنظيم لوحة التحكم ومنع التشتت وراحة العين
+   ========================================================= */
+
+/* 1. تقسيم لوحة التحكم إلى عمود جانبي ثابت + مساحة عمل واسعة */
+.hf-admin-shell {
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .hf-admin-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 2. تنسيق القائمة الجانبية للأقسام */
+.hf-sidebar {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 12px;
+  position: sticky;
+  top: 76px;
+  max-height: calc(100vh - 95px);
+  overflow-y: auto;
+}
+
+body.dark-mode .hf-sidebar {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.hf-side-group {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #cbd5e1;
+}
+
+.hf-side-group:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.hf-side-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #64748b;
+  margin-bottom: 6px;
+  padding: 0 6px;
+}
+
+#hf-admin-sidebar .hf-side-link {
+  width: 100%;
+  text-align: right;
+  padding: 8px 11px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#hf-admin-sidebar .hf-side-link:hover {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+
+/* 3. مساحة العمل الرئيسية وتخفيف حدة الألوان لراحة العين */
+.hf-main {
+  min-width: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+/* تحسين قراءة الجداول أثناء العمل اليومي الطويل */
+table tbody tr:nth-child(even) {
+  background-color: rgba(241, 245, 249, 0.55);
+}
+
+body.dark-mode table tbody tr:nth-child(even) {
+  background-color: rgba(30, 41, 59, 0.65);
+}
+
+table tbody tr:hover {
+  background-color: #ecfdf5 !important;
+}
+
+body.dark-mode table tbody tr:hover {
+  background-color: rgba(6, 95, 70, 0.25) !important;
+}
+
+/* تنظيم أزرار الإجراءات الصغيرة داخل الجداول */
+td .nav-btn,
+td .action-btn {
+  border-radius: 6px !important;
+  font-weight: 700 !important;
+  line-height: 1.3;
+}
+
+/* منع تداخل الشريط العلوي مع القائمة الرئيسية عند التمرير */
+#hf-hybrid-status-bar {
+  z-index: 1100 !important;
+}
+
+.main-nav,
+nav {
+  top: 32px;
+}
