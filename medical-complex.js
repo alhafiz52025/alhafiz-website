@@ -1855,6 +1855,7 @@
       p_unit_name: dest,
       p_is_urgent: true
     });
+  };
 
   window.deleteMedicalTicketRecord = async function(ticketId, code) {
     if (!confirm(`⚠️ هل أنت متأكد من حذف التذكرة (${code}) نهائياً؟`)) return;
