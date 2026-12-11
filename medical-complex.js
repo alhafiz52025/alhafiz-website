@@ -1645,6 +1645,4 @@
       });
     }
   }
-
-  setInterval(enforceMedicalComplexPermissions, 300);
-})();
+ })();
