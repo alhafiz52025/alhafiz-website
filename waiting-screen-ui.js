@@ -10,28 +10,28 @@
     document.title = 'شاشة الانتظار والنداء الآلي — المجمع الطبي لمؤسسة الحافظ';
     document.body.style.cssText = 'margin:0; font-family:Segoe UI,Tahoma,Arial,sans-serif; background:#0f172a; color:#fff; height:100vh; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden;';
 
-    const defaultMsg = '🏥 أهلاً بكم في المجمع الطبي لمؤسسة الحافظ للتنمية والخدمات بإهناسيا • 🩺 يرجى متابعة رقم التذكرة واسم العيادة • 💊 التحويل للصيدلية أو المعمل يتم بنفس رقم التذكرة.';
+    const defaultMsg = '🏥 أهلاً بكم في المجمع الطبي لمؤسسة الحافظ للتنمية والخدمات بإهناسيا • 🩺 يرجى متابعة رقم الدور والتذكرة واسم العيادة • 💊 التحويل للصيدلية أو المعمل يتم بنفس رقم التذكرة.';
     let baseTickerText = defaultMsg;
     let activeAlert = null;
     let recentCalls = [];
     let lastCallKey = '';
 
     document.body.innerHTML =
-      '<div id="sound-overlay" style="position:fixed;inset:0;background:rgba(15,23,42,0.95);z-index:99999;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">' +
-        '<h2>📺 شاشة النداء الآلي — المجمع الطبي لمؤسسة الحافظ</h2>' +
-        '<p style="color:#cbd5e1;margin-bottom:20px;">اضغط لتشغيل الشاشة وتفعيل النغمة والنداء الصوتي</p>' +
-        '<button id="btn-start-ws" style="background:#16a34a;color:#fff;border:none;padding:16px 36px;font-size:22px;font-weight:800;border-radius:12px;cursor:pointer;">🔊 تشغيل الشاشة والصوت الآن</button>' +
+      '<div id="sound-overlay" style="position:fixed;inset:0;background:rgba(15,23,42,0.96);z-index:99999;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;">' +
+        '<h2 style="font-size:28px;margin-bottom:8px;">📺 شاشة النداء الآلي — المجمع الطبي لمؤسسة الحافظ</h2>' +
+        '<p style="color:#cbd5e1;margin-bottom:24px;font-size:16px;">اضغط لتشغيل الشاشة وتفعيل النغمة والنداء الصوتي لرقم الدور والتذكرة واسم الطبيب</p>' +
+        '<button id="btn-start-ws" style="background:#16a34a;color:#fff;border:none;padding:18px 40px;font-size:22px;font-weight:800;border-radius:14px;cursor:pointer;">🔊 تشغيل الشاشة والصوت الآن</button>' +
       '</div>' +
       '<header style="background:#064e3b;padding:12px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #f59e0b;">' +
-        '<div><strong style="font-size:22px;">🏥 المجمع الطبي لمؤسسة الحافظ للتنمية والخدمات</strong><div style="font-size:13px;color:#a7f3d0;">مركز إهناسيا — محافظة بني سويف</div></div>' +
-        '<div id="ws-clock" style="font-size:22px;font-weight:800;color:#facc15;"></div>' +
+        '<div><b style="font-size:22px;display:block;">🏥 المجمع الطبي لمؤسسة الحافظ للتنمية والخدمات</b><span style="font-size:13px;color:#a7f3d0;">مركز إهناسيا — محافظة بني سويف</span></div>' +
+        '<div id="ws-clock" style="font-size:24px;font-weight:800;color:#facc15;direction:ltr;"></div>' +
       '</header>' +
       '<div style="min-height:0;display:grid;grid-template-columns:1.6fr 1fr;gap:16px;padding:16px;overflow:hidden;">' +
-        '<div style="background:linear-gradient(145deg,#065f46,#047857);border:4px solid #34d399;border-radius:20px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;min-height:0;">' +
-          '<div style="font-size:24px;font-weight:700;color:#d1fae5;">النداء الحالي</div>' +
-          '<div id="disp-queue" style="font-size:84px;font-weight:900;color:#facc15;margin:8px 0;">—</div>' +
-          '<div id="disp-code" style="font-size:26px;background:rgba(0,0,0,0.35);padding:6px 20px;border-radius:12px;font-weight:800;">بانتظار استدعاء العيادة</div>' +
-          '<div id="disp-clinic" style="font-size:30px;background:#fff;color:#064e3b;padding:10px 26px;border-radius:14px;font-weight:900;margin-top:16px;">يرجى الانتظار في الصالة</div>' +
+        '<div id="main-call-card" style="background:linear-gradient(145deg,#065f46,#047857);border:4px solid #34d399;border-radius:20px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px;min-height:0;">' +
+          '<div id="disp-badge" style="font-size:24px;font-weight:800;color:#d1fae5;">النداء الحالي</div>' +
+          '<div id="disp-queue" style="font-size:96px;font-weight:900;color:#facc15;margin:6px 0;line-height:1.1;">—</div>' +
+          '<div id="disp-code" style="font-size:26px;background:rgba(0,0,0,0.38);padding:8px 24px;border-radius:12px;font-weight:800;margin-top:6px;">بانتظار استدعاء العيادة</div>' +
+          '<div id="disp-clinic" style="font-size:28px;background:#fff;color:#064e3b;padding:12px 28px;border-radius:14px;font-weight:900;margin-top:16px;">يرجى الانتظار في الصالة</div>' +
         '</div>' +
         '<div style="background:#1e293b;border-radius:20px;padding:16px;border:2px solid #334155;overflow-y:auto;min-height:0;">' +
           '<h3 style="margin:0 0 12px;font-size:20px;color:#facc15;border-bottom:1px solid #334155;padding-bottom:8px;">📋 آخر التذاكر المستدعاة</h3>' +
@@ -46,7 +46,7 @@
             '<span class="ws-ticker-copy" style="direction:rtl;padding:0 40px;"></span>' +
           '</div>' +
         '</div>' +
-      '</footer>' +
+      </footer>' +
       '<style>@keyframes wsContinuousTicker { 0% { transform: translateX(-50%); } 100% { transform: translateX(0%); } }</style>';
 
     const clockEl = document.getElementById('ws-clock');
@@ -61,26 +61,19 @@
       if (activeAlert && activeAlert.expires_at && new Date(activeAlert.expires_at).getTime() <= now) {
         activeAlert = null;
       }
-
       let displayTxt = baseTickerText;
       if (activeAlert && activeAlert.message) {
         const isEmerg = activeAlert.kind === 'emergency';
         bar.style.background = isEmerg ? '#991b1b' : '#92400e';
         badge.textContent = isEmerg ? 'تنبيه طارئ' : (activeAlert.unit_name || 'تنبيه');
-        const endStr = activeAlert.expires_at
-          ? ' • ينتهي ' + new Date(activeAlert.expires_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-          : '';
-        displayTxt = activeAlert.message + endStr;
+        displayTxt = activeAlert.message;
       } else {
         bar.style.background = '#064e3b';
         badge.textContent = 'المجمع الطبي';
       }
-
       document.querySelectorAll('.ws-ticker-copy').forEach((el) => { el.textContent = displayTxt; });
     }
-
     applyTicker();
-
     async function syncSettingsTicker() {
       if (!window.supabaseClient) return;
       const { data } = await window.supabaseClient.from('site_settings').select('waiting_ticker_text').eq('id', 1).maybeSingle();
@@ -90,56 +83,66 @@
       applyTicker();
     }
 
-    function speakCall(ticketLabel, clinicName) {
+    function speakCall(queueNo, ticketLabel, destinationLabel, isUrgent) {
       if (typeof window.playClinicNotificationTone === 'function') window.playClinicNotificationTone();
       if (!('speechSynthesis' in window)) return;
       setTimeout(() => {
         window.speechSynthesis.cancel();
-        const spoken = 'تذكرة رقم ' + String(ticketLabel || '').replace(/-/g, ' ') + '، التوجه إلى ' + String(clinicName || 'العيادة');
+        const urgentPrefix = isUrgent ? 'نداء عاجل، ' : '';
+        const qPart = (queueNo && String(queueNo) !== '0') ? ('دور رقم ' + queueNo + '، ') : '';
+        const cleanTicket = String(ticketLabel || '').replace(/-/g, ' ');
+        const spoken = urgentPrefix + qPart + 'تذكرة رقم ' + cleanTicket + '، التوجه إلى ' + String(destinationLabel || 'العيادة');
         const u = new SpeechSynthesisUtterance(spoken);
         u.lang = 'ar-EG';
         u.rate = 0.88;
         window.speechSynthesis.speak(u);
-      }, 700);
+      }, 650);
     }
 
     function renderCall(call) {
       if (!call) return;
-      const ticketCode = String(call.ticket_code || call.queue_number || '').trim();
-      const queueLabel = call.queue_number ? ('دور (' + call.queue_number + ')') : (ticketCode || '—');
+      const ticketCode = String(call.ticket_code || '').trim();
+      const queueNum = String(call.queue_number || '').trim();
+      const queueLabel = (queueNum && queueNum !== '0') ? ('دور (' + queueNum + ')') : (ticketCode || '—');
       const clinicName = String(call.clinic_name || call.unit_name || 'العيادة').trim();
-      const key = String(call.called_at || call.created_at || '') + '|' + ticketCode + '|' + clinicName;
+      const docName = String(call.doctor_name || '').trim();
+      const isUrgent = Boolean(call.is_urgent);
+
+      const destinationFull = docName && !clinicName.includes(docName)
+        ? (clinicName + ' — د. ' + docName)
+        : clinicName;
+
+      const key = String(call.called_at || call.created_at || '') + '|' + ticketCode + '|' + destinationFull + '|' + isUrgent;
       if (!ticketCode || key === lastCallKey) return;
       lastCallKey = key;
 
+      const card = document.getElementById('main-call-card');
+      const badgeEl = document.getElementById('disp-badge');
+      if (card && badgeEl) {
+        card.style.background = isUrgent ? 'linear-gradient(145deg,#991b1b,#dc2626)' : 'linear-gradient(145deg,#065f46,#047857)';
+        card.style.borderColor = isUrgent ? '#facc15' : '#34d399';
+        badgeEl.textContent = isUrgent ? '🚨 نداء عاجل / أولوية قصوى' : 'النداء الحالي';
+      }
+
       document.getElementById('disp-queue').textContent = queueLabel;
       document.getElementById('disp-code').textContent = 'رقم التذكرة: ' + ticketCode;
-      document.getElementById('disp-clinic').textContent = 'التوجه إلى: ' + clinicName;
+      document.getElementById('disp-clinic').textContent = 'التوجه إلى: ' + destinationFull;
 
-      const entry = { ticketCode, queueLabel: String(call.queue_number || ticketCode), clinicName };
-      recentCalls = [entry, ...recentCalls.filter((c) => c.ticketCode !== ticketCode)].slice(0, 5);
+      const entry = { ticketCode: ticketCode, queueLabel: queueNum || ticketCode, destinationFull: destinationFull, isUrgent: isUrgent };
+      recentCalls = [entry, ...recentCalls.filter((c) => c.ticketCode !== ticketCode)].slice(0, 6);
       document.getElementById('history-list').innerHTML = recentCalls.map((c) => (
-        '<div style="background:#0f172a;border-right:6px solid #f59e0b;padding:12px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
-          '<div><strong style="font-size:20px;display:block;">' + esc(c.ticketCode) + '</strong><span style="color:#94a3b8;font-size:14px;">' + esc(c.clinicName) + '</span></div>' +
+        '<div style="background:#0f172a;border-right:6px solid ' + (c.isUrgent ? '#ef4444' : '#f59e0b') + ';padding:12px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+          '<div><b style="font-size:19px;display:block;">' + (c.isUrgent ? '🚨 ' : '') + esc(c.ticketCode) + '</b><span style="color:#94a3b8;font-size:14px;">' + esc(c.destinationFull) + '</span></div>' +
           '<div style="background:#facc15;color:#0f172a;font-size:20px;font-weight:900;padding:5px 12px;border-radius:8px;">' + esc(c.queueLabel) + '</div>' +
         '</div>'
       )).join('');
 
-      speakCall(ticketCode, clinicName);
+      speakCall(queueNum, ticketCode, destinationFull, isUrgent);
     }
 
     async function syncHallEvents() {
-      if (!window.supabaseClient) {
-        applyTicker();
-        return;
-      }
-      const { data } = await window.supabaseClient
-        .from('hall_events')
-        .select('*')
-        .eq('active', true)
-        .order('created_at', { ascending: false })
-        .limit(15);
-
+      if (!window.supabaseClient) { applyTicker(); return; }
+      const { data } = await window.supabaseClient.from('hall_events').select('*').eq('active', true).order('created_at', { ascending: false }).limit(15);
       const rows = Array.isArray(data) ? data : [];
       const now = Date.now();
       const validAlerts = rows.filter((r) => (r.kind === 'emergency' || r.kind === 'notice') && (!r.expires_at || new Date(r.expires_at).getTime() > now));
@@ -150,8 +153,9 @@
       if (latestCall) {
         renderCall({
           ticket_code: latestCall.ticket_code,
-          queue_number: latestCall.ticket_code,
+          queue_number: latestCall.queue_number || latestCall.ticket_code,
           clinic_name: latestCall.unit_name,
+          is_urgent: Boolean(latestCall.is_urgent),
           created_at: latestCall.created_at
         });
       }
@@ -165,14 +169,12 @@
     document.getElementById('btn-start-ws').onclick = () => {
       document.getElementById('sound-overlay').style.display = 'none';
       const bc = new BroadcastChannel('alhafiz_waiting_screen');
-      bc.onmessage = (ev) => {
-        if (ev.data && ev.data.type === 'CALL_PATIENT') renderCall(ev.data.payload);
-      };
+      bc.onmessage = (ev) => { if (ev.data && ev.data.type === 'CALL_PATIENT') renderCall(ev.data.payload); };
       setInterval(async () => {
         if (!window.supabaseClient) return;
-const { data } = await window.supabaseClient.rpc('get_public_waiting_calls');
-if (Array.isArray(data) && data[0]) renderCall(data[0]);
-}, 3000);
-};
-});
+        const { data } = await window.supabaseClient.rpc('get_public_waiting_calls');
+        if (Array.isArray(data) && data[0]) renderCall(data[0]);
+      }, 3000);
+    };
+  });
 })();
