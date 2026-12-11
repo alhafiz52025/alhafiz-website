@@ -1710,15 +1710,7 @@ window.adminChangeOwnPassword = async function() {
     }, 20000);
   };
 
-  window.userHasPerm = function(permKey, userObj) {
-    const u = userObj || window.currentUser;
-    if (!u) return false;
-    if (isCurrentUserAdmin(u)) return true;
-    const keys = Array.isArray(u.perm_keys) ? u.perm_keys : [];
-    return keys.includes('*') || keys.includes(permKey);
-  };
-
-  function inferTabMeta(btn) {
+   function inferTabMeta(btn) {
     const txt = (btn.textContent || '').trim();
     if (btn.dataset.group && btn.dataset.perm) {
       return { group: btn.dataset.group, perm: btn.dataset.perm };
