@@ -76,7 +76,7 @@
 
 const track = document.getElementById('ws-ticker-track');
 if (track) {
-  const durationSec = Math.max(16, Math.round(displayTxt.length * 0.22));
+  const durationSec = Math.max(28, Math.round(displayTxt.length * 0.45));
   track.style.animationDuration = durationSec + 's';
 }
     }
