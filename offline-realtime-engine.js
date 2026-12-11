@@ -478,12 +478,12 @@
     } catch (_) {}
 
     // حفظ النداء في قاعدة البيانات ليظهر على شاشة الانتظار
-    await window.supabaseClient.from('hall_events').insert([{
-      kind: 'call',
-      ticket_code: `${tk.queue_number || 1}|${tk.ticket_code}`,
-      unit_name: visitKind ? `${deptLabel} — ${visitKind}` : deptLabel,
-      active: true
-    }]);
+        await window.supabaseClient.rpc('push_hall_call_secure', {
+      p_queue_no: String(tk.queue_number || 1),
+      p_ticket_code: String(tk.ticket_code || ''),
+      p_unit_name: visitKind ? `${deptLabel} — ${visitKind}` : deptLabel,
+      p_is_urgent: false
+    });
 
     window.playClinicNotificationTone();
     window.showStaffDepartmentToast(`📢 تم توجيه نداء: دور (${tk.queue_number || 1}) تذكرة ${tk.ticket_code} ➔ ${deptLabel} ${visitKind}`);
