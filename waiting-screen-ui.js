@@ -101,47 +101,79 @@
       applyTicker();
     }
 
-        function extractShortTicket(fullCode) {
+         function extractShortTicket(fullCode) {
       const s = String(fullCode || '').trim();
       const parts = s.split('-');
       return parts.length > 1 ? parts[parts.length - 1] : s;
     }
 
+    function speakArabicSmart(spokenText) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+
+      const voices = window.speechSynthesis.getVoices() || [];
+      const arVoice = voices.find(v => /ar-EG/i.test(v.lang)) ||
+                      voices.find(v => /^ar/i.test(v.lang));
+
+      if (arVoice) {
+        const u = new SpeechSynthesisUtterance(spokenText);
+        u.voice = arVoice;
+        u.lang = arVoice.lang;
+        u.rate = 0.88;
+        window.speechSynthesis.speak(u);
+      } else {
+        // بديل تلقائي لمتصفح Google Chrome في حال عدم تثبيت حزمة الصوت العربي على الويندوز
+        const ttsUrl = 'https://google.com' + encodeURIComponent(spokenText);
+        const audio = new Audio(ttsUrl);
+        audio.play().catch(() => {
+          const uFallback = new SpeechSynthesisUtterance(spokenText);
+          uFallback.lang = 'ar-SA';
+          window.speechSynthesis.speak(uFallback);
+        });
+      }
+    }
+
     function speakCall(queueNo, ticketLabel, destinationLabel, visitKind, isUrgent) {
       if (typeof window.playClinicNotificationTone === 'function') window.playClinicNotificationTone();
-      if (!('speechSynthesis' in window)) return;
-
       setTimeout(() => {
-        window.speechSynthesis.cancel();
         const urgentPrefix = isUrgent ? 'نداء عاجل، ' : '';
         const qPart = (queueNo && String(queueNo) !== '0') ? ('الحالة رقم ' + queueNo + '، ') : '';
         const shortCode = extractShortTicket(ticketLabel);
         const kindPart = visitKind ? (' ' + visitKind) : '';
-        const spoken = urgentPrefix + qPart + 'تذكرة ' + shortCode + '، التوجه إلى ' + String(destinationLabel || 'العيادة') + kindPart;
-
-        const u = new SpeechSynthesisUtterance(spoken);
-        u.lang = 'ar-EG';
-        u.rate = 0.88;
-        window.speechSynthesis.speak(u);
+        const spoken = urgentPrefix + qPart + 'تذكرة رقم ' + shortCode + '، التوجه إلى ' + String(destinationLabel || 'العيادة') + kindPart;
+        speakArabicSmart(spoken);
       }, 650);
     }
 
     function renderCall(call) {
       if (!call) return;
-      const ticketCode = String(call.ticket_code || '').trim();
-      const shortCode = extractShortTicket(ticketCode);
-      const queueNum = String(call.queue_number || '').trim();
-      const queueLabel = (queueNum && queueNum !== '0') ? ('الحالة رقم (' + queueNum + ')') : ('تذكرة ' + shortCode);
-      const clinicName = String(call.clinic_name || call.unit_name || 'العيادة').trim();
-      const visitKind = String(call.visit_kind || '').trim();
+      let rawTicket = String(call.ticket_code || '').trim();
+      let queueNum = String(call.queue_number || '').trim();
+
+      // تفكيك الصيغة المدمجة (queue|ticket) القادمة من hall_events
+      if (rawTicket.includes('|')) {
+        const [q, t] = rawTicket.split('|');
+        queueNum = q.trim();
+        rawTicket = t.trim();
+      }
+
+      const shortCode = extractShortTicket(rawTicket);
+      const queueLabel = (queueNum && queueNum !== '0' && queueNum !== rawTicket)
+        ? ('الحالة رقم (' + queueNum + ')')
+        : ('تذكرة ' + shortCode);
+
+      let clinicName = String(call.clinic_name || call.unit_name || 'العيادة').trim();
+      let visitKind = String(call.visit_kind || '').trim();
+      if (!visitKind && clinicName.includes('—')) {
+        const p = clinicName.split('—').map(s => s.trim());
+        clinicName = p[0];
+        visitKind = p[1] || '';
+      }
+
       const isUrgent = Boolean(call.is_urgent);
-
-      const destinationFull = visitKind && !clinicName.includes(visitKind)
-        ? (clinicName + ' — ' + visitKind)
-        : clinicName;
-
-      const key = String(call.called_at || call.created_at || '') + '|' + ticketCode + '|' + destinationFull + '|' + isUrgent;
-      if (!ticketCode || key === lastCallKey) return;
+      const destinationFull = visitKind ? (clinicName + ' — ' + visitKind) : clinicName;
+      const key = String(call.called_at || call.created_at || '') + '|' + rawTicket + '|' + queueNum + '|' + destinationFull;
+      if (!rawTicket || key === lastCallKey) return;
       lastCallKey = key;
 
       const card = document.getElementById('main-call-card');
@@ -153,7 +185,7 @@
       }
 
       document.getElementById('disp-queue').textContent = queueLabel;
-      document.getElementById('disp-code').textContent = 'تذكرة رقم: ' + shortCode + ' (' + ticketCode + ')';
+      document.getElementById('disp-code').textContent = 'تذكرة رقم: ' + shortCode + ' (' + rawTicket + ')';
       document.getElementById('disp-clinic').textContent = 'التوجه إلى: ' + destinationFull;
 
       const entry = { ticketCode: shortCode, queueLabel: queueNum || shortCode, destinationFull: destinationFull, isUrgent: isUrgent };
@@ -165,7 +197,7 @@
         '</div>'
       ].join('')).join('');
 
-      speakCall(queueNum, ticketCode, clinicName, visitKind, isUrgent);
+      speakCall(queueNum, rawTicket, clinicName, visitKind, isUrgent);
     }
 
     async function syncHallEvents() {
