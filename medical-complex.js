@@ -1906,4 +1906,245 @@
       }
     });
   };
+    // إضافة نوع الزيارة (كشف / إعادة كشف / جلسة) في الاستقبال وربطها بشاشة الانتظار
+  const _origSubVisitKind = window.switchMedicalSubView;
+  window.switchMedicalSubView = async function(view) {
+    await _origSubVisitKind(view);
+    if (view !== 'tickets') return;
+
+    const specInput = document.getElementById('adm-tk-spec');
+    if (specInput && !document.getElementById('adm-tk-visit-kind')) {
+      specInput.insertAdjacentHTML('afterend', `
+        <select id="adm-tk-visit-kind" style="margin:4px 0 0;padding:5px;font-size:12px;background:#ecfdf5;border-color:#10b981;font-weight:700;">
+          <option value="للكشف">🩺 كشف جديد</option>
+          <option value="لإعادة الكشف">🔄 إعادة كشف / متابعة</option>
+          <option value="لجلسة علاج">🦴 جلسة علاج طبيعي</option>
+          <option value="للتحاليل والأشعة">🔬 تحاليل / أشعة</option>
+        </select>
+      `);
+    }
+  };
+
+  // دمج نوع الزيارة في نص التخصص عند إصدار التذكرة
+  const _origCreateVisitTk = window.adminCreateMedicalTicket;
+  window.adminCreateMedicalTicket = async function() {
+    const specEl = document.getElementById('adm-tk-spec');
+    const kindEl = document.getElementById('adm-tk-visit-kind');
+    if (specEl && kindEl && specEl.value.trim() && !specEl.value.includes('—')) {
+      specEl.value = `${specEl.value.trim()} — ${kindEl.value}`;
+    }
+    await _origCreateVisitTk();
+  };
+  // 1. إدارة جدول الأيام والمواعيد المتاحة للعيادات والأقسام (للأدمن + بوابة الجمهور)
+  const WEEK_DAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  window.getMedicalSchedulesList = async function() {
+    const cfg = window.SITE_CONFIG_CACHE || (typeof window.getFoundationSettings === 'function' ? await window.getFoundationSettings() : {});
+    return Array.isArray(cfg.medical_schedules) ? cfg.medical_schedules : [
+      { service: 'باطنة عامة', days: ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'], hours: 'من 10:00 ص إلى 2:00 م' },
+      { service: 'أطفال وحديثي الولادة', days: ['السبت', 'الاثنين', 'الأربعاء'], hours: 'من 11:00 ص إلى 3:00 م' },
+      { service: 'عظام ومفاصل', days: ['الأحد', 'الأربعاء'], hours: 'من 12:00 ظ إلى 3:00 م' },
+      { service: 'العلاج الطبيعي والتأهيل', days: ['السبت', 'الاثنين', 'الأربعاء'], hours: 'من 10:00 ص إلى 4:00 م' },
+      { service: 'معمل التحاليل والأشعة', days: ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'], hours: 'من 9:00 ص إلى 5:00 م' },
+      { service: 'وحدة الغسيل الكلوي', days: WEEK_DAYS_AR, hours: 'طوال أيام الأسبوع (24 ساعة)' },
+      { service: 'حضّانة الأطفال المبتسرين', days: WEEK_DAYS_AR, hours: 'طوال أيام الأسبوع (24 ساعة)' }
+    ];
+  };
+
+  window.openMedicalSchedulesManager = async function() {
+    const host = document.getElementById('medical-sub-view-host');
+    if (!host) return;
+    const list = await window.getMedicalSchedulesList();
+
+    host.innerHTML = [
+      '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:14px;">',
+      '<h4 style="margin:0 0 10px;color:#064e3b;">📅 إدارة الأيام والمواعيد المتاحة للعيادات والأطباء والوحدات</h4>',
+      '<div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:12px;">',
+        '<div class="grid-2">',
+          '<div><label style="font-size:12px;">اسم العيادة / القسم / الطبيب *:</label><input id="sch-service" placeholder="مثال: عظام ومفاصل - د. أحمد" style="margin:0;"></div>',
+          '<div><label style="font-size:12px;">مواعيد العمل اليومية *:</label><input id="sch-hours" placeholder="مثال: من 11:00 ص إلى 3:00 م" style="margin:0;"></div>',
+        '</div>',
+        '<div style="margin-top:8px;"><label style="font-size:12px;">الأيام المتاحة أسبوعياً *:</label>',
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">',
+            WEEK_DAYS_AR.map(d => `<label style="display:flex;align-items:center;gap:4px;font-size:12px;margin:0;cursor:pointer;"><input type="checkbox" class="chk-sch-day" value="${d}" style="width:auto;margin:0;"> ${d}</label>`).join(''),
+          '</div>',
+        '</div>',
+        '<button type="button" onclick="saveNewMedicalSchedule()" class="action-btn" style="margin-top:10px;">💾 إضافة / تحديث الموعد</button>',
+      '</div>',
+      '<table><thead><tr><th>العيادة / الوحدة</th><th>الأيام المتاحة</th><th>الساعات</th><th>حذف</th></tr></thead><tbody>',
+      list.map((s, idx) => `<tr>
+        <td><strong>${esc(s.service)}</strong></td>
+        <td>${esc((s.days || []).join(' - '))}</td>
+        <td>${esc(s.hours)}</td>
+        <td><button type="button" onclick="deleteMedicalSchedule(${idx})" class="nav-btn" style="background:#dc2626;color:#fff;padding:3px 7px;font-size:11px;">🗑️</button></td>
+      </tr>`).join(''),
+      '</tbody></table></div>'
+    ].join('');
+  };
+
+  window.saveNewMedicalSchedule = async function() {
+    const service = (document.getElementById('sch-service')?.value || '').trim();
+    const hours = (document.getElementById('sch-hours')?.value || '').trim();
+    const days = Array.from(document.querySelectorAll('.chk-sch-day:checked')).map(el => el.value);
+    if (!service || !hours || days.length === 0) return alert('⚠️ أدخل اسم العيادة، الساعات، واختر يوماً واحداً على الأقل.');
+
+    const list = await window.getMedicalSchedulesList();
+    const existingIdx = list.findIndex(x => x.service === service);
+    if (existingIdx >= 0) list[existingIdx] = { service, days, hours };
+    else list.unshift({ service, days, hours });
+
+    await window.supabaseClient.from('site_settings').upsert([{ id: 1, medical_schedules: list }], { onConflict: 'id' });
+    if (window.SITE_CONFIG_CACHE) window.SITE_CONFIG_CACHE.medical_schedules = list;
+    window.openMedicalSchedulesManager();
+    alert('✅ تم حفظ جدول المواعيد وإظهاره للجمهور بنجاح.');
+  };
+
+  window.deleteMedicalSchedule = async function(idx) {
+    const list = await window.getMedicalSchedulesList();
+    list.splice(idx, 1);
+    await window.supabaseClient.from('site_settings').upsert([{ id: 1, medical_schedules: list }], { onConflict: 'id' });
+    if (window.SITE_CONFIG_CACHE) window.SITE_CONFIG_CACHE.medical_schedules = list;
+    window.openMedicalSchedulesManager();
+  };
+  // 2. فحص أيام التواجد تلقائياً في بوابة حجز الجمهور ومنع الحجز في يوم الإجازة
+  async function updatePublicBookingScheduleHint() {
+    const unit = document.getElementById('med-bk-unit')?.value || 'clinic';
+    const spec = document.getElementById('med-bk-spec')?.value || '';
+    const dateInp = document.getElementById('med-bk-date');
+    const capBox = document.getElementById('med-unit-capacity-banner');
+    if (!capBox) return;
+
+    const unitMap = { lab_rad: 'معمل التحاليل', physio: 'العلاج الطبيعي', dialysis: 'الغسيل الكلوي', nicu: 'حضّانة' };
+    const keyword = unit === 'clinic' ? spec : (unitMap[unit] || spec);
+    const schedules = await window.getMedicalSchedulesList();
+    const matched = schedules.find(s => keyword && (s.service.includes(keyword) || keyword.includes(s.service)));
+
+    if (!matched) return;
+    let warnHtml = '';
+    if (dateInp && dateInp.value) {
+      const dObj = new Date(dateInp.value + 'T00:00:00');
+      const dayName = WEEK_DAYS_AR[dObj.getDay()];
+      if (!matched.days.includes(dayName)) {
+        warnHtml = `<div style="background:#fee2e2;color:#991b1b;padding:6px 10px;border-radius:6px;margin-top:6px;font-weight:800;">⚠️ تنبيه: يوم (${dayName}) غير متاح لهذه الخدمة! يرجى اختيار أحد الأيام المتاحة أعلاه.</div>`;
+      }
+    }
+
+    capBox.innerHTML += `
+      <div style="background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;padding:8px 10px;border-radius:8px;font-size:12px;margin-top:6px;">
+        📅 <strong>الأيام المتاحة (${esc(matched.service)}):</strong> ${esc(matched.days.join(' - '))} | ⏰ <strong>المواعيد:</strong> ${esc(matched.hours)}
+        ${warnHtml}
+      </div>`;
+  }
+
+  const _origUnitChange = window.onPublicMedicalUnitChange;
+  window.onPublicMedicalUnitChange = async function() {
+    if (typeof _origUnitChange === 'function') await _origUnitChange();
+    await updatePublicBookingScheduleHint();
+    document.getElementById('med-bk-spec')?.addEventListener('change', updatePublicBookingScheduleHint);
+    document.getElementById('med-bk-date')?.addEventListener('change', updatePublicBookingScheduleHint);
+  };
+
+  const _origPubSubmit = window.submitPublicMedicalBooking;
+  window.submitPublicMedicalBooking = async function() {
+    const unit = document.getElementById('med-bk-unit')?.value || 'clinic';
+    const spec = document.getElementById('med-bk-spec')?.value || '';
+    const dateVal = document.getElementById('med-bk-date')?.value || '';
+    const unitMap = { lab_rad: 'معمل التحاليل', physio: 'العلاج الطبيعي', dialysis: 'الغسيل الكلوي', nicu: 'حضّانة' };
+    const keyword = unit === 'clinic' ? spec : (unitMap[unit] || spec);
+    const schedules = await window.getMedicalSchedulesList();
+    const matched = schedules.find(s => keyword && (s.service.includes(keyword) || keyword.includes(s.service)));
+
+    if (matched && dateVal) {
+      const dayName = WEEK_DAYS_AR[new Date(dateVal + 'T00:00:00').getDay()];
+      if (!matched.days.includes(dayName)) {
+        return alert(`⚠️ عذراً، (${matched.service}) غير متاح يوم (${dayName}).\nالأيام المتاحة هي: ${matched.days.join(' - ')}`);
+      }
+    }
+    if (typeof _origPubSubmit === 'function') return _origPubSubmit();
+  };
+
+  // 3. شريط التوجيه الذكي لموظف الاستقبال عند استكمال حجز خارجي بالكود أو الرقم القومي
+  window.lookupExternalBookingForReception = async function() {
+    const q = (document.getElementById('rec-ext-lookup')?.value || '').trim().toUpperCase();
+    const resBox = document.getElementById('rec-ext-result');
+    if (!q || !resBox) return;
+
+    const { data } = await window.supabaseClient
+      .from('medical_tickets')
+      .select('*')
+      .or(`ticket_code.eq.${q},national_id.eq.${q}`)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!data) {
+      resBox.innerHTML = '<span style="color:#b91c1c;font-weight:700;">❌ لا يوجد حجز خارجي مسجل بهذا الكود أو الرقم القومي.</span>';
+      return;
+    }
+
+    const nextRouteMap = {
+      clinic: '🩺 التوجه إلى التمريض للفرز الطبي ثم العيادة',
+      lab_rad: '🔬 التوجه مباشرة إلى المعمل / الأشعة',
+      physio: '🦴 التوجه مباشرة إلى قسم العلاج الطبيعي',
+      nicu: '🧸 التوجه إلى وحدة الحضّانات',
+      dialysis: '🩸 التوجه إلى وحدة الغسيل الكلوي'
+    };
+    const routeHint = nextRouteMap[data.unit_type] || '🩺 التوجه إلى القسم المختص';
+
+    resBox.innerHTML = `
+      <div style="background:#ecfdf5;border:1.5px solid #059669;padding:10px;border-radius:8px;margin-top:6px;font-size:12.5px;">
+        <strong>✅ حجز خارجي مؤكد:</strong> ${esc(data.patient_name)} (${esc(data.ticket_code)})<br>
+        <strong>الخدمة المطلوبة أثناء التسجيل:</strong> <span style="color:#065f46;font-weight:800;">${esc(data.specialty_or_service)}</span><br>
+        <strong>التوجيه الفوري:</strong> <span style="color:#1d4ed8;font-weight:800;">${routeHint}</span><br>
+        <button type="button" onclick="confirmExternalBookingArrival('${esc(data.id)}')" class="action-btn" style="margin-top:6px;padding:5px 12px;font-size:12px;">✅ تأكيد الحضور وإصدار رقم الدور وتوجيهه</button>
+      </div>`;
+  };
+
+  window.confirmExternalBookingArrival = async function(ticketId) {
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
+    if (!tk) return;
+
+    const { count } = await window.supabaseClient.from('medical_tickets').select('*', { count: 'exact', head: true }).eq('visit_date', today).eq('unit_type', tk.unit_type);
+    const nextQ = (count || 0) + 1;
+    const autoStage = (tk.unit_type === 'lab_rad') ? 'lab_rad' : 'waiting';
+    const staffName = getStaffActorName();
+
+    await window.supabaseClient.from('medical_tickets').update({
+      visit_date: today,
+      queue_number: nextQ,
+      status: autoStage,
+      payment_status: tk.is_exempt_case ? 'exempt' : 'paid',
+      vitals_json: { ...(tk.vitals_json || {}), confirmed_by: staffName }
+    }).eq('id', ticketId);
+
+    alert(`✅ تم تأكيد حضور المريض ومنحه دور رقم (${nextQ}) وتوجيهه بنجاح!`);
+    window.switchMedicalSubView('tickets');
+  };
+
+  // حقن شريط البحث والتوجيه الخارجي في شباك الاستقبال + زر جدول المواعيد للأدمن
+  const _origSubExt = window.switchMedicalSubView;
+  window.switchMedicalSubView = async function(view) {
+    await _origSubExt(view);
+    if (view !== 'tickets') return;
+
+    const shiftBtn = document.querySelector('button[onclick="printDailyShiftClosing()"]');
+    if (shiftBtn && !document.getElementById('btn-open-schedules-mgr')) {
+      shiftBtn.insertAdjacentHTML('beforebegin', `<button type="button" id="btn-open-schedules-mgr" onclick="openMedicalSchedulesManager()" class="nav-btn" style="background:#0369a1;color:#fff;font-size:11.5px;">📅 جدول مواعيد العيادات</button>`);
+    }
+
+    const recHeader = shiftBtn?.parentElement;
+    if (recHeader && !document.getElementById('rec-ext-lookup-bar')) {
+      recHeader.insertAdjacentHTML('afterend', `
+        <div id="rec-ext-lookup-bar" style="background:#eff6ff;border:1px solid #93c5fd;padding:8px 10px;border-radius:8px;margin-top:8px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <strong style="font-size:12px;color:#1e3a8a;">🔍 استكمال حجز خارجي (بالموقع):</strong>
+            <input id="rec-ext-lookup" placeholder="أدخل كود الحجز (MED / BOK) أو الرقم القومي..." style="margin:0;flex:1;min-width:200px;padding:5px 8px;font-size:12px;">
+            <button type="button" onclick="lookupExternalBookingForReception()" class="action-btn" style="margin:0;padding:5px 12px;font-size:12px;background:#1d4ed8;">فحص وتوجيه</button>
+          </div>
+          <div id="rec-ext-result"></div>
+        </div>
+      `);
+    }
+  };
  })();
