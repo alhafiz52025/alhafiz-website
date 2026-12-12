@@ -1,9 +1,9 @@
 {
-  "id": "/",
+  "id": "https://pages.dev",
   "name": "مؤسسة الحافظ للتنمية والخدمات",
   "short_name": "مؤسسة الحافظ",
   "description": "المنصة الرسمية لمؤسسة الحافظ للتنمية والخدمات والمجمع الطبي بإهناسيا - بني سويف",
-  "start_url": "/index.html",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -12,7 +12,13 @@
   "background_color": "#064e3b",
   "theme_color": "#064e3b",
   "categories": ["medical", "social", "productivity"],
-      "icons": [
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://pages.dev"
+    }
+  ],
+  "icons": [
     {
       "src": "/logo-192.png",
       "sizes": "192x192",
