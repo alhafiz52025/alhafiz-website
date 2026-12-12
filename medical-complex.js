@@ -1378,7 +1378,7 @@
           const tkId = match ? match[1] : '';
           if (tkId) {
             emptySlot.innerHTML = [
-              `<button type="button" onclick="callPatientToDepartment('${tkId}', this.closest('tr')?.dataset.unitLabel || 'العيادة')" class="nav-btn" style="background:#d97706;color:#fff;font-size:10px;padding:2px 6px;font-weight:800;">📢 نداء</button>`,
+              `<button type="button" onclick="callPatientToDepartment('${tkId}', '')" class="nav-btn" style="background:#d97706;color:#fff;font-size:10px;padding:2px 6px;font-weight:800;">📢 نداء</button>`
               `<button type="button" onclick="openMedicalStageModal('${tkId}','triage')" class="nav-btn" style="background:#0284c7;color:#fff;font-size:10px;padding:2px 6px;">🩺 1.الفرز</button>`,
               `<button type="button" onclick="openMedicalStageModal('${tkId}','clinic')" class="nav-btn" style="background:#047857;color:#fff;font-size:10px;padding:2px 6px;">👨‍⚕️ 2.العيادة</button>`,
               `<button type="button" onclick="openMedicalStageModal('${tkId}','lab')" class="nav-btn" style="background:#4338ca;color:#fff;font-size:10px;padding:2px 6px;">🔬 3.المعمل</button>`,
