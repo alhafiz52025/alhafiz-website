@@ -227,11 +227,18 @@ document.getElementById('btn-start-ws').onclick = () => {
 document.getElementById('sound-overlay').style.display = 'none';
 const bc = new BroadcastChannel('alhafiz_waiting_screen');
 bc.onmessage = (ev) => { if (ev.data && ev.data.type === 'CALL_PATIENT') renderCall(ev.data.payload); };
-setInterval(async () => {
-if (!window.supabaseClient) return;
-const { data } = await window.supabaseClient.rpc('get_public_waiting_calls');
-if (Array.isArray(data) && data[0]) renderCall(data[0]);
-}, 3000);
+      setInterval(async () => {
+        if (!window.supabaseClient) return;
+        const { data } = await window.supabaseClient.rpc('get_public_waiting_calls');
+        if (Array.isArray(data) && data[0]) {
+          renderCall({
+            ticket_code: data[0].ticket_code,
+            queue_number: data[0].queue_number,
+            clinic_name: data[0].clinic_name,
+            called_at: data[0].created_at
+          });
+        }
+      }, 3000);
 };
 });
 })();
