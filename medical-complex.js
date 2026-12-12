@@ -561,20 +561,17 @@ if (!name || !phone || !spec) return alert('⚠️ أدخل اسم المريض�
 
     const code = 'MED-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
     const today = new Date().toISOString().slice(0, 10);
-    const clinicBase = spec.split('—')[0].trim();
-    let qQuery = window.supabaseClient
+        const clinicBase = spec.split('—')[0].trim();
+    let countQuery = window.supabaseClient
       .from('medical_tickets')
-      .select('queue_number')
+      .select('id', { count: 'exact', head: true })
       .eq('visit_date', today)
       .eq('unit_type', unit);
     if (clinicBase) {
-      qQuery = qQuery.ilike('specialty_or_service', `${clinicBase}%`);
+      countQuery = countQuery.ilike('specialty_or_service', `${clinicBase}%`);
     }
-    const { data: maxQRow } = await qQuery
-      .order('queue_number', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const nextQ = (Number(maxQRow?.queue_number) || 0) + 1;
+    const { count: todaySameClinicCount } = await countQuery;
+    const nextQ = (Number(todaySameClinicCount) || 0) + 1;
     const famRelation = (LAST_RECEPTION_FAMILY_INFO && LAST_RECEPTION_FAMILY_INFO.found)
       ? `${LAST_RECEPTION_FAMILY_INFO.relation} — أسرة: ${LAST_RECEPTION_FAMILY_INFO.headName} (${LAST_RECEPTION_FAMILY_INFO.trackingCode})` : '';
 
