@@ -4516,15 +4516,7 @@ if (isServiceStaff) {
             <option value="med_lab">أخصائي معمل وأشعة</option>
             <option value="med_pharmacist">صيدلي</option>
             <option value="med_accountant">محاسب طبي ورواتب</option>
-          </optgroup>
-          <optgroup label="🛠️ الخدمات المعاونة والتشغيل">
-            <option value="srv_security">أمن وحراسة</option>
-            <option value="srv_cleaner">عامل نظافة وتعقيم</option>
-            <option value="srv_buffet">عامل بوفيه وضيافة</option>
-            <option value="srv_driver">سائق / مندوب تحصيل</option>
-            <option value="srv_maintenance">فني صيانة وتشغيل</option>
-          </optgroup>
-        </select>
+           </select>
         <input id="req-name" placeholder="الاسم الكامل أو اسم الجهة *" required>
         <input id="req-job" placeholder="التخصص الطبي / المؤهل / المسمى الوظيفي">
         <input id="req-phone" maxlength="11" placeholder="رقم الهاتف / واتساب (11 رقم) *" required>
