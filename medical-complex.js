@@ -549,7 +549,8 @@
     const nid = (document.getElementById('adm-tk-nid')?.value || '').trim();
     const phone = (document.getElementById('adm-tk-phone')?.value || '').trim();
     const unit = document.getElementById('adm-tk-unit')?.value || 'clinic';
-    const spec = (document.getElementById('adm-tk-spec')?.value || '').trim() || 'خدمة طبية';
+    const spec = (document.getElementById('adm-tk-spec')?.value || '').trim();
+if (!name || !phone || !spec) return alert('⚠️ أدخل اسم المريض، رقم الهاتف، والتخصص أو الفحص المطلوب.');
     const baseFee = Number(document.getElementById('adm-tk-base-fee')?.value || 0);
     const discPct = Number(document.getElementById('adm-tk-discount')?.value || 0);
     const netFee = Number(document.getElementById('adm-tk-net-fee')?.value || 0);
