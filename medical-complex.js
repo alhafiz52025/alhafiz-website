@@ -229,8 +229,11 @@
     const defaultFees = { clinic: 30, physio: 40, lab_rad: 50, surgery: 0, dialysis: 0, nicu: 0, workshop: 0, hospitality: 0 };
     const fee = defaultFees[unit] || 30;
     const code = 'MED-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
-    const { count } = await window.supabaseClient.from('medical_tickets').select('*', { count: 'exact', head: true }).eq('visit_date', visitDate).eq('unit_type', unit);
-    const queueNo = (count || 0) + 1;
+    const specBase = spec.split('—')[0].trim();
+    let pubQ = window.supabaseClient.from('medical_tickets').select('queue_number').eq('visit_date', visitDate).eq('unit_type', unit);
+    if (specBase) pubQ = pubQ.ilike('specialty_or_service', `${specBase}%`);
+    const { data: pubMaxRow } = await pubQ.order('queue_number', { ascending: false }).limit(1).maybeSingle();
+    const queueNo = (Number(pubMaxRow?.queue_number) || 0) + 1;
 
     const { error } = await window.supabaseClient.from('medical_tickets').insert([{
       ticket_code: code, patient_name: name, national_id: nid, phone, age, unit_type: unit,
@@ -558,13 +561,19 @@ if (!name || !phone || !spec) return alert('⚠️ أدخل اسم المريض�
 
     const code = 'MED-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
     const today = new Date().toISOString().slice(0, 10);
-    const { data: maxQRow } = await window.supabaseClient
-  .from('medical_tickets')
-  .select('queue_number')
-  .eq('visit_date', today)
-  .order('queue_number', { ascending: false })
-  .limit(1)
-  .maybeSingle();
+    const clinicBase = spec.split('—')[0].trim();
+    let qQuery = window.supabaseClient
+      .from('medical_tickets')
+      .select('queue_number')
+      .eq('visit_date', today)
+      .eq('unit_type', unit);
+    if (clinicBase) {
+      qQuery = qQuery.ilike('specialty_or_service', `${clinicBase}%`);
+    }
+    const { data: maxQRow } = await qQuery
+      .order('queue_number', { ascending: false })
+      .limit(1)
+      .maybeSingle();
     const nextQ = (Number(maxQRow?.queue_number) || 0) + 1;
     const famRelation = (LAST_RECEPTION_FAMILY_INFO && LAST_RECEPTION_FAMILY_INFO.found)
       ? `${LAST_RECEPTION_FAMILY_INFO.relation} — أسرة: ${LAST_RECEPTION_FAMILY_INFO.headName} (${LAST_RECEPTION_FAMILY_INFO.trackingCode})` : '';
@@ -572,7 +581,7 @@ if (!name || !phone || !spec) return alert('⚠️ أدخل اسم المريض�
     const { data: inserted, error } = await window.supabaseClient.from('medical_tickets').insert([{
       ticket_code: code, patient_name: name, national_id: nid, phone, unit_type: unit,
       specialty_or_service: spec, is_exempt_case: discPct === 100, fee_amount: netFee,
-      payment_status: discPct === 100 ? 'exempt' : 'paid', visit_date: today, queue_number: queueNo,
+      payment_status: discPct === 100 ? 'exempt' : 'paid', visit_date: today, queue_number: nextQ,
       status: 'waiting', vitals_json: { base_fee: baseFee, discount_pct: discPct, family_relation: famRelation }
     }]).select().single();
     if (error) return alert('❌ تعذر الإصدار: ' + error.message);
@@ -1839,11 +1848,82 @@ if (!name || !phone || !spec) return alert('⚠️ أدخل اسم المريض�
     }
   };
 
+  // دالة النداء الموحدة لصالة الانتظار (ترسل رقم الدور الفعلي + التذكرة + العيادة ونوع الزيارة)
+  window.callPatientToDepartment = async function(ticketId, customDest = '') {
+    if (!window.supabaseClient || !ticketId) return;
+    const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).maybeSingle();
+    if (!tk) return;
+
+    const unitNamesMap = {
+      clinic: 'العيادة',
+      physio: 'قسم العلاج الطبيعي',
+      lab_rad: 'معمل التحاليل والأشعة',
+      pharmacy: 'الصيدلية الداخلية',
+      surgery: 'جناح العمليات',
+      dialysis: 'وحدة الغسيل الكلوي',
+      nicu: 'وحدة الحضّانات'
+    };
+
+    let dest = String(customDest || '').trim();
+    if (!dest) {
+      const rawSpec = String(tk.specialty_or_service || '').trim();
+      if (tk.status === 'pharmacy') {
+        dest = 'الصيدلية الداخلية — لصرف العلاج';
+      } else if (tk.status === 'lab_rad') {
+        const req = String(tk.referred_to_unit || rawSpec || 'التحاليل والأشعة').trim();
+        dest = `معمل التحاليل والأشعة — ${req}`;
+      } else if (rawSpec) {
+        const parts = rawSpec.split('—').map(s => s.trim());
+        const baseName = parts[0];
+        const kindPart = parts[1] || (tk.unit_type === 'clinic' ? 'للكشف' : '');
+        const prefixed = (tk.unit_type === 'clinic' && !baseName.startsWith('عيادة'))
+          ? `عيادة ${baseName}`
+          : baseName;
+        dest = kindPart ? `${prefixed} — ${kindPart}` : prefixed;
+      } else {
+        dest = unitNamesMap[tk.unit_type] || 'العيادة';
+      }
+    }
+
+    const qNum = String(tk.queue_number || 1);
+    const callPayload = {
+      ticket_code: tk.ticket_code,
+      queue_number: qNum,
+      patient_name: tk.patient_name,
+      clinic_name: dest,
+      doctor_name: tk.doctor_name || '',
+      is_urgent: false,
+      called_at: new Date().toISOString()
+    };
+
+    try {
+      const bc = new BroadcastChannel('alhafiz_waiting_screen');
+      bc.postMessage({ type: 'CALL_PATIENT', payload: callPayload });
+      bc.close();
+    } catch (_) {}
+
+    if (typeof window.push_hall_call_secure === 'function') {
+      await window.push_hall_call_secure(qNum, String(tk.ticket_code || ''), dest, false);
+    } else {
+      await window.supabaseClient.rpc('push_hall_call_secure', {
+        p_queue_no: qNum,
+        p_ticket_code: String(tk.ticket_code || ''),
+        p_unit_name: dest,
+        p_is_urgent: false
+      });
+    }
+  };
+
   // 3. دالة النداء العاجل (Priority Call) + حذف تذكرة تجريبية
   window.triggerUrgentWaitingCall = async function(ticketId) {
     const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).maybeSingle();
     if (!tk) return;
-    const dest = tk.specialty_or_service || 'العيادة';
+    const rawSpec = String(tk.specialty_or_service || '').trim();
+    const parts = rawSpec.split('—').map(s => s.trim());
+    const baseName = parts[0] || 'العيادة';
+    const kindPart = parts[1] || (tk.unit_type === 'clinic' ? 'للكشف' : '');
+    const prefixed = (tk.unit_type === 'clinic' && !baseName.startsWith('عيادة')) ? `عيادة ${baseName}` : baseName;
+    const dest = kindPart ? `${prefixed} — ${kindPart}` : prefixed;
     const callPayload = {
       ticket_code: tk.ticket_code,
       queue_number: tk.queue_number,
@@ -2087,8 +2167,11 @@ if (!name || !phone || !spec) return alert('⚠️ أدخل اسم المريض�
     const { data: tk } = await window.supabaseClient.from('medical_tickets').select('*').eq('id', ticketId).single();
     if (!tk) return;
 
-    const { count } = await window.supabaseClient.from('medical_tickets').select('*', { count: 'exact', head: true }).eq('visit_date', today).eq('unit_type', tk.unit_type);
-    const nextQ = (count || 0) + 1;
+    const extSpecBase = String(tk.specialty_or_service || '').split('—')[0].trim();
+    let extQ = window.supabaseClient.from('medical_tickets').select('queue_number').eq('visit_date', today).eq('unit_type', tk.unit_type);
+    if (extSpecBase) extQ = extQ.ilike('specialty_or_service', `${extSpecBase}%`);
+    const { data: extMaxRow } = await extQ.order('queue_number', { ascending: false }).limit(1).maybeSingle();
+    const nextQ = (Number(extMaxRow?.queue_number) || 0) + 1;
     const autoStage = (tk.unit_type === 'lab_rad') ? 'lab_rad' : 'waiting';
     const staffName = getStaffActorName();
 
