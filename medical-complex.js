@@ -558,8 +558,14 @@ if (!name || !phone || !spec) return alert('⚠️ أدخل اسم المريض�
 
     const code = 'MED-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
     const today = new Date().toISOString().slice(0, 10);
-    const { count } = await window.supabaseClient.from('medical_tickets').select('*', { count: 'exact', head: true }).eq('visit_date', today).eq('unit_type', unit);
-    const queueNo = (count || 0) + 1;
+    const { data: maxQRow } = await window.supabaseClient
+  .from('medical_tickets')
+  .select('queue_number')
+  .eq('visit_date', today)
+  .order('queue_number', { ascending: false })
+  .limit(1)
+  .maybeSingle();
+    const nextQ = (Number(maxQRow?.queue_number) || 0) + 1;
     const famRelation = (LAST_RECEPTION_FAMILY_INFO && LAST_RECEPTION_FAMILY_INFO.found)
       ? `${LAST_RECEPTION_FAMILY_INFO.relation} — أسرة: ${LAST_RECEPTION_FAMILY_INFO.headName} (${LAST_RECEPTION_FAMILY_INFO.trackingCode})` : '';
 
