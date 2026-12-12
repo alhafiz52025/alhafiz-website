@@ -210,16 +210,16 @@
 const validAlerts = rows.filter((r) => (r.kind === 'emergency' || r.kind === 'notice') && (!r.expires_at || new Date(r.expires_at).getTime() > now));
 activeAlert = validAlerts.find((r) => r.kind === 'emergency') || validAlerts[0] || null;
 applyTicker();
-const latestCall = rows.find((r) => r.kind === 'call' && r.ticket_code);
-if (latestCall) {
-renderCall({
-ticket_code: latestCall.ticket_code,
-queue_number: latestCall.queue_number || latestCall.ticket_code,
-clinic_name: latestCall.unit_name,
-is_urgent: Boolean(latestCall.is_urgent),
-created_at: latestCall.created_at
-});
-}
+      const latestCall = rows.find((r) => r.kind === 'call' && r.ticket_code);
+      if (latestCall) {
+        renderCall({
+          ticket_code: latestCall.ticket_code,
+          queue_number: '',
+          clinic_name: latestCall.unit_name,
+          is_urgent: Boolean(latestCall.message && latestCall.message.includes('عاجل')),
+          created_at: latestCall.created_at
+        });
+      }
 }
 syncSettingsTicker();
 syncHallEvents();
