@@ -662,10 +662,33 @@
   })();
 
   // زر تثبيت تطبيق مؤسسة الحافظ على الموبايل والكمبيوتر (PWA Install Prompt)
+    // زر تثبيت التطبيق الذكي: يظهر فقط إذا لم يكن التطبيق مثبتاً مسبقاً على الجهاز
   (function setupAppInstallPrompt() {
     let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
+
+    async function isAlreadyInstalled() {
+      if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+        return true;
+      }
+      if ('getInstalledRelatedApps' in navigator) {
+        try {
+          const related = await navigator.getInstalledRelatedApps();
+          if (Array.isArray(related) && related.length > 0) return true;
+        } catch (_) {}
+      }
+      return localStorage.getItem('hf_app_installed') === '1';
+    }
+
+    window.addEventListener('appinstalled', () => {
+      localStorage.setItem('hf_app_installed', '1');
+      document.getElementById('hf-install-app-btn')?.remove();
+      deferredPrompt = null;
+    });
+
+    window.addEventListener('beforeinstallprompt', async (e) => {
       e.preventDefault();
+      if (await isAlreadyInstalled()) return;
+
       deferredPrompt = e;
       if (document.getElementById('hf-install-app-btn') || !document.body) return;
 
@@ -678,13 +701,15 @@
         if (!deferredPrompt) return;
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') btn.remove();
+        if (outcome === 'accepted') {
+          localStorage.setItem('hf_app_installed', '1');
+          btn.remove();
+        }
         deferredPrompt = null;
       };
       document.body.appendChild(btn);
     });
   })();
-
   // دعم إرشاد تثبيت التطبيق لمستخدمي هواتف الآيفون (iOS Safari)
   (function setupIosInstallHint() {
     const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
