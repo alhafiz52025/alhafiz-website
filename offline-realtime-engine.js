@@ -663,21 +663,23 @@
 
   // زر تثبيت تطبيق مؤسسة الحافظ على الموبايل والكمبيوتر (PWA Install Prompt)
     // زر تثبيت التطبيق الذكي: يظهر فقط إذا لم يكن التطبيق مثبتاً مسبقاً على الجهاز
+    // زر تثبيت التطبيق الذكي للموبايل والكمبيوتر (يدعم Android و iPhone ويختفي داخل التطبيق المثبت)
   (function setupAppInstallPrompt() {
     let deferredPrompt = null;
 
-    async function isAlreadyInstalled() {
-      if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
-        return true;
-      }
-      if ('getInstalledRelatedApps' in navigator) {
-        try {
-          const related = await navigator.getInstalledRelatedApps();
-          if (Array.isArray(related) && related.length > 0) return true;
-        } catch (_) {}
-      }
-      return localStorage.getItem('hf_app_installed') === '1';
+    function isRunningAsInstalledApp() {
+      return window.matchMedia('(display-mode: standalone)').matches ||
+             window.navigator.standalone === true ||
+             document.referrer.includes('android-app://');
     }
+
+    // إذا كان المستخدم يفتح التطبيق المثبّت بالفعل، لا تُظهر أي زر تثبيت
+    if (isRunningAsInstalledApp()) return;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
 
     window.addEventListener('appinstalled', () => {
       localStorage.setItem('hf_app_installed', '1');
@@ -685,31 +687,39 @@
       deferredPrompt = null;
     });
 
-    window.addEventListener('beforeinstallprompt', async (e) => {
-      e.preventDefault();
-      if (await isAlreadyInstalled()) return;
-
-      deferredPrompt = e;
-      if (document.getElementById('hf-install-app-btn') || !document.body) return;
-
-      const btn = document.createElement('button');
-      btn.id = 'hf-install-app-btn';
-      btn.className = 'no-print';
-      btn.textContent = '📲 تثبيت تطبيق مؤسسة الحافظ';
-      btn.style.cssText = 'position:fixed; bottom:16px; right:16px; z-index:9997; background:#064e3b; color:#fff; border:2px solid #facc15; padding:10px 16px; border-radius:30px; font-size:13px; font-weight:800; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,0.3);';
-      btn.onclick = async () => {
-        if (!deferredPrompt) return;
+    window.triggerManualAppInstall = async function() {
+      if (deferredPrompt) {
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
         if (outcome === 'accepted') {
           localStorage.setItem('hf_app_installed', '1');
-          btn.remove();
+          document.getElementById('hf-install-app-btn')?.remove();
         }
         deferredPrompt = null;
-      };
+        return;
+      }
+
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isIOS) {
+        alert('📲 لتثبيت تطبيق مؤسسة الحافظ على الآيفون:\n1. اضغط على زر المشاركة (⬆️) في أسفل متصفح Safari.\n2. اختر "إضافة إلى الصفحة الرئيسية" (Add to Home Screen).');
+      } else {
+        alert('📲 لتثبيت تطبيق مؤسسة الحافظ على هاتفك:\n1. اضغط على الثلاث نقاط (⋮) في أعلى يمين المتصفح.\n2. اختر "تثبيت التطبيق" أو "الإضافة إلى الشاشة الرئيسية".');
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (document.getElementById('hf-install-app-btn') || !document.body) return;
+      const btn = document.createElement('button');
+      btn.id = 'hf-install-app-btn';
+      btn.type = 'button';
+      btn.className = 'no-print';
+      btn.innerHTML = '📲 تثبيت التطبيق';
+      btn.style.cssText = 'position:fixed; bottom:14px; right:14px; z-index:9997; background:#064e3b; color:#fff; border:2px solid #facc15; padding:9px 15px; border-radius:30px; font-size:12.5px; font-weight:800; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,0.3);';
+      btn.onclick = window.triggerManualAppInstall;
       document.body.appendChild(btn);
     });
   })();
+
   // دعم إرشاد تثبيت التطبيق لمستخدمي هواتف الآيفون (iOS Safari)
   (function setupIosInstallHint() {
     const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
