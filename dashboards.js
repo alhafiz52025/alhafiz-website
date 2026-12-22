@@ -379,9 +379,14 @@ window.userHasPerm = window.hasStaffPermission;
     };
   }
 
-    function buildPrintableSheetHtml(cfg, bodyContent, docTitle, includeChrome = true) {
-    const headerPart = includeChrome ? window.getOfficialHeaderHtml(cfg) : '';
-    const footerPart = includeChrome ? window.getOfficialFooterHtml(cfg) : '';
+   function buildPrintableSheetHtml(cfg, bodyContent, docTitle, includeChrome = true) {
+    const contentStr = String(bodyContent || '');
+    const alreadyHasHeader = contentStr.includes('مديرية التضامن الاجتماعي ببني سويف');
+    const alreadyHasFooter = contentStr.includes('official-print-footer');
+
+    const headerPart = (includeChrome && !alreadyHasHeader) ? window.getOfficialHeaderHtml(cfg) : '';
+    const footerPart = (includeChrome && !alreadyHasFooter) ? window.getOfficialFooterHtml(cfg) : '';
+
     return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
       <title>${window.escapeHtml(docTitle || 'مستند رسمي - مؤسسة الحافظ')}</title>
       <style>
